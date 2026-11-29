@@ -64,6 +64,14 @@ jobs:
       - name: yt-dlp
         run: uv tool install yt-dlp
 
+      # Diagnòstic: quins formats dona YouTube per WARP en una emissió en directe
+      # (la del billar 4, si n'hi ha). No atura res si falla.
+      - name: Formats de l'emissió en directe (diagnòstic)
+        continue-on-error: true
+        run: |
+          timeout 60 yt-dlp --proxy socks5://127.0.0.1:40000 -F \
+            "https://www.youtube.com/channel/UC4QKXDKnDqnQ31_YG5yvdDg/live" 2>&1 | tail -40 || true
+
       - name: Marcadors (bucle de 5 hores, una passada per minut)
         env:
           YTDLP_PROXY: socks5://127.0.0.1:40000

@@ -126,6 +126,11 @@ def miniatura(video_id: str) -> bytes:
     return r.content
 
 
+#: Temps màxim per al fotograma. Si no arriba, la miniatura: amb 60 segons una
+#: passada que fallava passava del minut.
+FOTOGRAMA_S = 20
+
+
 def fotograma(video_id: str, ytdlp: str = "yt-dlp", proxy: str | None = None) -> bytes:
     """Un fotograma actual de l'emissió (JPEG). Des d'un servidor YouTube bloqueja
     la descàrrega («Sign in to confirm you're not a bot»): cal sortir per un proxy
@@ -141,7 +146,10 @@ def fotograma(video_id: str, ytdlp: str = "yt-dlp", proxy: str | None = None) ->
             # Només cal la imatge. «best[height<=720]» (vídeo i àudio junts) no hi
             # és en aquestes emissions: «Requested format is not available» a
             # totes les passades de la segona prova (2026-11-29).
-            "bv*[height<=720]/bv*/b",
+            # HLS (m3u8): és el que es pot passar a ffmpeg mentre arriba. Amb el
+            # vídeo sol yt-dlp triava la variant DASH, i ffmpeg esperava el primer
+            # fotograma fins al límit a totes les passades.
+            "b[protocol^=m3u8][height<=720]/bv*[protocol^=m3u8][height<=720]/b[protocol^=m3u8]",
             # Sense això yt-dlp escriu l'emissió en directe en un format que ffmpeg
             # no sap llegir mentre arriba: «Invalid data found when processing
             # input» a totes les passades de la primera prova (2026-11-29).
@@ -171,7 +179,7 @@ def fotograma(video_id: str, ytdlp: str = "yt-dlp", proxy: str | None = None) ->
             ],
             stdin=baixa.stdout,
             capture_output=True,
-            timeout=60,
+            timeout=FOTOGRAMA_S,
         )
     finally:
         baixa.kill()
