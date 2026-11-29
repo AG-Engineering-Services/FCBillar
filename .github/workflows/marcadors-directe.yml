@@ -4,9 +4,12 @@ name: Marcadors en directe (prova)
 # l'open i el desa a fcbillar.open_live_scores, que la pàgina de l'open en directe
 # mostra al bloc «En joc ara». Vegeu src/fcb_opens/marcadors_directe.py.
 #
-# Cada execució fa un bucle d'una hora i 10 minuts, amb una passada per minut (cada
-# 5 si no hi ha cap partida d'open en directe); el tret de l'hora següent la
-# relleva (cancel-in-progress). El fotograma de cada
+# Cada execució fa un bucle de 5 hores, amb una passada per minut (cada 5 si no hi
+# ha cap partida d'open en directe), i en acabar es torna a llançar sola, com
+# publish-live-opens. Abans el bucle era d'una hora i depenia del tret de l'hora
+# següent; GitHub en deixa caure, i el 2026-11-29 a la tarda va quedar més de mitja
+# hora sense lector amb els quatre billars jugant. Un tret nou relleva el que
+# corre (cancel-in-progress). El fotograma de cada
 # emissió es baixa per Cloudflare WARP (YouTube bloqueja les IP de GitHub, vegeu
 # traductor.yml). Si WARP falla, es fa servir la miniatura en directe, que YouTube
 # només renova cada pocs minuts.
@@ -30,11 +33,12 @@ concurrency:
 
 permissions:
   contents: read
+  actions: write # autoencadenament (gh workflow run)
 
 jobs:
   marcadors:
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    timeout-minutes: 320
     steps:
       - uses: actions/checkout@v4
 
@@ -60,13 +64,13 @@ jobs:
       - name: yt-dlp
         run: uv tool install yt-dlp
 
-      - name: Marcadors (bucle d'una hora, una passada per minut)
+      - name: Marcadors (bucle de 5 hores, una passada per minut)
         env:
           YTDLP_PROXY: socks5://127.0.0.1:40000
           NEON_DATA_API_URL: ${{ secrets.NEON_DATA_API_URL }}
           NEON_SERVICE_ROLE_TOKEN: ${{ secrets.NEON_SERVICE_ROLE_TOKEN }}
         run: |
-          END=$(( SECONDS + 4200 ))
+          END=$(( SECONDS + 18000 ))
           i=0
           while [ "$SECONDS" -lt "$END" ]; do
             i=$(( i + 1 ))
@@ -87,6 +91,22 @@ jobs:
             ESPERA=$(( INTERVAL - (SECONDS - INICI) ))
             if [ "$SECONDS" -lt "$END" ] && [ "$ESPERA" -gt 0 ]; then sleep "$ESPERA"; fi
           done
+
+      # Si el bucle ha acabat sencer (ningú no l'ha rellevat), es torna a llançar
+      # mentre sigui cap de setmana i hora de joc. Una execució cancel·lada no
+      # encadena: es cancel·larien l'una a l'altra.
+      - name: Encadena el següent tret
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          DOW=$(date -u +%u)
+          H=$((10#$(date -u +%H)))
+          if { [ "$DOW" = "6" ] || [ "$DOW" = "7" ]; } && [ "$H" -lt 21 ]; then
+            gh workflow run marcadors-directe.yml --ref "${GITHUB_REF_NAME}"
+          else
+            echo "Fora de finestra (dow=$DOW, ${H}h UTC): no encadeno."
+          fi
 
       - name: Desa les lectures
         if: always()
