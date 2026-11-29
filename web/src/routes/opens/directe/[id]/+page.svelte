@@ -250,10 +250,14 @@
 			for (const g of ph.groups) {
 				if (normGroup(g.label) !== gk) continue;
 				if (groupClosed(g)) return true;
-				for (const m of g.matches) {
-					if (m.is_played && [canonName(m.player_a), canonName(m.player_b)].sort().join('|') === pair)
-						return true;
-				}
+				// Totes les partides d'aquest emparellament ja jugades. «Totes» i no
+				// «alguna»: en un grup amb un no-presentat els dos presents juguen dos
+				// cops, i la primera, ja jugada, amagava el marcador de la segona
+				// (Mancipe–Villar, grup AE de Sant Adrià, 2026-11-29).
+				const seves = g.matches.filter(
+					(m) => [canonName(m.player_a), canonName(m.player_b)].sort().join('|') === pair
+				);
+				if (seves.length && seves.every((m) => m.is_played)) return true;
 			}
 		}
 		return false;
