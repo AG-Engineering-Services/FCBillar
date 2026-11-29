@@ -49,7 +49,11 @@ def test_fila_per_al_grup_i_partida_acabada() -> None:
     assert not fila["finished"]
     lectura.car_a = 30
     assert md.fila_per_al_grup(lectura, 223, grups)["finished"]
+    # Títol d'un grup que no és de l'open: manen els noms del marcador.
     lectura.titol = "X OPEN SANT ADRIÀ/ PPP/ Grupo Q/ altres"
+    assert md.fila_per_al_grup(lectura, 223, grups)["group_label"] == "Grup U"
+    # Ni els noms ni el títol porten a cap grup de l'open: no es desa.
+    lectura.nom_a = lectura.nom_b = ""
     assert md.fila_per_al_grup(lectura, 223, grups) is None
 
 
@@ -135,3 +139,26 @@ def test_xifres_del_marcador_sense_tesseract() -> None:
 def test_grafica_de_final_es_partida_acabada() -> None:
     camps = md.llegeix_marcador((FIXTURES / "billar3_grafica.jpg").read_bytes())
     assert md.estat_de(camps) == "acabada" and camps["car_a"] is None
+
+
+def test_el_grup_surt_dels_noms_si_el_titol_no_s_ha_canviat() -> None:
+    grups = {
+        "R": ("PRE-PRÈVIA", ["COROMINAS FRANCH, ESTEVE", "LIMONES VILLALBA, ANTONIO"]),
+        "U": ("PRE-PRÈVIA", ["YÁÑEZ ACUÑA, ENRIQUE", "DEIBIS FERNÁNDEZ, YHOJAN"]),
+    }
+    # El títol diu un grup, i al billar ja hi juguen dos jugadors d'un altre.
+    lectura = md.Lectura(
+        billar=4,
+        video_id="x",
+        titol="X OPEN SANT ADRIÀ/ PPP/ Grupo R/ E. Corominas VS M. Lozano",
+        estat="joc",
+        nom_a="DEIBIS",
+        nom_b="YANEZ",
+        car_a=3,
+        car_b=2,
+        entrades=4,
+    )
+    assert md.grup_del_titol_o_dels_noms(lectura, grups) == "U"
+    # Noms il·legibles: el del títol.
+    lectura.nom_a = lectura.nom_b = ""
+    assert md.grup_del_titol_o_dels_noms(lectura, grups) == "R"
