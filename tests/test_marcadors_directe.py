@@ -1,0 +1,85 @@
+"""Prova de marcadors en directe: lectura de la miniatura de YouTube de cada billar."""
+
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+
+import pytest
+
+from fcb_opens import marcadors_directe as md
+
+FIXTURES = Path(__file__).parent / "fixtures" / "marcadors"
+
+
+def test_grup_del_titol() -> None:
+    assert md.grup_del_titol("X OPEN SANT ADRIÀ/ PPP/ Grupo R/ E. Corominas VS M. Lozano") == "R"
+    assert md.grup_del_titol("X OPEN SANT ADRIÀ/ PPP/ Grupo AE/ L. Villar VS Y. Mancipe") == "AE"
+    assert md.grup_del_titol("X OPEN SANT ADRIÀ/ PPP/ G-F/ TORRICOS VS MARTÍNEZ") == "F"
+    assert md.grup_del_titol("Liga Cat. 3Bandas/HONOR/ GB/ Sant Adrià vs Monforte") is None
+
+
+def test_nom_complet_dins_del_grup() -> None:
+    grup = ["COROMINAS FRANCH, ESTEVE", "LOZANO HERRERO, MANUEL", "LIMONES VILLALBA, ANTONIO"]
+    assert md.nom_complet("LOZANO FH", grup) == "LOZANO HERRERO, MANUEL"
+    assert md.nom_complet("YANEZ", ["YÁÑEZ ACUÑA, ENRIQUE", "CASTILLO ALGAR, JUAN CARLOS"]) == (
+        "YÁÑEZ ACUÑA, ENRIQUE"
+    )
+    # Dos del mateix cognom al grup: no s'endevina.
+    assert md.nom_complet("LOZANO", ["LOZANO HERRERO, MANUEL", "LOZANO VILLEGAS, MAURICIO"]) is None
+
+
+def test_fila_per_al_grup_i_partida_acabada() -> None:
+    grups = {"U": ("PRE-PRÈVIA", ["YÁÑEZ ACUÑA, ENRIQUE", "CASTILLO ALGAR, JUAN CARLOS"])}
+    lectura = md.Lectura(
+        billar=1,
+        video_id="qpeVVadI3Og",
+        titol="X OPEN SANT ADRIÀ/ PPP/ Grupo U/ JC. Castillo VS  E. Yáñez",
+        estat="joc",
+        nom_a="YANEZ",
+        nom_b="CASTILLO",
+        car_a=20,
+        car_b=7,
+        entrades=33,
+    )
+    fila = md.fila_per_al_grup(lectura, 223, grups)
+    assert fila["group_label"] == "Grup U" and fila["phase"] == "PRE-PRÈVIA"
+    assert (fila["player_a"], fila["car_a"], fila["car_b"]) == ("YÁÑEZ ACUÑA, ENRIQUE", 20, 7)
+    assert not fila["finished"]
+    lectura.car_a = 30
+    assert md.fila_per_al_grup(lectura, 223, grups)["finished"]
+    lectura.titol = "X OPEN SANT ADRIÀ/ PPP/ Grupo Q/ altres"
+    assert md.fila_per_al_grup(lectura, 223, grups) is None
+
+
+def test_estat_de() -> None:
+    base = {"escalfament": False, "pausa": False, "car_a": 3, "car_b": 6}
+    assert md.estat_de(base) == "joc"
+    assert md.estat_de({**base, "pausa": True}) == "pausa"
+    assert md.estat_de({**base, "escalfament": True}) == "escalfament"
+    assert md.estat_de({**base, "car_a": None, "car_b": None}) == "sense_marcador"
+
+
+def test_grups_del_payload() -> None:
+    payload = {
+        "phases": [
+            {
+                "label": "PRE-PRÈVIA",
+                "groups": [{"label": "Grup R", "standings": [{"player_name": "A"}]}],
+            }
+        ]
+    }
+    assert md.grups_del_payload(payload) == {"R": ("PRE-PRÈVIA", ["A"])}
+
+
+@pytest.mark.skipif(shutil.which("tesseract") is None, reason="cal tesseract-ocr")
+def test_llegeix_miniatures_reals() -> None:
+    # Sant Adrià 2026-11-29. Billar 1: Yáñez 20 - Castillo 7, 33 entrades; el nom
+    # del jugador sense torn és gris. Billar 4: Corominas 16 - Lozano H. 8 en pausa,
+    # amb les entrades tapades pel quadre vermell.
+    joc = md.llegeix_marcador((FIXTURES / "billar1_joc.jpg").read_bytes())
+    assert (joc["nom_a"], joc["car_a"], joc["car_b"], joc["entrades"]) == ("YANEZ", 20, 7, 33)
+    assert joc["nom_b"] == "CASTILLO" and md.estat_de(joc) == "joc"
+    pausa = md.llegeix_marcador((FIXTURES / "billar4_pausa.jpg").read_bytes())
+    assert (pausa["nom_a"], pausa["car_a"], pausa["car_b"]) == ("COROMINAS", 16, 8)
+    assert md.estat_de(pausa) == "pausa"

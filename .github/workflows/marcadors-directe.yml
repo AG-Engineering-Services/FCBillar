@@ -1,0 +1,75 @@
+name: Marcadors en directe (prova)
+
+# PROVA. Llegeix el marcador de l'emissió en directe de YouTube de cada billar de
+# l'open i el desa a fcbillar.open_live_scores, que la pàgina de l'open en directe
+# mostra al bloc «En joc ara». Vegeu src/fcb_opens/marcadors_directe.py.
+#
+# Cada execució fa un bucle d'una hora i 10 minuts, amb una passada cada 2 minuts;
+# el tret de l'hora següent la relleva (cancel-in-progress). La miniatura en directe
+# de YouTube es renova cada pocs minuts: més sovint no aporta res.
+#
+# Totes les lectures queden a l'artefacte `marcadors-<run>` (JSONL), per
+# comparar-les amb el resultat que acaba publicant la federació.
+#
+# REQUISITS: secrets NEON_DATA_API_URL i NEON_SERVICE_ROLE_TOKEN (els de
+# publish-live-opens).
+
+on:
+  schedule:
+    # Minut 23, mai :00: GitHub encua tots els crons de :00 alhora i és el primer
+    # que descarta (vegeu publish-live-opens.yml).
+    - cron: '23 7-20 * * 6,0'
+  workflow_dispatch: {}
+
+concurrency:
+  group: marcadors-directe
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  marcadors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tesseract
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: yt-dlp
+        run: uv tool install yt-dlp
+
+      - name: Marcadors (bucle d'una hora, una passada cada 2 minuts)
+        env:
+          NEON_DATA_API_URL: ${{ secrets.NEON_DATA_API_URL }}
+          NEON_SERVICE_ROLE_TOKEN: ${{ secrets.NEON_SERVICE_ROLE_TOKEN }}
+        run: |
+          END=$(( SECONDS + 4200 ))
+          i=0
+          while [ "$SECONDS" -lt "$END" ]; do
+            i=$(( i + 1 ))
+            echo "::group::passada #$i ($(date -u +%H:%M) UTC)"
+            # Una passada que falla no atura la prova: queda al registre i prou.
+            uv run --no-dev fcbillar marcadors-directe \
+              --estat "$RUNNER_TEMP/estat.json" \
+              --registre "$RUNNER_TEMP/marcadors.jsonl" \
+              || echo "::warning::passada #$i fallida"
+            echo "::endgroup::"
+            if [ "$SECONDS" -lt "$END" ]; then sleep 120; fi
+          done
+
+      - name: Desa les lectures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marcadors-${{ github.run_id }}
+          path: ${{ runner.temp }}/marcadors.jsonl
+          if-no-files-found: ignore
+          retention-days: 14
