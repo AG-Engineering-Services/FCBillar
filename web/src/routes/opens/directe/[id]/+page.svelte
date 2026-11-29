@@ -264,9 +264,19 @@
 	}
 
 	// Marcadors EN VIU vàlids: frescos i encara coherents amb el payload oficial.
-	const liveScores = $derived(
-		scores.filter((s) => Date.now() - new Date(s.captured_at).getTime() < FRESH_MS && !scoreIsStale(s))
-	);
+	// Una sola fila per parella, la més recent: quan el club torna a engegar
+	// l'emissió d'una partida hi ha un vídeo nou, i la fila del vídeo anterior
+	// encara és fresca uns minuts.
+	const liveScores = $derived.by(() => {
+		const perParella = new Map<string, OpenLiveScore>();
+		for (const s of scores) {
+			if (Date.now() - new Date(s.captured_at).getTime() >= FRESH_MS || scoreIsStale(s)) continue;
+			const k = normGroup(s.group_label) + '|' + [canonName(s.player_a), canonName(s.player_b)].sort().join('|');
+			const ara = perParella.get(k);
+			if (!ara || ara.captured_at < s.captured_at) perParella.set(k, s);
+		}
+		return [...perParella.values()];
+	});
 	function liveForGroup(label: string): OpenLiveScore[] {
 		const k = normGroup(label);
 		return liveScores.filter((s) => normGroup(s.group_label) === k);

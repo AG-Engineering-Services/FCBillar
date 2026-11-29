@@ -1911,6 +1911,14 @@ def marcadors_directe_cmd(
         )
         return
     _upsert(sb, "open_live_scores", files, "video_id", _prog)
+    # El club torna a engegar sovint l'emissió d'una partida, amb un vídeo nou: la
+    # fila del vídeo anterior quedava i la partida sortia dues vegades a «En joc
+    # ara» (Yáñez–Deibis, grup U de Sant Adrià, 2026-11-29). Fora les de l'open
+    # que ja no són cap emissió en directe.
+    vius = sorted({f["video_id"] for f in files})
+    sb.table("open_live_scores").delete().eq("fcb_division_id", division_id).not_.in_(
+        "video_id", vius
+    ).execute()
 
 
 @app.command("avisa-prova")
