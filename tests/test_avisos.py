@@ -87,6 +87,17 @@ def _r(clau, tipus, grup="g", destacat=False, ordre=0):
     return Resultat(clau, frozenset(tipus), grup, "Títol", f"línia {clau}", "/u", destacat, ordre)
 
 
+def test_la_segona_partida_de_la_mateixa_parella_te_clau_propia():
+    # Grup amb un no-presentat: els dos presents juguen dos cops (Mancipe–Villar,
+    # grup AE de Sant Adrià, 2026-11-29). La primera conserva la clau de sempre.
+    partides = [_partida("A, X", "B, Y", 21, 17), _partida("B, Y", "A, X", 30, 12)]
+    rs = resultats_opens([_open(1, "OPEN 3 BANDES X", None, partides, {})])
+    sola = resultats_opens([_open(1, "OPEN 3 BANDES X", None, partides[:1], {})])
+    assert len({r.clau for r in rs}) == 2
+    assert rs[0].clau == sola[0].clau
+    assert rs[1].clau == rs[0].clau + ":2"
+
+
 def test_missatges_filtra_per_tipus_i_agrupa():
     nous = [
         _r("1", {"opens_3b"}, "open:1", ordre=1),

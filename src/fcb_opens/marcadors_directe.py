@@ -9,7 +9,8 @@ un canal propi, amb el marcador sobreimprès sempre al mateix lloc. Cada passada
 2. En baixa un fotograma actual per Cloudflare WARP (`fotograma`) o, si no hi ha
    proxy o falla, la miniatura en directe (`maxresdefault_live.jpg`, 1280x720),
    que YouTube només renova cada pocs minuts.
-3. Retalla el marcador i en llegeix caramboles, entrades i cognoms amb Tesseract.
+3. Retalla el marcador i en llegeix les xifres comparant-les amb les del rètol
+   (`plantilles_marcador.json`) i els cognoms amb Tesseract.
 4. Lliga l'emissió al grup de l'open pel títol («.../ Grupo R/ E. Corominas VS
    M. Lozano») i els cognoms als noms complets del grup.
 5. Ho desa a `fcbillar.open_live_scores`, que la pàgina de l'open en directe ja
@@ -19,7 +20,7 @@ Estats de la pantalla (els descriu qui segueix els opens a la sala):
 - quadre vermell petit al mig del marcador: pausa. Les entrades queden tapades i
   es conserven les de l'última lectura.
 - vermell a tota la pantalla: escalfament. No hi ha marcador per llegir.
-- una gràfica en lloc del marcador: la partida s'ha acabat.
+- una gràfica en lloc del marcador: la partida s'ha acabat (estat «acabada»).
 - sense emissió en directe: no hi ha partida en aquell billar.
 """
 
@@ -48,10 +49,12 @@ CANALS: dict[str, dict[int, str]] = {
 }
 
 # Zones del marcador a la miniatura de 1280x720: (x0, y0, x1, y1).
+# Les de xifres no toquen el quadre de pausa (156-340) ni el text «Ultima entrada»
+# de sota les entrades: tots dos hi afegien xifres de més.
 ZONES = {
-    "car_a": (50, 570, 175, 652),
-    "car_b": (318, 570, 452, 652),
-    "entrades": (205, 598, 292, 648),
+    "car_a": (50, 568, 151, 654),
+    "car_b": (345, 568, 456, 654),
+    "entrades": (205, 596, 292, 643),
     "nom_a": (8, 518, 214, 556),
     "nom_b": (282, 518, 490, 556),
 }
@@ -155,6 +158,64 @@ def fotograma(video_id: str, ytdlp: str = "yt-dlp", proxy: str | None = None) ->
 # --- Lectura del marcador ------------------------------------------------------
 
 
+_PLANTILLES: dict | None = None
+
+
+def _plantilles() -> dict:
+    """Com és cada xifra (0-9) al rètol del marcador, feta amb fotogrames reals de
+    Sant Adrià (2026-11-29). Tesseract confonia el 5 d'aquest rètol: un 25 sortia
+    29 o 295, un 5 sol 3 i un 50, 90."""
+    global _PLANTILLES
+    if _PLANTILLES is None:
+        from pathlib import Path
+
+        _PLANTILLES = json.loads(
+            (Path(__file__).parent / "plantilles_marcador.json").read_text(encoding="utf-8")
+        )
+    return _PLANTILLES
+
+
+def _xifres(crop) -> list[list[int]]:
+    """Cada xifra del retall, d'esquerra a dreta, com a mapa de bits de mida fixa
+    amb la proporció respectada (un 1 estirat semblava un altre número)."""
+    from PIL import Image, ImageOps
+
+    p = _plantilles()
+    ample, alt, llindar = p["amplada"], p["alcada"], p["llindar"]
+    g = ImageOps.grayscale(crop)
+    w, h = g.size
+    px = g.load()
+    columnes = [any(px[x, y] > llindar for y in range(h)) for x in range(w)]
+    trams, x = [], 0
+    while x < w:
+        if columnes[x]:
+            x0 = x
+            while x < w and columnes[x]:
+                x += 1
+            trams.append((x0, x))
+        else:
+            x += 1
+    out = []
+    for x0, x1 in trams:
+        files = [y for y in range(h) if any(px[xx, y] > llindar for xx in range(x0, x1))]
+        if not files or (max(files) + 1 - min(files)) < 0.45 * h:
+            continue  # punts i soroll, no xifres
+        b = g.crop((x0, min(files), x1, max(files) + 1)).point(lambda v: 255 if v > llindar else 0)
+        b = b.resize((min(ample, max(1, round(b.width * alt / b.height))), alt))
+        fons = Image.new("L", (ample, alt), 0)
+        fons.paste(b, ((ample - b.width) // 2, 0))
+        out.append([1 if v > 127 else 0 for v in fons.get_flattened_data()])
+    return out
+
+
+def _numero(crop) -> int | None:
+    models = _plantilles()["xifres"]
+    text = ""
+    for bits in _xifres(crop):
+        text += min(models, key=lambda d: sum(abs(a - b) for a, b in zip(bits, models[d])))
+    return int(text) if text else None
+
+
 def _ocr(im, digits: bool, llindar: int) -> str:
     from PIL import ImageOps
 
@@ -175,6 +236,13 @@ def _ocr(im, digits: bool, llindar: int) -> str:
     return ""
 
 
+def _proporcio_clara(im, caixa) -> float:
+    """Part de la zona quasi blanca: la gràfica de final de partida té fons blanc,
+    i el marcador, negre."""
+    px = list(im.crop(caixa).convert("L").get_flattened_data())
+    return sum(1 for v in px if v > 200) / max(len(px), 1)
+
+
 def _proporcio_vermell(im, caixa) -> float:
     px = list(im.crop(caixa).convert("RGB").get_flattened_data())
     return sum(1 for r, g, b in px if r > 140 and g < 60 and b < 60) / max(len(px), 1)
@@ -192,20 +260,20 @@ def llegeix_marcador(jpg: bytes) -> dict:
     out: dict = {
         "pausa": _proporcio_vermell(im, CAIXA_PAUSA) > 0.4,
         "escalfament": _proporcio_vermell(im, MARCADOR) > 0.5,
+        "grafica": _proporcio_clara(im, MARCADOR) > 0.5,
     }
-    for camp, zona in ZONES.items():
-        nom = camp.startswith("nom")
-        maxim = 50 if camp == "entrades" else 40
-        valor: str | int | None = "" if nom else None
+    if out["escalfament"] or out["grafica"]:
+        out.update(car_a=None, car_b=None, entrades=None, nom_a="", nom_b="")
+        return out
+    for camp in ("car_a", "car_b", "entrades"):
+        n = _numero(im.crop(ZONES[camp]))
+        out[camp] = n if n is not None and n <= (50 if camp == "entrades" else 40) else None
+    for camp in ("nom_a", "nom_b"):
+        valor = ""
         for llindar in (95, 60):
-            text = _ocr(im.crop(zona), not nom, llindar)
-            if nom:
-                text = re.sub(r"[^A-ZÀ-Ý. ]", "", text.upper()).strip(" .")
-                if len(text.replace(" ", "")) >= 3:
-                    valor = text
-                    break
-            elif text.isdigit() and int(text) <= maxim:
-                valor = int(text)
+            text = re.sub(r"[^A-ZÀ-Ý. ]", "", _ocr(im.crop(ZONES[camp]), False, llindar).upper())
+            if len(text.strip(" .").replace(" ", "")) >= 3:
+                valor = text.strip(" .")
                 break
         out[camp] = valor
     return out
@@ -214,6 +282,8 @@ def llegeix_marcador(jpg: bytes) -> dict:
 def estat_de(camps: dict) -> str:
     if camps["escalfament"]:
         return "escalfament"
+    if camps.get("grafica"):
+        return "acabada"  # la gràfica de final substitueix el marcador
     if camps["car_a"] is None and camps["car_b"] is None:
         return "sense_marcador"  # gràfica de final, o pantalla sense marcador
     return "pausa" if camps["pausa"] else "joc"

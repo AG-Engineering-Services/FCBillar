@@ -176,7 +176,16 @@ def resultats_opens(
             blocs = [(g.get("label") or "", g.get("matches") or []) for g in ph.get("groups") or []]
             blocs.append(("", ph.get("ko_matches") or []))
             for grup, partides in blocs:
+                # Quantes partides de cada parella hi ha abans dins el bloc: amb un
+                # no-presentat, els dos presents juguen dos cops i la segona partida
+                # tenia la mateixa clau que la primera, ja avisada (Mancipe–Villar,
+                # grup AE de Sant Adrià, 2026-11-29). La primera conserva la clau de
+                # sempre perquè no es tornin a avisar resultats ja avisats.
+                vistes: dict[tuple[str, ...], int] = {}
                 for m in partides:
+                    parella = tuple(sorted((m.get("player_a") or "", m.get("player_b") or "")))
+                    ordre_parella = vistes.get(parella, 0) + 1
+                    vistes[parella] = ordre_parella
                     if not _decidida(m):
                         continue
                     a, b = m.get("player_a") or "", m.get("player_b") or ""
@@ -193,7 +202,8 @@ def resultats_opens(
                     n += 1
                     out.append(
                         Resultat(
-                            clau=f"open:{div}:{fase}:{grup}:{'|'.join(sorted((a, b)))}",
+                            clau=f"open:{div}:{fase}:{grup}:{'|'.join(sorted((a, b)))}"
+                            + (f":{ordre_parella}" if ordre_parella > 1 else ""),
                             tipus=frozenset(tipus),
                             grup=f"open:{div}",
                             titol=nom.title(),

@@ -6,6 +6,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from fcb_opens import marcadors_directe as md
 
@@ -53,11 +54,12 @@ def test_fila_per_al_grup_i_partida_acabada() -> None:
 
 
 def test_estat_de() -> None:
-    base = {"escalfament": False, "pausa": False, "car_a": 3, "car_b": 6}
+    base = {"escalfament": False, "pausa": False, "grafica": False, "car_a": 3, "car_b": 6}
     assert md.estat_de(base) == "joc"
     assert md.estat_de({**base, "pausa": True}) == "pausa"
     assert md.estat_de({**base, "escalfament": True}) == "escalfament"
     assert md.estat_de({**base, "car_a": None, "car_b": None}) == "sense_marcador"
+    assert md.estat_de({**base, "grafica": True}) == "acabada"
 
 
 def test_grups_del_payload() -> None:
@@ -115,3 +117,21 @@ def test_hi_ha_partida_prevista_segons_l_horari() -> None:
     assert hi_ha_partida_prevista(
         [payload(3, "2026-11-29", ko=[{"punts_a": 0, "punts_b": 0}])], ara
     )
+
+
+def test_xifres_del_marcador_sense_tesseract() -> None:
+    # Tesseract confonia el 5 d'aquest rètol: un 5 sortia 3 i un 25, 29 o 295.
+    def xifres(nom: str) -> tuple:
+        im = Image.open(FIXTURES / nom).convert("RGB")
+        return tuple(md._numero(im.crop(md.ZONES[c])) for c in ("car_a", "car_b", "entrades"))
+
+    assert xifres("billar2_cinc.jpg") == (5, 15, 25)
+    assert xifres("billar4_vint-i-cinc.jpg") == (25, 15, 24)
+    assert xifres("billar1_joc.jpg") == (20, 7, 33)
+    # En pausa, el quadre vermell tapa les entrades i no ha d'afegir xifres.
+    assert xifres("billar4_pausa.jpg")[:2] == (16, 8)
+
+
+def test_grafica_de_final_es_partida_acabada() -> None:
+    camps = md.llegeix_marcador((FIXTURES / "billar3_grafica.jpg").read_bytes())
+    assert md.estat_de(camps) == "acabada" and camps["car_a"] is None
