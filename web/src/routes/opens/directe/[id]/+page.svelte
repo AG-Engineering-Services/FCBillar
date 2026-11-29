@@ -474,8 +474,15 @@
 {/snippet}
 
 <!-- Igual que player() però mostra els dos COGNOMS, sense el nom (partides en directe). -->
+<!-- Només cognoms i sense la mitjana del rànquing: és el de «En joc ara», on el que
+     compta és el marcador. -->
 {#snippet playerShort(name: string, cls: string)}
-	{@render playerWith(name, surnamesOnly(name), cls)}
+	{@const href = playerHref(name)}
+	{#if href}
+		<a {href} class="{cls} hover:underline active:underline">{surnamesOnly(name)}</a>
+	{:else}
+		<span class={cls}>{surnamesOnly(name)}</span>
+	{/if}
 {/snippet}
 
 <!-- Una fila d'emparellament KO. `calc` = aparellament calculat (no publicat per la FCB). -->
