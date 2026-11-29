@@ -340,10 +340,19 @@
 		scoresTimer = setInterval(() => {
 			if (document.visibilityState === 'visible') loadScores();
 		}, 30_000);
+		// En tornar a obrir l'app (o la pestanya), refresca de seguida: si no,
+		// s'esperava la tongada següent, fins a 30 s els marcadors i 90 s la resta.
+		document.addEventListener('visibilitychange', alTornar);
 	});
+	function alTornar() {
+		if (document.visibilityState !== 'visible') return;
+		loadScores();
+		load();
+	}
 	onDestroy(() => {
 		if (timer) clearInterval(timer);
 		if (scoresTimer) clearInterval(scoresTimer);
+		if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', alTornar);
 	});
 
 	function agoText(iso: string): string {
