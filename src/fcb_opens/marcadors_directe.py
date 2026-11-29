@@ -313,6 +313,17 @@ def nom_complet(cognom_ocr: str, candidats: list[str]) -> str | None:
     return trobats[0] if len(trobats) == 1 else None
 
 
+def _l_altre(conegut: str, jugadors: list[str], titol: str) -> str | None:
+    """L'adversari de `conegut` dins el grup: el que surt al títol de l'emissió,
+    o l'únic altre jugador del grup."""
+    altres = [j for j in jugadors if j != conegut]
+    titol_pla = _pla(titol)
+    al_titol = [j for j in altres if _pla(j).split(",")[0].split()[0] in titol_pla]
+    if len(al_titol) == 1:
+        return al_titol[0]
+    return altres[0] if len(altres) == 1 else None
+
+
 def grup_del_titol_o_dels_noms(
     lectura: Lectura, grups: dict[str, tuple[str, list[str]]]
 ) -> str | None:
@@ -338,8 +349,17 @@ def fila_per_al_grup(lectura: Lectura, division_id: int, grups: dict[str, tuple[
     if lletra is None:
         return None
     fase, jugadors = grups[lletra]
-    a = nom_complet(lectura.nom_a, jugadors) or lectura.nom_a or None
-    b = nom_complet(lectura.nom_b, jugadors) or lectura.nom_b or None
+    a = nom_complet(lectura.nom_a, jugadors)
+    b = nom_complet(lectura.nom_b, jugadors)
+    # Un nom il·legible (el jugador sense torn surt en gris i de vegades no es
+    # llegeix): si l'altre sí, es dedueix del títol de l'emissió o, si al grup
+    # només en queda un, d'aquest (Deibis, grup U de Sant Adrià, 2026-11-29).
+    if a and not b:
+        b = _l_altre(a, jugadors, lectura.titol)
+    elif b and not a:
+        a = _l_altre(b, jugadors, lectura.titol)
+    a = a or lectura.nom_a or None
+    b = b or lectura.nom_b or None
     acabada = (lectura.entrades or 0) >= 50 or max(lectura.car_a or 0, lectura.car_b or 0) >= 30
     return {
         "video_id": lectura.video_id,
