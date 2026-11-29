@@ -74,6 +74,23 @@ class Lectura:
     car_b: int | None = None
     entrades: int | None = None
     capturat: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
+    # Quan es va comprovar per última vegada quin vídeo és en directe en aquest
+    # billar (vegeu `REVISA_EMISSIO_S`).
+    llistat: str = ""
+
+
+#: Una emissió dura tota la partida, fins a les 50 entrades (com a mínim una hora):
+#: mentre la partida és en joc es fa servir el vídeo de l'última vegada, sense
+#: tornar a mirar el canal, que és la consulta més lenta de la passada. Es torna a
+#: mirar si la partida s'ha acabat, si el vídeo no respon i, per si de cas, cada
+#: tants segons.
+REVISA_EMISSIO_S = 900
+
+
+def _partida_en_curs(x: Lectura) -> bool:
+    if x.estat not in ("joc", "pausa"):
+        return False  # escalfament, gràfica de final o sense marcador
+    return (x.entrades or 0) < 50 and max(x.car_a or 0, x.car_b or 0) < 30
 
 
 # --- Emissions en directe ------------------------------------------------------
@@ -407,6 +424,65 @@ def grups_del_payload(payload: dict) -> dict[str, tuple[str, list[str]]]:
 # --- Passada ------------------------------------------------------------------
 
 
+def _llegeix_billar(
+    billar: int,
+    canal: str,
+    anterior: Lectura | None,
+    anteriors: dict[str, Lectura],
+    ytdlp: str,
+    proxy: str | None,
+    prog,
+) -> Lectura | None:
+    ara = datetime.now(UTC)
+    vid = titol = None
+    llistat = ""
+    if anterior is not None and anterior.llistat and _partida_en_curs(anterior):
+        try:
+            if (ara - datetime.fromisoformat(anterior.llistat)).total_seconds() < REVISA_EMISSIO_S:
+                vid, titol, llistat = anterior.video_id, anterior.titol, anterior.llistat
+        except ValueError:
+            pass
+    if vid is None:
+        try:
+            emissio = emissio_en_directe(canal, ytdlp)
+        except Exception as exc:  # noqa: BLE001
+            prog("warn", f"billar {billar}: no s'ha pogut llistar el canal: {exc}")
+            return None
+        if emissio is None:
+            prog("ok", f"billar {billar}: sense emissió en directe")
+            return None
+        (vid, titol), llistat = emissio, ara.isoformat()
+    imatge = None
+    if proxy:
+        try:
+            imatge = fotograma(vid, ytdlp, proxy)
+        except Exception as exc:  # noqa: BLE001
+            prog("warn", f"billar {billar}: sense fotograma ({exc}); faig servir la miniatura")
+    try:
+        camps = llegeix_marcador(imatge or miniatura(vid))
+    except Exception as exc:  # noqa: BLE001
+        # Potser l'emissió ja s'ha acabat: a la passada següent es torna a mirar.
+        prog("warn", f"billar {billar}: no s'ha pogut llegir el marcador: {exc}")
+        return None
+    lectura = Lectura(
+        billar=billar,
+        video_id=vid,
+        titol=titol,
+        estat=estat_de(camps),
+        nom_a=camps["nom_a"],
+        nom_b=camps["nom_b"],
+        car_a=camps["car_a"],
+        car_b=camps["car_b"],
+        entrades=camps["entrades"],
+        llistat=llistat,
+    )
+    previa = anteriors.get(vid)
+    if lectura.entrades is None and previa is not None:
+        lectura.entrades = previa.entrades
+    prog("ok", f"billar {billar}: {json.dumps(asdict(lectura), ensure_ascii=False)}")
+    return lectura
+
+
 def passada(
     club: str,
     *,
@@ -415,47 +491,20 @@ def passada(
     proxy: str | None = None,
     prog=lambda nivell, msg: None,
 ) -> list[Lectura]:
-    """Una lectura per billar amb emissió en directe. A la pausa les entrades són
+    """Una lectura per billar amb emissió en directe, els quatre billars alhora (un
+    darrere l'altre la passada passava del minut). A la pausa les entrades són
     tapades: es fan servir les de la lectura anterior del mateix vídeo."""
+    from concurrent.futures import ThreadPoolExecutor
+
     if shutil.which("tesseract") is None:
         raise RuntimeError("cal tesseract-ocr instal·lat")
     anteriors = anteriors or {}
-    out: list[Lectura] = []
-    for billar, canal in CANALS[club].items():
-        try:
-            emissio = emissio_en_directe(canal, ytdlp)
-        except Exception as exc:  # noqa: BLE001
-            prog("warn", f"billar {billar}: no s'ha pogut llistar el canal: {exc}")
-            continue
-        if emissio is None:
-            prog("ok", f"billar {billar}: sense emissió en directe")
-            continue
-        vid, titol = emissio
-        imatge = None
-        if proxy:
-            try:
-                imatge = fotograma(vid, ytdlp, proxy)
-            except Exception as exc:  # noqa: BLE001
-                prog("warn", f"billar {billar}: sense fotograma ({exc}); faig servir la miniatura")
-        try:
-            camps = llegeix_marcador(imatge or miniatura(vid))
-        except Exception as exc:  # noqa: BLE001
-            prog("warn", f"billar {billar}: no s'ha pogut llegir el marcador: {exc}")
-            continue
-        lectura = Lectura(
-            billar=billar,
-            video_id=vid,
-            titol=titol,
-            estat=estat_de(camps),
-            nom_a=camps["nom_a"],
-            nom_b=camps["nom_b"],
-            car_a=camps["car_a"],
-            car_b=camps["car_b"],
-            entrades=camps["entrades"],
-        )
-        anterior = anteriors.get(vid)
-        if lectura.entrades is None and anterior is not None:
-            lectura.entrades = anterior.entrades
-        out.append(lectura)
-        prog("ok", f"billar {billar}: {json.dumps(asdict(lectura), ensure_ascii=False)}")
-    return out
+    per_billar = {x.billar: x for x in anteriors.values()}
+    canals = CANALS[club]
+    with ThreadPoolExecutor(max_workers=len(canals)) as pool:
+        futurs = [
+            pool.submit(_llegeix_billar, b, c, per_billar.get(b), anteriors, ytdlp, proxy, prog)
+            for b, c in canals.items()
+        ]
+        lectures = [f.result() for f in futurs]
+    return [x for x in lectures if x is not None]
