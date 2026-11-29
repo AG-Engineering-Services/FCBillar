@@ -474,6 +474,16 @@
 {/snippet}
 
 <!-- Igual que player() però mostra els dos COGNOMS, sense el nom (partides en directe). -->
+<!-- El nom sense la mitjana del rànquing, als llocs on ja hi ha les xifres que
+     compten: els classificats (punts i mitjana de la fase) i «En joc ara». -->
+{#snippet playerNom(name: string, cls: string)}
+	{@const href = playerHref(name)}
+	{#if href}
+		<a {href} class="{cls} hover:underline active:underline">{name}</a>
+	{:else}
+		<span class={cls}>{name}</span>
+	{/if}
+{/snippet}
 <!-- Només cognoms i sense la mitjana del rànquing: és el de «En joc ara», on el que
      compta és el marcador. -->
 {#snippet playerShort(name: string, cls: string)}
@@ -681,7 +691,7 @@
 								<span class="w-4 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400">{i + 1}</span>
 								<span class="w-6 shrink-0 rounded bg-white/70 dark:bg-slate-900/70 text-center font-mono text-2xs text-slate-500 dark:text-slate-400">{q.group_label.replace('Grup ', '')}</span>
 								<span class="flex min-w-0 flex-1 items-center gap-1">
-									{@render player(q.player_name, 'truncate ' + (sure ? 'font-bold' : ''))}
+									{@render playerNom(q.player_name, 'truncate ' + (sure ? 'font-bold' : ''))}
 									{#if q.position_in_group > 1}<span class="shrink-0 rounded bg-amber-100 dark:bg-amber-900/40 px-1 text-2xs font-semibold uppercase text-amber-700 dark:text-amber-300" title="Millor 2n: classificat per omplir la següent ronda">2n</span>{/if}{#if sure}<span class="shrink-0 text-emerald-600 dark:text-emerald-400" title={q.position_in_group > 1 ? 'Classificat com a millor 2n' : 'Classificació assegurada (grup acabat)'}>✓</span>{/if}
 								</span>
 								<!-- Estadístiques completes: només PC/tablet -->
