@@ -121,7 +121,10 @@ def fotograma(video_id: str, ytdlp: str = "yt-dlp", proxy: str | None = None) ->
             "--quiet",
             "--no-warnings",
             "-f",
-            "best[height<=720]",
+            # Només cal la imatge. «best[height<=720]» (vídeo i àudio junts) no hi
+            # és en aquestes emissions: «Requested format is not available» a
+            # totes les passades de la segona prova (2026-11-29).
+            "bv*[height<=720]/bv*/b",
             # Sense això yt-dlp escriu l'emissió en directe en un format que ffmpeg
             # no sap llegir mentre arriba: «Invalid data found when processing
             # input» a totes les passades de la primera prova (2026-11-29).
