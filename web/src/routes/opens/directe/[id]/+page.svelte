@@ -476,6 +476,19 @@
 <!-- Igual que player() però mostra els dos COGNOMS, sense el nom (partides en directe). -->
 <!-- Només cognoms i sense la mitjana del rànquing: és el de «En joc ara», on el que
      compta és el marcador. -->
+<!-- Jugador d'una partida jugada: al costat, la mitjana d'AQUELLA partida
+     (caramboles / entrades), no la del rànquing. -->
+{#snippet playerPartida(name: string, car: number, entrades: number | null, cls: string)}
+	{@const href = playerHref(name)}
+	<span class="{cls} inline-flex min-w-0 max-w-full items-baseline gap-1 {cls.includes('text-right') ? 'justify-end' : ''}">
+		{#if href}
+			<a {href} class="truncate hover:underline active:underline">{name}</a>
+		{:else}
+			<span class="truncate">{name}</span>
+		{/if}
+		{#if entrades}<span class="shrink-0 font-mono text-[10px] font-normal text-slate-500 dark:text-slate-400" title="Mitjana de la partida">{(car / entrades).toFixed(3)}</span>{/if}
+	</span>
+{/snippet}
 {#snippet playerShort(name: string, cls: string)}
 	{@const href = playerHref(name)}
 	{#if href}
@@ -494,7 +507,7 @@
 	{@const bCls = decided ? (w === 'b' ? 'font-semibold text-emerald-600 dark:text-emerald-400' : w === 'a' ? 'text-red-600 dark:text-red-400' : '') : ''}
 	<li class="border-b border-slate-100 dark:border-slate-800 px-3 py-2 last:border-0">
 		<div class="flex items-center justify-between gap-2 text-sm">
-			{#if m.player_a}{@render player(m.player_a, 'min-w-0 flex-1 truncate ' + aCls)}{:else}<span class="min-w-0 flex-1 truncate text-slate-500 dark:text-slate-400">—</span>{/if}
+			{#if m.player_a && m.is_played}{@render playerPartida(m.player_a, m.caramboles_a, m.entrades, 'min-w-0 flex-1 truncate ' + aCls)}{:else if m.player_a}{@render player(m.player_a, 'min-w-0 flex-1 truncate ' + aCls)}{:else}<span class="min-w-0 flex-1 truncate text-slate-500 dark:text-slate-400">—</span>{/if}
 			{#if wo}
 				<span class="shrink-0 font-mono text-2xs font-semibold uppercase text-slate-500 dark:text-slate-400">w.o.</span>
 			{:else if m.is_played}
@@ -502,7 +515,7 @@
 			{:else}
 				<span class="shrink-0 font-mono text-xs text-slate-500 dark:text-slate-400">vs</span>
 			{/if}
-			{#if m.player_b}{@render player(m.player_b, 'min-w-0 flex-1 truncate text-right ' + bCls)}{:else}<span class="min-w-0 flex-1 truncate text-right text-slate-500 dark:text-slate-400">—</span>{/if}
+			{#if m.player_b && m.is_played}{@render playerPartida(m.player_b, m.caramboles_b, m.entrades, 'min-w-0 flex-1 truncate text-right ' + bCls)}{:else if m.player_b}{@render player(m.player_b, 'min-w-0 flex-1 truncate text-right ' + bCls)}{:else}<span class="min-w-0 flex-1 truncate text-right text-slate-500 dark:text-slate-400">—</span>{/if}
 		</div>
 		{#if wo}
 			<div class="mt-0.5 text-center text-2xs text-slate-500 dark:text-slate-400">no presentat · passa de ronda sense jugar</div>
@@ -784,9 +797,9 @@
 										{@const bWin = m.caramboles_b > m.caramboles_a}
 										<li>
 											<div class="flex items-center justify-between gap-2 text-xs">
-												{@render player(m.player_a, 'min-w-0 flex-1 truncate font-bold ' + (aWin ? 'text-emerald-600 dark:text-emerald-400' : bWin ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'))}
+												{@render playerPartida(m.player_a, m.caramboles_a, m.entrades, 'min-w-0 flex-1 truncate font-bold ' + (aWin ? 'text-emerald-600 dark:text-emerald-400' : bWin ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'))}
 												<span class="shrink-0 font-mono font-bold text-slate-700 dark:text-slate-200">{m.caramboles_a}–{m.caramboles_b}</span>
-												{@render player(m.player_b, 'min-w-0 flex-1 truncate text-right font-bold ' + (bWin ? 'text-emerald-600 dark:text-emerald-400' : aWin ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'))}
+												{@render playerPartida(m.player_b, m.caramboles_b, m.entrades, 'min-w-0 flex-1 truncate text-right font-bold ' + (bWin ? 'text-emerald-600 dark:text-emerald-400' : aWin ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'))}
 											</div>
 											{#if m.entrades}<div class="text-center text-2xs text-slate-500 dark:text-slate-400">{m.entrades} ent.</div>{/if}
 										</li>
