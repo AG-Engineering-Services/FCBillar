@@ -162,3 +162,29 @@ def test_el_grup_surt_dels_noms_si_el_titol_no_s_ha_canviat() -> None:
     # Noms il·legibles: el del títol.
     lectura.nom_a = lectura.nom_b = ""
     assert md.grup_del_titol_o_dels_noms(lectura, grups) == "R"
+
+
+def test_nom_illegible_es_dedueix_del_titol() -> None:
+    # Grup U de Sant Adrià: el marcador llegia Yáñez però no Deibis, en gris.
+    grups = {
+        "U": (
+            "PRE-PRÈVIA",
+            ["DEIBIS FERNÁNDEZ, YHOJAN", "YÁÑEZ ACUÑA, ENRIQUE", "CASTILLO ALGAR, JUAN CARLOS"],
+        )
+    }
+    lectura = md.Lectura(
+        billar=1,
+        video_id="T24G2Undeb4",
+        titol="X OPEN SANT ADRIÀ/ PPP/ Grupo U/ Y DeibisVS  E. Yáñez",
+        estat="joc",
+        nom_a="",
+        nom_b="YANEZ",
+        car_a=14,
+        car_b=18,
+        entrades=15,
+    )
+    fila = md.fila_per_al_grup(lectura, 223, grups)
+    assert (fila["player_a"], fila["player_b"]) == (
+        "DEIBIS FERNÁNDEZ, YHOJAN",
+        "YÁÑEZ ACUÑA, ENRIQUE",
+    )
