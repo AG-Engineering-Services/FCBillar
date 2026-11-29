@@ -119,14 +119,19 @@ def fotograma(video_id: str, ytdlp: str = "yt-dlp", proxy: str | None = None) ->
             *ytdlp.split(),
             *(["--proxy", proxy] if proxy else []),
             "--quiet",
+            "--no-warnings",
             "-f",
             "best[height<=720]",
+            # Sense això yt-dlp escriu l'emissió en directe en un format que ffmpeg
+            # no sap llegir mentre arriba: «Invalid data found when processing
+            # input» a totes les passades de la primera prova (2026-11-29).
+            "--hls-use-mpegts",
             "-o",
             "-",
             f"https://www.youtube.com/watch?v={video_id}",
         ],
         stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
     )
     try:
         p = subprocess.run(
@@ -151,7 +156,14 @@ def fotograma(video_id: str, ytdlp: str = "yt-dlp", proxy: str | None = None) ->
     finally:
         baixa.kill()
     if p.returncode != 0 or not p.stdout:
-        raise RuntimeError(p.stderr.decode(errors="replace").strip()[:200] or "sense fotograma")
+        # L'error de yt-dlp diu més que el de ffmpeg («Invalid data…»), que només
+        # veu que no li ha arribat vídeo.
+        try:
+            _, err = baixa.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            err = b""
+        motiu = err.decode(errors="replace").strip() or p.stderr.decode(errors="replace").strip()
+        raise RuntimeError(motiu[-300:] or "sense fotograma")
     return p.stdout
 
 

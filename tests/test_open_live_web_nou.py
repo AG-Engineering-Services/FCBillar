@@ -655,3 +655,51 @@ def test_serie_major_mes_alta_que_les_caramboles_s_intercanvia() -> None:
     # Si l'intercanvi canviés el guanyador, es deixa com està.
     (n,) = _resultats([fila(10, 3, 3, 12)])
     assert (n.caramboles_b, n.serie_major_b, n.punts_a) == (3, 12, 2)
+
+
+def test_correccio_a_ma_omple_la_partida_sense_resultat_i_no_trepitja_la_federacio() -> None:
+    # Grup AF de Sant Adrià: 2a partida Zuleta–Martínez (Torrisco no presentat),
+    # 30-13 en 41 entrades, que el portal tenia «Pendent» amb 0-0.
+    from fcb_opens.correccions_opens import aplica
+    from fcb_opens.scraper.open_live import Group, PhaseDetail, PhaseRef, _resultats
+    from fcbillar.scraper.parsers import IndividualPartidaRow
+
+    def fila(a, ca, b, cb, entrades, estat):
+        return IndividualPartidaRow(
+            local_nom=a,
+            local_serie_major=0,
+            local_caramboles=ca,
+            visitant_nom=b,
+            visitant_serie_major=0,
+            visitant_caramboles=cb,
+            entrades=entrades,
+            arbitre=None,
+            estat=estat,
+        )
+
+    z, m = "ZULETA GIRALDO, JOHN JAIRO", "MARTÍNEZ CORTÉS, JHONY HANS"
+    correccio = [
+        {
+            "fcb_division_id": "223",
+            "grup": "Grup AF",
+            "jugador_a": "ZULETA GIRALDO",
+            "jugador_b": "MARTÍNEZ CORTÉS",
+            "caramboles_a": "30",
+            "caramboles_b": "13",
+            "entrades": "41",
+        }
+    ]
+
+    def fase(partides):
+        g = Group(label="Grup AF", url="", matches=_resultats(partides))
+        return [PhaseDetail(ref=PhaseRef(label="PRE-PRÈVIA", kind="group", url=""), groups=(g,))]
+
+    details = fase([fila(z, 0, m, 0, None, "Pendent"), fila(m, 23, z, 30, 38, "Pendent")])
+    assert aplica(223, details, correccio) == 1
+    primera = details[0].groups[0].matches[0]
+    assert (primera.caramboles_a, primera.caramboles_b, primera.entrades) == (30, 13, 41)
+    assert primera.is_played and (primera.punts_a, primera.punts_b) == (2, 0)
+    # La federació ja hi ha posat el seu resultat: la correcció no s'aplica.
+    details = fase([fila(z, 30, m, 15, 40, "Finalitzada"), fila(m, 23, z, 30, 38, "Finalitzada")])
+    assert aplica(223, details, correccio) == 0
+    assert details[0].groups[0].matches[0].caramboles_b == 15

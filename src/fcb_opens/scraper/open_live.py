@@ -2692,6 +2692,12 @@ def fetch_live_state(
                         matches = ()
             details.append(PhaseDetail(ref=ref, ko_matches=matches))
 
+    # Resultats apuntats a mà (correccions/opens_partides.csv) de partides que el
+    # portal encara té sense resultat.
+    from ..correccions_opens import aplica as aplica_correccions
+
+    aplica_correccions(division_id, details)
+
     # El rànquing d'Opens i les pàgines de l'open no sempre escriuen igual el
     # mateix jugador. S'hi afegeixen els noms de l'open que no hi casen exactes.
     if rank_by_name:
