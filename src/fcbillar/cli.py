@@ -1841,7 +1841,11 @@ def marcadors_directe_cmd(
         for d in json.loads(estat.read_text()):
             anteriors[d["video_id"]] = md.Lectura(**d)
     lectures = md.passada(
-        club.upper(), anteriors=anteriors, ytdlp=os.environ.get("YTDLP", "yt-dlp"), prog=_prog
+        club.upper(),
+        anteriors=anteriors,
+        ytdlp=os.environ.get("YTDLP", "yt-dlp"),
+        proxy=os.environ.get("YTDLP_PROXY") or None,
+        prog=_prog,
     )
     if estat:
         estat.write_text(json.dumps([asdict(x) for x in lectures], ensure_ascii=False))
@@ -1866,11 +1870,14 @@ def marcadors_directe_cmd(
         from fcbillar.cloud_sync import _upsert, get_client
 
         sb = get_client()
-        for r in sb.table("open_live").select("fcb_division_id,name,payload_json").execute().data or []:
+        for r in (
+            sb.table("open_live").select("fcb_division_id,name,payload_json").execute().data or []
+        ):
             if md._pla(club) in md._pla(r.get("name") or ""):
                 p = r["payload_json"]
-                division_id, grups = r["fcb_division_id"], md.grups_del_payload(
-                    json.loads(p) if isinstance(p, str) else p
+                division_id, grups = (
+                    r["fcb_division_id"],
+                    md.grups_del_payload(json.loads(p) if isinstance(p, str) else p),
                 )
                 break
     if division_id is None:
@@ -1888,7 +1895,9 @@ def marcadors_directe_cmd(
             f" ({f['entrades']} e.){' · acabada' if f['finished'] else ''}"
         )
     if dry_run or not files:
-        console.print(f"[green]{len(files)} marcadors{' (dry-run, no es desa)' if dry_run else ''}[/]")
+        console.print(
+            f"[green]{len(files)} marcadors{' (dry-run, no es desa)' if dry_run else ''}[/]"
+        )
         return
     _upsert(sb, "open_live_scores", files, "video_id", _prog)
 

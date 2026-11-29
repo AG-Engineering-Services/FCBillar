@@ -6,8 +6,9 @@ un canal propi, amb el marcador sobreimprès sempre al mateix lloc. Cada passada
 1. Per a cada canal, mira quina emissió és en directe ara (llistat del canal
    amb yt-dlp: no baixa vídeo, i per això YouTube no el bloqueja com bloqueja
    la descàrrega des d'un servidor).
-2. En baixa la miniatura en directe (`maxresdefault_live.jpg`, 1280x720). YouTube
-   la renova cada pocs minuts: és la resolució temporal de la prova.
+2. En baixa un fotograma actual per Cloudflare WARP (`fotograma`) o, si no hi ha
+   proxy o falla, la miniatura en directe (`maxresdefault_live.jpg`, 1280x720),
+   que YouTube només renova cada pocs minuts.
 3. Retalla el marcador i en llegeix caramboles, entrades i cognoms amb Tesseract.
 4. Lliga l'emissió al grup de l'open pel títol («.../ Grupo R/ E. Corominas VS
    M. Lozano») i els cognoms als noms complets del grup.
@@ -103,6 +104,52 @@ def miniatura(video_id: str) -> bytes:
     r = httpx.get(url, params={"t": int(datetime.now(UTC).timestamp())}, timeout=20)
     r.raise_for_status()
     return r.content
+
+
+def fotograma(video_id: str, ytdlp: str = "yt-dlp", proxy: str | None = None) -> bytes:
+    """Un fotograma actual de l'emissió (JPEG). Des d'un servidor YouTube bloqueja
+    la descàrrega («Sign in to confirm you're not a bot»): cal sortir per un proxy
+    com Cloudflare WARP, com fa el workflow del traductor. La miniatura només es
+    renova cada pocs minuts; això dona una lectura per minut."""
+    baixa = subprocess.Popen(
+        [
+            *ytdlp.split(),
+            *(["--proxy", proxy] if proxy else []),
+            "--quiet",
+            "-f",
+            "best[height<=720]",
+            "-o",
+            "-",
+            f"https://www.youtube.com/watch?v={video_id}",
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        p = subprocess.run(
+            [
+                "ffmpeg",
+                "-loglevel",
+                "error",
+                "-i",
+                "pipe:0",
+                "-frames:v",
+                "1",
+                "-f",
+                "image2",
+                "-c:v",
+                "mjpeg",
+                "pipe:1",
+            ],
+            stdin=baixa.stdout,
+            capture_output=True,
+            timeout=60,
+        )
+    finally:
+        baixa.kill()
+    if p.returncode != 0 or not p.stdout:
+        raise RuntimeError(p.stderr.decode(errors="replace").strip()[:200] or "sense fotograma")
+    return p.stdout
 
 
 # --- Lectura del marcador ------------------------------------------------------
@@ -242,6 +289,7 @@ def passada(
     *,
     anteriors: dict[str, Lectura] | None = None,
     ytdlp: str = "yt-dlp",
+    proxy: str | None = None,
     prog=lambda nivell, msg: None,
 ) -> list[Lectura]:
     """Una lectura per billar amb emissió en directe. A la pausa les entrades són
@@ -260,10 +308,16 @@ def passada(
             prog("ok", f"billar {billar}: sense emissió en directe")
             continue
         vid, titol = emissio
+        imatge = None
+        if proxy:
+            try:
+                imatge = fotograma(vid, ytdlp, proxy)
+            except Exception as exc:  # noqa: BLE001
+                prog("warn", f"billar {billar}: sense fotograma ({exc}); faig servir la miniatura")
         try:
-            camps = llegeix_marcador(miniatura(vid))
+            camps = llegeix_marcador(imatge or miniatura(vid))
         except Exception as exc:  # noqa: BLE001
-            prog("warn", f"billar {billar}: no s'ha pogut llegir la miniatura: {exc}")
+            prog("warn", f"billar {billar}: no s'ha pogut llegir el marcador: {exc}")
             continue
         lectura = Lectura(
             billar=billar,

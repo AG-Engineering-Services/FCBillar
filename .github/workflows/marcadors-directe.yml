@@ -4,9 +4,11 @@ name: Marcadors en directe (prova)
 # l'open i el desa a fcbillar.open_live_scores, que la pàgina de l'open en directe
 # mostra al bloc «En joc ara». Vegeu src/fcb_opens/marcadors_directe.py.
 #
-# Cada execució fa un bucle d'una hora i 10 minuts, amb una passada cada 2 minuts;
-# el tret de l'hora següent la relleva (cancel-in-progress). La miniatura en directe
-# de YouTube es renova cada pocs minuts: més sovint no aporta res.
+# Cada execució fa un bucle d'una hora i 10 minuts, amb una passada per minut; el
+# tret de l'hora següent la relleva (cancel-in-progress). El fotograma de cada
+# emissió es baixa per Cloudflare WARP (YouTube bloqueja les IP de GitHub, vegeu
+# traductor.yml). Si WARP falla, es fa servir la miniatura en directe, que YouTube
+# només renova cada pocs minuts.
 #
 # Totes les lectures queden a l'artefacte `marcadors-<run>` (JSONL), per
 # comparar-les amb el resultat que acaba publicant la federació.
@@ -35,8 +37,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Tesseract
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr
+      - name: Tesseract, ffmpeg i Cloudflare WARP en mode proxy (per a yt-dlp)
+        run: |
+          curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg | sudo gpg --yes --dearmor --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/cloudflare-client.list
+          sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr ffmpeg cloudflare-warp
+          sleep 3
+          warp-cli --accept-tos registration new
+          warp-cli --accept-tos mode proxy
+          warp-cli --accept-tos connect
+          sleep 5
+          # Sense WARP la prova continua amb les miniatures: no ha de fallar aquí.
+          curl -sf --socks5-hostname 127.0.0.1:40000 https://www.cloudflare.com/cdn-cgi/trace | grep '^warp=on' \
+            || echo "::warning::WARP no s'ha connectat: només miniatures (cada pocs minuts)"
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v5
@@ -46,8 +59,9 @@ jobs:
       - name: yt-dlp
         run: uv tool install yt-dlp
 
-      - name: Marcadors (bucle d'una hora, una passada cada 2 minuts)
+      - name: Marcadors (bucle d'una hora, una passada per minut)
         env:
+          YTDLP_PROXY: socks5://127.0.0.1:40000
           NEON_DATA_API_URL: ${{ secrets.NEON_DATA_API_URL }}
           NEON_SERVICE_ROLE_TOKEN: ${{ secrets.NEON_SERVICE_ROLE_TOKEN }}
         run: |
@@ -55,6 +69,7 @@ jobs:
           i=0
           while [ "$SECONDS" -lt "$END" ]; do
             i=$(( i + 1 ))
+            INICI=$SECONDS
             echo "::group::passada #$i ($(date -u +%H:%M) UTC)"
             # Una passada que falla no atura la prova: queda al registre i prou.
             uv run --no-dev fcbillar marcadors-directe \
@@ -62,7 +77,9 @@ jobs:
               --registre "$RUNNER_TEMP/marcadors.jsonl" \
               || echo "::warning::passada #$i fallida"
             echo "::endgroup::"
-            if [ "$SECONDS" -lt "$END" ]; then sleep 120; fi
+            # Un minut entre l'inici d'una passada i el de la següent.
+            ESPERA=$(( 60 - (SECONDS - INICI) ))
+            if [ "$SECONDS" -lt "$END" ] && [ "$ESPERA" -gt 0 ]; then sleep "$ESPERA"; fi
           done
 
       - name: Desa les lectures
