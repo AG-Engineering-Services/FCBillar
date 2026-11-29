@@ -188,3 +188,47 @@ def test_nom_illegible_es_dedueix_del_titol() -> None:
         "DEIBIS FERNÁNDEZ, YHOJAN",
         "YÁÑEZ ACUÑA, ENRIQUE",
     )
+
+
+def test_el_video_en_directe_es_recorda_mentre_dura_la_partida(monkeypatch) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    crides: list[str] = []
+    monkeypatch.setattr(
+        md, "emissio_en_directe", lambda c, y: crides.append(c) or ("nou", "títol nou")
+    )
+    monkeypatch.setattr(md, "miniatura", lambda v: b"")
+    camps = {
+        "escalfament": False,
+        "pausa": False,
+        "grafica": False,
+        "car_a": 12,
+        "car_b": 9,
+        "entrades": 20,
+        "nom_a": "A",
+        "nom_b": "B",
+    }
+    monkeypatch.setattr(md, "llegeix_marcador", lambda img: dict(camps))
+    fa_un_minut = (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
+
+    def anterior(**kw):
+        base = dict(
+            billar=1,
+            video_id="vell",
+            titol="títol vell",
+            estat="joc",
+            car_a=10,
+            car_b=8,
+            entrades=18,
+            llistat=fa_un_minut,
+        )
+        return md.Lectura(**{**base, **kw})
+
+    # En joc: el mateix vídeo, sense mirar el canal.
+    x = md._llegeix_billar(1, "canal", anterior(), {}, "yt-dlp", None, lambda *a: None)
+    assert x.video_id == "vell" and crides == []
+    # Partida acabada (50 entrades) o a l'escalfament: es torna a mirar el canal.
+    for previa in (anterior(entrades=50), anterior(estat="escalfament")):
+        x = md._llegeix_billar(1, "canal", previa, {}, "yt-dlp", None, lambda *a: None)
+        assert x.video_id == "nou"
+    assert crides == ["canal", "canal"]
