@@ -628,3 +628,30 @@ def test_eliminats_de_la_pre_previa_al_seu_tram_si_la_previa_no_es_publicada() -
         (65, "GIL PÉREZ"),
         (66, "BARGALLO JAUME"),
     ]
+
+
+def test_serie_major_mes_alta_que_les_caramboles_s_intercanvia() -> None:
+    # Pre-pre-prèvia de Sant Adrià, grup AH: Brizzi 30 - Ruiz 3, amb sèrie major
+    # de 12 per a Ruiz. Ruiz va fer 12 caramboles i una sèrie de 3.
+    from fcb_opens.scraper.open_live import _resultats
+    from fcbillar.scraper.parsers import IndividualPartidaRow
+
+    def fila(ca, sma, cb, smb):
+        return IndividualPartidaRow(
+            local_nom="BRIZZI, LINO",
+            local_serie_major=sma,
+            local_caramboles=ca,
+            visitant_nom="RUIZ LÓPEZ, JUAN",
+            visitant_serie_major=smb,
+            visitant_caramboles=cb,
+            entrades=35,
+            arbitre=None,
+            estat="Finalitzada",
+        )
+
+    (m,) = _resultats([fila(30, 3, 3, 12)])
+    assert (m.caramboles_b, m.serie_major_b) == (12, 3)
+    assert (m.punts_a, m.punts_b) == (2, 0)
+    # Si l'intercanvi canviés el guanyador, es deixa com està.
+    (n,) = _resultats([fila(10, 3, 3, 12)])
+    assert (n.caramboles_b, n.serie_major_b, n.punts_a) == (3, 12, 2)
