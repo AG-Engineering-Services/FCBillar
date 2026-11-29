@@ -83,3 +83,35 @@ def test_llegeix_miniatures_reals() -> None:
     pausa = md.llegeix_marcador((FIXTURES / "billar4_pausa.jpg").read_bytes())
     assert (pausa["nom_a"], pausa["car_a"], pausa["car_b"]) == ("COROMINAS", 16, 8)
     assert md.estat_de(pausa) == "pausa"
+
+
+def test_hi_ha_partida_prevista_segons_l_horari() -> None:
+    from datetime import UTC, datetime
+
+    from fcbillar.cloud_sync import hi_ha_partida_prevista
+
+    def payload(jugades: int, data: str, hora: str = "16:00", ko: list | None = None) -> dict:
+        grup = {
+            "n_matches_played": jugades,
+            "n_matches_total": 3,
+            "schedule": {"date": data, "billar": 1, "matches": [{"type": "2-3", "time": hora}]},
+        }
+        return {"phases": [{"groups": [grup], "ko_matches": ko or []}]}
+
+    # 29/11/2026 a les 16:30 a Barcelona (15:30 UTC): partida de les 16:00 en joc.
+    ara = datetime(2026, 11, 29, 15, 30, tzinfo=UTC)
+    assert hi_ha_partida_prevista([payload(1, "2026-11-29")], ara)
+    # A les 23:00 ja no; ni un grup d'un altre dia, ni un grup acabat.
+    assert not hi_ha_partida_prevista(
+        [payload(1, "2026-11-29")], datetime(2026, 11, 29, 22, tzinfo=UTC)
+    )
+    assert not hi_ha_partida_prevista([payload(1, "2026-11-30")], ara)
+    assert not hi_ha_partida_prevista([payload(3, "2026-11-29")], ara)
+    assert not hi_ha_partida_prevista([], ara)
+    # Sense horari, o amb una eliminatòria pendent: per si de cas, sí.
+    sense = payload(1, "2026-11-29")
+    del sense["phases"][0]["groups"][0]["schedule"]
+    assert hi_ha_partida_prevista([sense], ara)
+    assert hi_ha_partida_prevista(
+        [payload(3, "2026-11-29", ko=[{"punts_a": 0, "punts_b": 0}])], ara
+    )

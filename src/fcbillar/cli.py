@@ -1789,6 +1789,11 @@ def publish_live_opens_cmd(
         return
     pref = "[DRY-RUN] " if dry_run else ""
     console.print(f"[green]{pref}OK opens en directe publicats: {total}[/]")
+    if marca_net is not None and not counts.get("partida_prevista", 1):
+        # Codi 4: tot bé, però no hi ha cap partida prevista ara; el bucle del
+        # workflow (l'únic que passa --marca-net) espaia la passada següent.
+        # L'escriptori i la prova de la reingesta no el reben.
+        raise typer.Exit(code=4)
 
 
 @app.command("avisa-reingesta")
