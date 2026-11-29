@@ -1854,6 +1854,12 @@ def marcadors_directe_cmd(
             for x in lectures:
                 f.write(json.dumps(asdict(x), ensure_ascii=False) + "\n")
 
+    # Sense cap partida d'open en joc, el codi 4 diu al workflow que pot espaiar
+    # la passada següent. Tampoc no cal consultar Neon.
+    if not any("OPEN" in md._pla(x.titol) for x in lectures):
+        console.print("[dim]Cap partida d'open en directe.[/]")
+        raise typer.Exit(4)
+
     # L'open en directe del club i els seus grups.
     division_id, grups = None, {}
     if dry_run:
@@ -1882,7 +1888,7 @@ def marcadors_directe_cmd(
                 break
     if division_id is None:
         console.print(f"[yellow]Cap open en directe de {club}: no es desa res.[/]")
-        return
+        raise typer.Exit(4)
     files = [
         f
         for x in lectures

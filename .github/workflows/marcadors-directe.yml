@@ -4,8 +4,9 @@ name: Marcadors en directe (prova)
 # l'open i el desa a fcbillar.open_live_scores, que la pàgina de l'open en directe
 # mostra al bloc «En joc ara». Vegeu src/fcb_opens/marcadors_directe.py.
 #
-# Cada execució fa un bucle d'una hora i 10 minuts, amb una passada per minut; el
-# tret de l'hora següent la relleva (cancel-in-progress). El fotograma de cada
+# Cada execució fa un bucle d'una hora i 10 minuts, amb una passada per minut (cada
+# 5 si no hi ha cap partida d'open en directe); el tret de l'hora següent la
+# relleva (cancel-in-progress). El fotograma de cada
 # emissió es baixa per Cloudflare WARP (YouTube bloqueja les IP de GitHub, vegeu
 # traductor.yml). Si WARP falla, es fa servir la miniatura en directe, que YouTube
 # només renova cada pocs minuts.
@@ -72,13 +73,18 @@ jobs:
             INICI=$SECONDS
             echo "::group::passada #$i ($(date -u +%H:%M) UTC)"
             # Una passada que falla no atura la prova: queda al registre i prou.
+            RC=0
             uv run --no-dev fcbillar marcadors-directe \
               --estat "$RUNNER_TEMP/estat.json" \
               --registre "$RUNNER_TEMP/marcadors.jsonl" \
-              || echo "::warning::passada #$i fallida"
+              || RC=$?
             echo "::endgroup::"
-            # Un minut entre l'inici d'una passada i el de la següent.
-            ESPERA=$(( 60 - (SECONDS - INICI) ))
+            # Codi 4: cap partida d'open en directe; la passada següent, d'aquí a 5
+            # minuts. Amb partides, un minut entre l'inici d'una passada i el de la
+            # següent. Qualsevol altre error queda anotat i la prova continua.
+            if [ "$RC" -eq 4 ]; then INTERVAL=300; else INTERVAL=60; fi
+            if [ "$RC" -ne 0 ] && [ "$RC" -ne 4 ]; then echo "::warning::passada #$i fallida (exit=$RC)"; fi
+            ESPERA=$(( INTERVAL - (SECONDS - INICI) ))
             if [ "$SECONDS" -lt "$END" ] && [ "$ESPERA" -gt 0 ]; then sleep "$ESPERA"; fi
           done
 
