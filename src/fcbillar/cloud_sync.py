@@ -6863,6 +6863,49 @@ def _open_caducat(state, avui) -> bool:
     return (avui - ultima).days > DIES_DE_GRACIA_OPEN
 
 
+def hi_ha_partida_prevista(payloads: list[dict], ara=None) -> bool:
+    """Si alguna partida dels opens en directe es pot estar jugant ara o és a punt de
+    començar. El bucle del cap de setmana ho fa servir per espaiar les passades quan
+    no n'hi ha cap (de nit, entre torns): fins al novembre de 2026 llegia la
+    federació cada dos minuts tot el dia.
+
+    És conservadora, perquè el PDF d'horaris no sempre es compleix: diu que sí si un
+    grup per acabar té una partida avui entre mitja hora abans i dues hores després
+    de l'hora del PDF, si un grup per acabar no té horari, o si hi ha alguna
+    eliminatòria pendent (el PDF no en dona hores)."""
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    ara = (ara or datetime.now(UTC)).astimezone(ZoneInfo("Europe/Madrid"))
+    avui = ara.date().isoformat()
+    for payload in payloads:
+        for fase in payload.get("phases") or []:
+            if any(not _decidida_payload(m) for m in fase.get("ko_matches") or []):
+                return True
+            for g in fase.get("groups") or []:
+                total = g.get("n_matches_total") or 0
+                if total and (g.get("n_matches_played") or 0) >= total:
+                    continue
+                horari = g.get("schedule")
+                if not horari:
+                    return True
+                if horari.get("date") != avui:
+                    continue
+                for m in horari.get("matches") or []:
+                    try:
+                        h, mi = (int(x) for x in str(m.get("time", "")).split(":"))
+                    except ValueError:
+                        return True
+                    inici = ara.replace(hour=h, minute=mi, second=0, microsecond=0)
+                    if inici - timedelta(minutes=30) <= ara <= inici + timedelta(hours=2):
+                        return True
+    return False
+
+
+def _decidida_payload(m: dict) -> bool:
+    return bool(m.get("is_played")) or (m.get("punts_a") or 0) + (m.get("punts_b") or 0) > 0
+
+
 def publish_live_opens(
     on_progress: Progress | None = None,
     *,
@@ -6953,6 +6996,7 @@ def publish_live_opens(
             "removed": 0,
             "superseded": 0,
             "sense_fases": 0,
+            "partida_prevista": 1,
             "errors": 1,
             "errors_estructura": int(isinstance(exc, EstructuraInesperada)),
         }
@@ -7126,6 +7170,8 @@ def publish_live_opens(
         "sense_fases": sense_fases,
         "errors": errors,
         "errors_estructura": errors_estructura,
+        # 1/0: el bucle del workflow espaia la passada següent si és 0.
+        "partida_prevista": int(hi_ha_partida_prevista([r["payload_json"] for r in rows])),
     }
     if dry_run:
         prog("ok", f"[dry-run] es publicarien {len(rows)} opens; no s'escriu ni s'esborra res")

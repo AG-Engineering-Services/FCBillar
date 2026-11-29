@@ -593,6 +593,35 @@
 				.sort((a, b) => a.position_in_group - b.position_in_group || b.punts - a.punts || b.mitjana - a.mitjana || b.serie_major - a.serie_major || cmpSeries(a.series, b.series) || a.player_name.localeCompare(b.player_name))}
 			{@const nSeconds = quals.filter((q) => q.position_in_group > 1).length}
 			{@const phaseComplete = phase.groups.every(groupClosed)}
+			<!-- Partides en joc d'aquesta ronda (marcador llegit de l'emissió de cada billar);
+			     sense cap partida en joc a la ronda, el bloc no surt. -->
+			{@const liveNow = liveScores
+				.filter((sc) => phase.groups.some((g) => normGroup(g.label) === normGroup(sc.group_label)))
+				.map((sc) => ({ sc, grp: sc.group_label || '—' }))}
+			{#if liveNow.length}
+				<div class="mb-3 rounded-xl bg-red-50 p-3 ring-1 ring-red-200 dark:bg-red-950/40 dark:ring-red-900/50">
+					<div class="mb-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-red-700 dark:text-red-400">
+						<span class="relative inline-flex h-1.5 w-1.5" aria-hidden="true"><span class="absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75 motion-safe:animate-ping"></span><span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500"></span></span>
+						En joc ara ({liveNow.length})
+					</div>
+					<ul class="space-y-1">
+						{#each liveNow as { sc, grp } (sc.video_id)}
+							{@const aW = (sc.car_a ?? 0) > (sc.car_b ?? 0)}
+							{@const bW = (sc.car_b ?? 0) > (sc.car_a ?? 0)}
+							{@const warm = sc.car_a == null && sc.car_b == null}
+							<li class="flex items-center gap-2 text-xs">
+								<span class="w-6 shrink-0 rounded bg-white/70 text-center font-mono text-2xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">{grp.replace('Grup ', '')}</span>
+								{@render playerShort(sc.player_a ?? '—', 'min-w-0 flex-1 truncate font-bold ' + (aW ? 'text-emerald-600 dark:text-emerald-400' : bW ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'))}
+								{#if warm}<span class="shrink-0 rounded bg-amber-100 px-1.5 text-2xs font-semibold uppercase text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">escalfament</span>{:else}<span class="shrink-0 font-mono font-bold text-slate-700 dark:text-slate-200">{sc.car_a}–{sc.car_b}</span>{/if}
+								{@render playerShort(sc.player_b ?? '—', 'min-w-0 flex-1 truncate text-right font-bold ' + (bW ? 'text-emerald-600 dark:text-emerald-400' : aW ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'))}
+								{#if sc.entrades}<span class="shrink-0 font-mono text-2xs text-slate-500 dark:text-slate-400">{sc.entrades}e</span>{/if}
+								<a href="https://www.youtube.com/watch?v={sc.video_id}" target="_blank" rel="noopener" title="Veure a YouTube" class="shrink-0 text-red-600 hover:opacity-80 dark:text-red-400"><svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.11-2.12C21.5 3.55 12 3.55 12 3.55s-9.5 0-11.39.53A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.11 2.12C4.5 20.45 12 20.45 12 20.45s9.5 0 11.39-.53A3 3 0 0 0 23.5 17.8 31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.55 15.57V8.43L15.82 12z"/></svg></a>
+							</li>
+						{/each}
+					</ul>
+					<p class="mt-1.5 text-2xs leading-tight text-red-700/70 dark:text-red-400/70">Lectura automàtica del marcador (OCR): pot portar un cert retard i tenir errors puntuals respecte al resultat real.</p>
+				</div>
+			{/if}
 			{#if quals.length}
 				<div class="mb-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 p-3 ring-1 ring-emerald-200 dark:ring-emerald-900/50">
 					<div class="mb-1.5 flex items-center gap-2">
@@ -627,39 +656,14 @@
 								</span>
 								<!-- Estadístiques completes: només PC/tablet -->
 								<span class="hidden w-8 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400 md:inline">{q.pj ?? 0}</span>
-								<span class="hidden w-8 shrink-0 text-right font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200 md:inline">{q.punts}</span>
+								<span class="w-8 shrink-0 text-right font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200">{q.punts}</span>
 								<span class="hidden w-12 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400 md:inline">{q.caramboles ?? 0}</span>
 								<span class="hidden w-12 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400 md:inline">{q.entrades ?? 0}</span>
-								<span class="w-14 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400">{q.mitjana.toFixed(3)}</span><span class="w-10 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400" title="Sèrie major">{q.serie_major ?? 0}</span>
+								<span class="w-14 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400">{q.mitjana.toFixed(3)}</span><span class="hidden w-10 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400 md:inline" title="Sèrie major">{q.serie_major ?? 0}</span>
 							</li>
 						{/each}
 					</ol>
 					<p class="mt-1.5 text-2xs text-slate-500 dark:text-slate-400">Tots els 1rs de grup + els millors 2ns que calguin per omplir la següent ronda. ✓ = plaça assegurada. 2n = millor segon. SM = sèrie major (desempat a igualtat de mitjana).</p>
-				</div>
-			{/if}
-			{@const liveNow = liveScores.map((sc) => ({ sc, grp: sc.group_label || '—' }))}
-			{#if liveNow.length}
-				<div class="mb-3 rounded-xl bg-red-50 p-3 ring-1 ring-red-200 dark:bg-red-950/40 dark:ring-red-900/50">
-					<div class="mb-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-red-700 dark:text-red-400">
-						<span class="relative inline-flex h-1.5 w-1.5" aria-hidden="true"><span class="absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75 motion-safe:animate-ping"></span><span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500"></span></span>
-						En joc ara ({liveNow.length})
-					</div>
-					<ul class="space-y-1">
-						{#each liveNow as { sc, grp } (sc.video_id)}
-							{@const aW = (sc.car_a ?? 0) > (sc.car_b ?? 0)}
-							{@const bW = (sc.car_b ?? 0) > (sc.car_a ?? 0)}
-							{@const warm = sc.car_a == null && sc.car_b == null}
-							<li class="flex items-center gap-2 text-xs">
-								<span class="w-6 shrink-0 rounded bg-white/70 text-center font-mono text-2xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">{grp.replace('Grup ', '')}</span>
-								{@render playerShort(sc.player_a ?? '—', 'min-w-0 flex-1 truncate font-bold ' + (aW ? 'text-emerald-600 dark:text-emerald-400' : bW ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'))}
-								{#if warm}<span class="shrink-0 rounded bg-amber-100 px-1.5 text-2xs font-semibold uppercase text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">escalfament</span>{:else}<span class="shrink-0 font-mono font-bold text-slate-700 dark:text-slate-200">{sc.car_a}–{sc.car_b}</span>{/if}
-								{@render playerShort(sc.player_b ?? '—', 'min-w-0 flex-1 truncate text-right font-bold ' + (bW ? 'text-emerald-600 dark:text-emerald-400' : aW ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'))}
-								{#if sc.entrades}<span class="shrink-0 font-mono text-2xs text-slate-500 dark:text-slate-400">{sc.entrades}e</span>{/if}
-								<a href="https://www.youtube.com/watch?v={sc.video_id}" target="_blank" rel="noopener" title="Veure a YouTube" class="shrink-0 text-red-600 hover:opacity-80 dark:text-red-400"><svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.11-2.12C21.5 3.55 12 3.55 12 3.55s-9.5 0-11.39.53A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.11 2.12C4.5 20.45 12 20.45 12 20.45s9.5 0 11.39-.53A3 3 0 0 0 23.5 17.8 31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.55 15.57V8.43L15.82 12z"/></svg></a>
-							</li>
-						{/each}
-					</ul>
-					<p class="mt-1.5 text-2xs leading-tight text-red-700/70 dark:text-red-400/70">Lectura automàtica del marcador (OCR): pot portar un cert retard i tenir errors puntuals respecte al resultat real.</p>
 				</div>
 			{/if}
 			<div class="grid gap-2.5 sm:grid-cols-2">

@@ -89,8 +89,13 @@ jobs:
               # en joc: vegeu `publish_live_opens` (cloud_sync.py).
               uv run --no-dev fcbillar publish-live-opens --marca-net "$RUNNER_TEMP/open_live_net" || RC=$?
               echo "::endgroup::"
-              if [ "$RC" -eq 0 ]; then
+              NAP=120
+              if [ "$RC" -eq 0 ] || [ "$RC" -eq 4 ]; then
                 FAILS=0
+                # Codi 4: publicat bé, però cap partida prevista ara (de nit, entre
+                # torns): la passada següent, d'aquí a 10 minuts. Vegeu
+                # `hi_ha_partida_prevista` (cloud_sync.py).
+                if [ "$RC" -eq 4 ]; then NAP=600; fi
               else
                 FAILS=$(( FAILS + 1 ))
                 if [ "$RC" -eq 3 ]; then
@@ -103,7 +108,6 @@ jobs:
                   exit 1
                 fi
               fi
-              NAP=120
             else
               # Trets de matinada: mantenim viva l'execució per cobrir l'inici de
               # les partides, però sense raspar la federació per no res.

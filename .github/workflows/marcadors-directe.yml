@@ -1,0 +1,98 @@
+name: Marcadors en directe (prova)
+
+# PROVA. Llegeix el marcador de l'emissió en directe de YouTube de cada billar de
+# l'open i el desa a fcbillar.open_live_scores, que la pàgina de l'open en directe
+# mostra al bloc «En joc ara». Vegeu src/fcb_opens/marcadors_directe.py.
+#
+# Cada execució fa un bucle d'una hora i 10 minuts, amb una passada per minut (cada
+# 5 si no hi ha cap partida d'open en directe); el tret de l'hora següent la
+# relleva (cancel-in-progress). El fotograma de cada
+# emissió es baixa per Cloudflare WARP (YouTube bloqueja les IP de GitHub, vegeu
+# traductor.yml). Si WARP falla, es fa servir la miniatura en directe, que YouTube
+# només renova cada pocs minuts.
+#
+# Totes les lectures queden a l'artefacte `marcadors-<run>` (JSONL), per
+# comparar-les amb el resultat que acaba publicant la federació.
+#
+# REQUISITS: secrets NEON_DATA_API_URL i NEON_SERVICE_ROLE_TOKEN (els de
+# publish-live-opens).
+
+on:
+  schedule:
+    # Minut 23, mai :00: GitHub encua tots els crons de :00 alhora i és el primer
+    # que descarta (vegeu publish-live-opens.yml).
+    - cron: '23 7-20 * * 6,0'
+  workflow_dispatch: {}
+
+concurrency:
+  group: marcadors-directe
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  marcadors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tesseract, ffmpeg i Cloudflare WARP en mode proxy (per a yt-dlp)
+        run: |
+          curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg | sudo gpg --yes --dearmor --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/cloudflare-client.list
+          sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr ffmpeg cloudflare-warp
+          sleep 3
+          warp-cli --accept-tos registration new
+          warp-cli --accept-tos mode proxy
+          warp-cli --accept-tos connect
+          sleep 5
+          # Sense WARP la prova continua amb les miniatures: no ha de fallar aquí.
+          curl -sf --socks5-hostname 127.0.0.1:40000 https://www.cloudflare.com/cdn-cgi/trace | grep '^warp=on' \
+            || echo "::warning::WARP no s'ha connectat: només miniatures (cada pocs minuts)"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: yt-dlp
+        run: uv tool install yt-dlp
+
+      - name: Marcadors (bucle d'una hora, una passada per minut)
+        env:
+          YTDLP_PROXY: socks5://127.0.0.1:40000
+          NEON_DATA_API_URL: ${{ secrets.NEON_DATA_API_URL }}
+          NEON_SERVICE_ROLE_TOKEN: ${{ secrets.NEON_SERVICE_ROLE_TOKEN }}
+        run: |
+          END=$(( SECONDS + 4200 ))
+          i=0
+          while [ "$SECONDS" -lt "$END" ]; do
+            i=$(( i + 1 ))
+            INICI=$SECONDS
+            echo "::group::passada #$i ($(date -u +%H:%M) UTC)"
+            # Una passada que falla no atura la prova: queda al registre i prou.
+            RC=0
+            uv run --no-dev fcbillar marcadors-directe \
+              --estat "$RUNNER_TEMP/estat.json" \
+              --registre "$RUNNER_TEMP/marcadors.jsonl" \
+              || RC=$?
+            echo "::endgroup::"
+            # Codi 4: cap partida d'open en directe; la passada següent, d'aquí a 5
+            # minuts. Amb partides, un minut entre l'inici d'una passada i el de la
+            # següent. Qualsevol altre error queda anotat i la prova continua.
+            if [ "$RC" -eq 4 ]; then INTERVAL=300; else INTERVAL=60; fi
+            if [ "$RC" -ne 0 ] && [ "$RC" -ne 4 ]; then echo "::warning::passada #$i fallida (exit=$RC)"; fi
+            ESPERA=$(( INTERVAL - (SECONDS - INICI) ))
+            if [ "$SECONDS" -lt "$END" ] && [ "$ESPERA" -gt 0 ]; then sleep "$ESPERA"; fi
+          done
+
+      - name: Desa les lectures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marcadors-${{ github.run_id }}
+          path: ${{ runner.temp }}/marcadors.jsonl
+          if-no-files-found: ignore
+          retention-days: 14

@@ -1789,6 +1789,11 @@ def publish_live_opens_cmd(
         return
     pref = "[DRY-RUN] " if dry_run else ""
     console.print(f"[green]{pref}OK opens en directe publicats: {total}[/]")
+    if marca_net is not None and not counts.get("partida_prevista", 1):
+        # Codi 4: tot bé, però no hi ha cap partida prevista ara; el bucle del
+        # workflow (l'únic que passa --marca-net) espaia la passada següent.
+        # L'escriptori i la prova de la reingesta no el reben.
+        raise typer.Exit(code=4)
 
 
 @app.command("avisa-reingesta")
@@ -1808,6 +1813,104 @@ def avisa_reingesta_cmd() -> None:
 
     counts = avisa_reingesta(get_client(), _prog)
     console.print(f"[green]avisos: {', '.join(f'{k}={v}' for k, v in counts.items())}[/]")
+
+
+@app.command("marcadors-directe")
+def marcadors_directe_cmd(
+    club: str = typer.Option("SANT ADRIA", "--club", help="Club organitzador (canals a CANALS)."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Llegeix i no escriu res al núvol."),
+    estat: Path | None = typer.Option(
+        None, "--estat", help="Fitxer JSON amb les lectures anteriors (entrades a la pausa)."
+    ),
+    registre: Path | None = typer.Option(
+        None, "--registre", help="Fitxer JSONL on s'afegeix cada lectura, per comparar-les."
+    ),
+) -> None:
+    """Prova: llegeix el marcador de l'emissió en directe de cada billar de l'open.
+
+    Una passada: miniatura en directe de YouTube de cada billar, OCR del marcador,
+    i una fila per partida a `fcbillar.open_live_scores` (el bloc «En joc ara» de
+    l'open en directe). Cal tesseract-ocr i yt-dlp (o YTDLP amb l'ordre sencera).
+    """
+    import json
+    import os
+    from dataclasses import asdict
+
+    from fcb_opens import marcadors_directe as md
+
+    def _prog(level: str, msg: str) -> None:
+        console.print(f"[dim]  {msg}[/]" if level == "ok" else f"[yellow]{msg}[/]")
+
+    anteriors: dict = {}
+    if estat and estat.exists():
+        for d in json.loads(estat.read_text()):
+            anteriors[d["video_id"]] = md.Lectura(**d)
+    lectures = md.passada(
+        club.upper(),
+        anteriors=anteriors,
+        ytdlp=os.environ.get("YTDLP", "yt-dlp"),
+        proxy=os.environ.get("YTDLP_PROXY") or None,
+        prog=_prog,
+    )
+    if estat:
+        estat.write_text(json.dumps([asdict(x) for x in lectures], ensure_ascii=False))
+    if registre:
+        with registre.open("a") as f:
+            for x in lectures:
+                f.write(json.dumps(asdict(x), ensure_ascii=False) + "\n")
+
+    # Sense cap partida d'open en joc, el codi 4 diu al workflow que pot espaiar
+    # la passada següent. Tampoc no cal consultar Neon.
+    if not any("OPEN" in md._pla(x.titol) for x in lectures):
+        console.print("[dim]Cap partida d'open en directe.[/]")
+        raise typer.Exit(4)
+
+    # L'open en directe del club i els seus grups.
+    division_id, grups = None, {}
+    if dry_run:
+        from fcb_opens.scraper.open_live import fetch_individuals_llistat, fetch_live_state
+        from fcb_opens.snapshot_live import _state_payload
+
+        for e in fetch_individuals_llistat():
+            if "OPEN" in e.name.upper() and md._pla(club) in md._pla(e.name):
+                st = fetch_live_state(e.division_id)
+                if st.phases:
+                    division_id, grups = e.division_id, md.grups_del_payload(_state_payload(st, ""))
+                    break
+    else:
+        from fcbillar.cloud_sync import _upsert, get_client
+
+        sb = get_client()
+        for r in (
+            sb.table("open_live").select("fcb_division_id,name,payload_json").execute().data or []
+        ):
+            if md._pla(club) in md._pla(r.get("name") or ""):
+                p = r["payload_json"]
+                division_id, grups = (
+                    r["fcb_division_id"],
+                    md.grups_del_payload(json.loads(p) if isinstance(p, str) else p),
+                )
+                break
+    if division_id is None:
+        console.print(f"[yellow]Cap open en directe de {club}: no es desa res.[/]")
+        raise typer.Exit(4)
+    files = [
+        f
+        for x in lectures
+        if x.estat in ("joc", "pausa")
+        and (f := md.fila_per_al_grup(x, division_id, grups)) is not None
+    ]
+    for f in files:
+        console.print(
+            f"  {f['group_label']}: {f['player_a']} {f['car_a']} - {f['car_b']} {f['player_b']}"
+            f" ({f['entrades']} e.){' · acabada' if f['finished'] else ''}"
+        )
+    if dry_run or not files:
+        console.print(
+            f"[green]{len(files)} marcadors{' (dry-run, no es desa)' if dry_run else ''}[/]"
+        )
+        return
+    _upsert(sb, "open_live_scores", files, "video_id", _prog)
 
 
 @app.command("avisa-prova")
