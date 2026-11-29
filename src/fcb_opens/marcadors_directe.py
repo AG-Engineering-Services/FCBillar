@@ -313,11 +313,29 @@ def nom_complet(cognom_ocr: str, candidats: list[str]) -> str | None:
     return trobats[0] if len(trobats) == 1 else None
 
 
+def grup_del_titol_o_dels_noms(
+    lectura: Lectura, grups: dict[str, tuple[str, list[str]]]
+) -> str | None:
+    """El grup on hi ha els dos jugadors llegits al marcador; si no se'n pot triar
+    un, el del títol de l'emissió. El club no sempre canvia el títol quan comença
+    una altra partida al mateix billar: a Sant Adrià deia «Corominas VS Lozano»
+    mentre ja jugaven Corominas i Limones."""
+    pel_nom = [
+        lletra
+        for lletra, (_fase, jugadors) in grups.items()
+        if nom_complet(lectura.nom_a, jugadors) and nom_complet(lectura.nom_b, jugadors)
+    ]
+    if len(pel_nom) == 1:
+        return pel_nom[0]
+    lletra = grup_del_titol(lectura.titol)
+    return lletra if lletra in grups else None
+
+
 def fila_per_al_grup(lectura: Lectura, division_id: int, grups: dict[str, tuple[str, list[str]]]):
     """La fila de `open_live_scores`, o None si l'emissió no és de cap grup de l'open.
     `grups`: {lletra → (fase, jugadors)} de l'open en directe."""
-    lletra = grup_del_titol(lectura.titol)
-    if lletra is None or lletra not in grups:
+    lletra = grup_del_titol_o_dels_noms(lectura, grups)
+    if lletra is None:
         return None
     fase, jugadors = grups[lletra]
     a = nom_complet(lectura.nom_a, jugadors) or lectura.nom_a or None

@@ -820,6 +820,20 @@ def _resultats(
         estat = p.estat or None
         entrades = p.entrades or None
         car_a, car_b = p.local_caramboles or 0, p.visitant_caramboles or 0
+        sm_a, sm_b = p.local_serie_major or 0, p.visitant_serie_major or 0
+        # La sèrie major no pot passar de les caramboles de la partida. Quan passa,
+        # la sala ha posat cada xifra a la columna de l'altra: Brizzi 30 - Ruiz 3 amb
+        # sèrie major de 12 per a Ruiz (pre-pre-prèvia de Sant Adrià, 2026-11): Ruiz
+        # va fer 12 caramboles i una sèrie de 3.
+        # Només si no canvia qui guanya: si el canviés, l'error seria un altre i
+        # val més el resultat publicat.
+        def _signe(x: int, y: int) -> int:
+            return (x > y) - (x < y)
+
+        if sm_a > car_a and _signe(sm_a, car_b) == _signe(car_a, car_b):
+            car_a, sm_a = sm_a, car_a
+        if sm_b > car_b and _signe(car_a, sm_b) == _signe(car_a, car_b):
+            car_b, sm_b = sm_b, car_b
         # El portal només publica marcadors acabats. «Pendent» vol dir que encara
         # s'hi poden fer correccions, i la federació pot trigar hores a passar-la
         # a «Finalitzada»: el resultat es dona per bo. Excepte un empat a una
@@ -852,8 +866,8 @@ def _resultats(
             punts_b=punts_b,
             caramboles_a=car_a,
             caramboles_b=car_b,
-            serie_major_a=p.local_serie_major or 0,
-            serie_major_b=p.visitant_serie_major or 0,
+            serie_major_a=sm_a,
+            serie_major_b=sm_b,
             entrades=entrades,
             arbitre=p.arbitre,
             estat=estat,
