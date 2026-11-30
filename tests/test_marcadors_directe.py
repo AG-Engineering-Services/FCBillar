@@ -190,6 +190,30 @@ def test_nom_illegible_es_dedueix_del_titol() -> None:
     )
 
 
+def test_nom_illegible_amb_el_cognom_escurcat_al_titol() -> None:
+    # Grup X de Sant Adrià: «J. Pelegrí» al títol, PELEGRÍN al grup; el marcador
+    # llegia «BF PGRN I» (en gris, durant la pausa).
+    grups = {
+        "X": (
+            "PRE-PRÈVIA",
+            ["CAMPOS GONZÁLEZ, JºMª", "PELEGRÍN MARTÍNEZ, JORGE", "SANTOS PÉREZ, JOAN"],
+        )
+    }
+    lectura = md.Lectura(
+        billar=4,
+        video_id="tI68hixdw4w",
+        titol="X OPEN SANT ADRIÀ/ PP/ Grupo X/ J. Mª Campos VS J. Pelegrí",
+        estat="pausa",
+        nom_a="CAMPOS",
+        nom_b="BF PGRN I",
+        car_a=8,
+        car_b=8,
+        entrades=None,
+    )
+    fila = md.fila_per_al_grup(lectura, 223, grups)
+    assert fila["player_b"] == "PELEGRÍN MARTÍNEZ, JORGE"
+
+
 def test_el_video_en_directe_es_recorda_mentre_dura_la_partida(monkeypatch) -> None:
     from datetime import UTC, datetime, timedelta
 

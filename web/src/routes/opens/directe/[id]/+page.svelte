@@ -275,7 +275,12 @@
 			const ara = perParella.get(k);
 			if (!ara || ara.captured_at < s.captured_at) perParella.set(k, s);
 		}
-		return [...perParella.values()];
+		// Per grup, com a la federació: A…Z i després AA, AB… (no per billar).
+		return [...perParella.values()].sort((a, b) => {
+			const ga = normGroup(a.group_label);
+			const gb = normGroup(b.group_label);
+			return ga.length - gb.length || ga.localeCompare(gb);
+		});
 	});
 	function liveForGroup(label: string): OpenLiveScore[] {
 		const k = normGroup(label);

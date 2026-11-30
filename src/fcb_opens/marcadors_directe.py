@@ -358,7 +358,17 @@ def _l_altre(conegut: str, jugadors: list[str], titol: str) -> str | None:
     o l'únic altre jugador del grup."""
     altres = [j for j in jugadors if j != conegut]
     titol_pla = _pla(titol)
-    al_titol = [j for j in altres if _pla(j).split(",")[0].split()[0] in titol_pla]
+    # El títol de vegades escurça el cognom: «J. Pelegrí» per PELEGRÍN (grup X de
+    # Sant Adrià, 2026-11-29). Només el tros dels noms, després de l'última «/»:
+    # «SANT» de «SANT ADRIÀ» casaria amb SANTOS.
+    noms_titol = titol_pla.rsplit("/", 1)[-1]
+    paraules = [p for p in re.findall(r"[A-Z]+", noms_titol) if len(p) >= 4]
+
+    def surt_al_titol(jugador: str) -> bool:
+        cognom = _pla(jugador).split(",")[0].split()[0]
+        return cognom in titol_pla or any(cognom.startswith(p) for p in paraules)
+
+    al_titol = [j for j in altres if surt_al_titol(j)]
     if len(al_titol) == 1:
         return al_titol[0]
     return altres[0] if len(altres) == 1 else None
