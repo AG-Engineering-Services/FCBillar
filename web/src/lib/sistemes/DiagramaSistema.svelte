@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Billar from '$lib/biblia/billar/Billar.svelte';
+	import Billar from '$lib/billar/Billar.svelte';
 
 	// Diagrama d'un sistema: posicions de les tres boles i el/s traçat/s de
 	// l'exemple, tot en coordenades de DIAMANTS (x 0..8 llarg, y 0..4 curt).

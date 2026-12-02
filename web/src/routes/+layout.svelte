@@ -66,10 +66,9 @@
 		{ href: '/records', label: 'Rècords', match: (p: string) => p.startsWith('/records') },
 		{ href: '/seguiment', label: '★ Seguits', match: (p: string) => p.startsWith('/seguiment') },
 		{
-			href: '/sistemes-coreans',
-			label: 'Aprèn',
-			match: (p: string) =>
-				p.startsWith('/sistemes') || p.startsWith('/biblia') || p.startsWith('/traductor')
+			href: '/sistemes',
+			label: 'Sistemes',
+			match: (p: string) => p.startsWith('/sistemes') || p.startsWith('/traductor')
 		}
 	];
 	const path = $derived($page.url.pathname);
