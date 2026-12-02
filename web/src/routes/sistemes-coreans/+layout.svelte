@@ -1,7 +1,7 @@
 <script lang="ts">
-	import ApreNav from '$lib/components/ApreNav.svelte';
+	import SistemesNav from '$lib/sistemes/SistemesNav.svelte';
 	let { children } = $props();
 </script>
 
-<ApreNav />
+<SistemesNav />
 {@render children()}
