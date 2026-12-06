@@ -2169,7 +2169,16 @@ def compute_open_classification(
     #   • DESPRÉS els classificats de la prèvia, per l'ORDRE DE CLASSIFICACIÓ a la
     #     següent fase (1rs abans que 2ns; després punts/mitjana) → llocs 17..32.
     # Substitueix l'antiga capçalera que només col·locava els finalistes coneguts.
-    if ko_idxs:
+    # També abans que la federació publiqui el quadre, si la fase de grups més
+    # avançada ja és la prèvia (la frontera del KO): a Sant Adrià, amb la prèvia
+    # jugada i els setzens encara sense penjar, els 32 que hi entren no sortien a
+    # la classificació i el rànquing calculat els hi donava 0 punts. Amb una
+    # pre-prèvia com a fase més avançada, no: la prèvia té els seus propis caps
+    # de sèrie i el quadre encara és lluny.
+    frontera_ko = deepest_group is not None and not normalitza(
+        phases[deepest_group].ref.label
+    ).startswith("pre-")
+    if ko_idxs or frontera_ko:
         rows.extend(
             _alive_classification_rows(
                 phases=phases,
@@ -2181,6 +2190,9 @@ def compute_open_classification(
                 used_positions={r.position for r in rows},
                 seeding=getattr(state, "seeding", None) or {},
                 reservats=getattr(state, "reservats", ()) or (),
+                # Sense quadre, els llocs de dalt són dels caps de sèrie, encara que
+                # la federació no els hagi llistats: un per cada classificat.
+                reservat_slots=0 if ko_idxs else ko_size - len(phases[deepest_group].groups),
             )
         )
 
@@ -2244,6 +2256,7 @@ def _alive_classification_rows(
     used_positions: set[int],
     seeding: dict[str, int],
     reservats: tuple[GroupStanding, ...] = (),
+    reservat_slots: int = 0,
 ) -> list[OpenClassificationRow]:
     """Files provisionals dels jugadors encara VIUS (vegeu el bloc que crida).
 
@@ -2314,9 +2327,13 @@ def _alive_classification_rows(
         key=lambda k: (seeding.get(k, BIG), alive[k]),
     )
     oth_alive = sorted((k for k in alive if k not in reservat_norms), key=_qkey)
-    ordered = res_alive + oth_alive
-
     free = [p for p in range(1, ko_size + 1) if p not in used_positions]
+    # Llocs dels caps de sèrie que encara no coneixem: es deixen buits perquè els
+    # classificats de la prèvia no hi pugin (Sant Adrià: sense la llista de
+    # reservats, els 1rs de grup sortien del 1r al 16è amb punts de campió).
+    buits = max(0, reservat_slots - len(res_alive))
+    free = free[: len(res_alive)] + free[len(res_alive) + buits :]
+    ordered = res_alive + oth_alive
     out: list[OpenClassificationRow] = []
     for norm, pos in zip(ordered, free):
         name = alive[norm]

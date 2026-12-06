@@ -223,3 +223,48 @@ def test_walkover_loser_is_eliminated_not_still_in_competition():
     assert by_name["WIN_B"].open_points == 0
     assert by_name["WIN_C"].open_points > 0
     assert by_name["WIN_B"].position > by_name["WIN_C"].position
+
+
+def _sense_quadre(groups: list[Group], reservats: list[tuple[str, str]]) -> OpenLiveState:
+    """La prèvia jugada i el quadre KO encara sense publicar (només fases de grups)."""
+    st = _state(groups, reservats)
+    previa = st.phases[0]
+    struct = OpenStructure(division_id=1, name="OPEN TEST", phase_id=1, phases=(previa.ref,))
+    return OpenLiveState(structure=struct, phases=[previa], reservats=st.reservats)
+
+
+def test_sense_quadre_publicat_els_que_passen_tambe_hi_son():
+    """Sant Adrià, desembre del 2026: prèvia acabada, setzens sense penjar. Els
+    caps de sèrie i els 1rs de grup han de sortir «EN JOC» amb punts, no amb 0."""
+    rows = compute_open_classification(
+        _sense_quadre(_groups(), [("RES_1", ""), ("RES_2", ""), ("RES_3", ""), ("RES_4", "")])
+    )
+
+    alive = sorted((r for r in rows if r.round_label == "EN JOC"), key=lambda r: r.position)
+    assert [r.player_name for r in alive[:4]] == ["RES_1", "RES_2", "RES_3", "RES_4"]
+    assert {r.player_name for r in alive[4:]} == {"WIN_A", "WIN_B", "WIN_C", "WIN_D"}
+    assert [r.position for r in alive] == list(range(1, 9))
+    assert all(r.open_points > 0 and r.is_provisional_position for r in alive)
+    assert min(r.position for r in rows if r.round_label == "PRÈVIA") == 9
+
+
+def test_amb_una_pre_previa_com_a_fase_mes_avancada_no_hi_ha_ningu_en_joc():
+    st = _sense_quadre(_groups(), [("RES_1", "")])
+    pre = PhaseDetail(
+        ref=PhaseRef(label="PRE-PRÈVIA", kind="group", url=""),
+        groups=st.phases[0].groups,
+        provisional_qualifiers=st.phases[0].provisional_qualifiers,
+    )
+    struct = OpenStructure(division_id=1, name="OPEN TEST", phase_id=1, phases=(pre.ref,))
+    rows = compute_open_classification(
+        OpenLiveState(structure=struct, phases=[pre], reservats=st.reservats)
+    )
+
+    assert not [r for r in rows if r.round_label == "EN JOC"]
+
+
+def test_sense_quadre_ni_reservats_els_classificats_no_pugen_als_llocs_dels_caps_de_serie():
+    rows = compute_open_classification(_sense_quadre(_groups(), []))
+
+    alive = [r for r in rows if r.round_label == "EN JOC"]
+    assert sorted(r.position for r in alive) == [5, 6, 7, 8]
