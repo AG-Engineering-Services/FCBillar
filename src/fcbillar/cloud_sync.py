@@ -6704,7 +6704,6 @@ def _enrich_live_payload(
       pugui enllaçar cada jugador a la seva fitxa.
     """
     import re
-    import unicodedata
 
     # 1) Agregats PJ/C/E per (grup, jugador) des de les partides jugades.
     for ph in payload.get("phases", []):
@@ -6792,12 +6791,13 @@ def _enrich_live_payload(
     # espai després de la coma) i NOMÉS quan el match és únic (no enllaça homònims).
     unresolved = [n for n in names if n not in player_ids]
     if unresolved:
+        # Desplega també les abreviatures del PDF: «HERNÁNDEZ HDEZ, FRANCESC» és
+        # «HERNÁNDEZ HERNÁNDEZ, FRANCESC». Sense això el cap de sèrie es quedava
+        # sense fitxa i el rànquing calculat no li comptava l'open en curs.
+        from fcb_opens.player_matching import normalize_for_matching
 
         def _key(s: str) -> str:
-            s = "".join(
-                c for c in unicodedata.normalize("NFD", s or "") if unicodedata.category(c) != "Mn"
-            )
-            return re.sub(r",\s*", ", ", " ".join(s.split())).upper()
+            return normalize_for_matching(s or "")
 
         by_key: dict[str, set[str]] = {}
         try:
