@@ -6090,6 +6090,66 @@ def _merge_projected_phases(
     return merged
 
 
+def _omple_ko_projectat(phases: list[dict]) -> int:
+    """Posa els classificats provisionals de la prèvia a la Fase Final projectada.
+
+    La Fase Final projectada surt del rànquing inicial: cada setzè enfronta un
+    cap de sèrie amb «Guanyador kè de Prèvies» (`k-P`, el k-è millor classificat
+    de la prèvia, no el guanyador del grup k). Mentre la prèvia es juga, aquests
+    llocs es quedaven amb el text fins que la federació en publicava el quadre.
+    Ara s'hi posen els classificats provisionals de la prèvia real, en l'ordre
+    dels classificats: primer els 1rs, després els millors 2ns, i dins de cada
+    grup per punts, mitjana, sèrie major i les sèries següents. És el mateix
+    ordre que el web dona a la llista de classificats de la prèvia.
+
+    Les partides que tenen classificat passen a `provisional_matches` (el web
+    les marca «calculat»); les que encara no en tenen es queden a `ko_matches`
+    amb el text. Muta `phases`; retorna quantes n'ha omplert.
+    """
+    from fcb_opens.scraper.open_live import series_key
+
+    prev = next(
+        (
+            ph
+            for ph in phases
+            if not ph.get("projected")
+            and ph.get("kind") == "group"
+            and _phase_code(ph.get("label", ""), "group") == "P"
+        ),
+        None,
+    )
+    ko = next((ph for ph in phases if ph.get("projected") and ph.get("kind") == "ko"), None)
+    if prev is None or ko is None:
+        return 0
+    quals = sorted(
+        prev.get("provisional_qualifiers") or [],
+        key=lambda q: (
+            q.get("position_in_group") or 99,
+            -(q.get("punts") or 0),
+            -(q.get("mitjana") or 0.0),
+            -(q.get("serie_major") or 0),
+            series_key(tuple(q.get("series") or ())),
+            q.get("player_name") or "",
+        ),
+    )
+    if not quals:
+        return 0
+    # Els setzens projectats van en ordre de k: la partida i és «(17-i) vs i-P».
+    # Es guarden tal com surten de la projecció, perquè la passada següent pot
+    # partir d'aquest mateix payload (vegeu `_merge_projected_phases`) i ha de
+    # tornar a repartir els llocs des de zero.
+    setzens = ko.setdefault("projected_setzens", list(ko.get("ko_matches") or []))
+    omplertes, pendents = [], []
+    for i, m in enumerate(setzens):
+        if i < len(quals) and not m.get("is_played"):
+            omplertes.append({**m, "player_b": quals[i]["player_name"]})
+        else:
+            pendents.append(m)
+    ko["ko_matches"] = pendents
+    ko["provisional_matches"] = omplertes
+    return len(omplertes)
+
+
 def _autobuild_projection_payload(
     division_id: int,
     division_name: str,
@@ -7157,6 +7217,7 @@ def publish_live_opens(
         if auto_phases:
             _enrich_real_groups_with_projection(payload["phases"], auto_phases)
             payload["phases"] = _merge_projected_phases(payload["phases"], auto_phases)
+            _omple_ko_projectat(payload["phases"])
             if auto.get("ranking_inicial"):
                 payload["ranking_inicial"] = auto["ranking_inicial"]
         else:
@@ -7177,6 +7238,7 @@ def publish_live_opens(
                     template_phases = prev_phases
             if template_phases:
                 payload["phases"] = _merge_projected_phases(payload["phases"], template_phases)
+                _omple_ko_projectat(payload["phases"])
         rows.append(
             {
                 "fcb_division_id": e.division_id,

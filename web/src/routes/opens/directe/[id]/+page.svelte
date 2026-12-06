@@ -854,12 +854,21 @@
 			{#if official.length === 0 && calc.length === 0}
 				<p class="py-4 text-center text-sm text-slate-500 dark:text-slate-400">Encara no hi ha emparellaments d'aquesta ronda.</p>
 			{:else}
-				{#if calc.length}
+				{#if calc.length && phase.projected}
+					<p class="mb-1.5 text-2xs text-sky-600 dark:text-sky-400">Calculats amb els classificats provisionals de la prèvia, en ordre de classificació. Canvien mentre la prèvia es jugui.</p>
+				{:else if calc.length}
 					<p class="mb-1.5 text-2xs text-sky-600 dark:text-sky-400">{official.length ? 'Oficials + calculats (mentre la federació no publiqui la resta).' : 'Emparellaments calculats: la federació encara no els ha publicat.'}</p>
 				{/if}
 				<ul class="overflow-hidden rounded-xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800">
-					{#each official as m}{@render koMatch(m, false)}{/each}
-					{#each calc as m}{@render koMatch(m, true)}{/each}
+					<!-- A la fase projectada, els setzens amb classificat van primer: els
+					     que encara diuen «Guanyador kè de Prèvies» són els darrers llocs. -->
+					{#if phase.projected}
+						{#each calc as m}{@render koMatch(m, true)}{/each}
+						{#each official as m}{@render koMatch(m, false)}{/each}
+					{:else}
+						{#each official as m}{@render koMatch(m, false)}{/each}
+						{#each calc as m}{@render koMatch(m, true)}{/each}
+					{/if}
 				</ul>
 			{/if}
 		{/if}
