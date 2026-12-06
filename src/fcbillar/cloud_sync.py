@@ -4197,6 +4197,18 @@ def publish_open_ranking(
     divid = {o["id"]: o["divisio_id_extern"] for o in open_rows}
     extern = {o["id"]: (o["torneig_id_extern"], o["divisio_id_extern"]) for o in open_rows}
     gen_ids = [o["id"] for o in open_rows if "FEMENI" not in (o["nom"] or "").upper()]
+    # Un open que encara es juga no entra a cap ronda. La ingesta en desa una
+    # classificació a mig fer (posicions deduïdes de les fases jugades), i amb
+    # aquí sortia una ronda «provisional» que deia «classificació final» d'un open
+    # a la prèvia, al costat de la ronda calculada del web: dues versions
+    # provisionals del mateix rànquing. Els punts de l'open en curs els posa la
+    # ronda calculada, sobre el rànquing vigent, amb la classificació en directe.
+    en_curs = _opens_en_curs(sb, prog)
+    if en_curs:
+        fora = [t for t in gen_ids if extern[t][0] in en_curs]
+        if fora:
+            prog("ok", f"rànquing d'opens: {len(fora)} open(s) en curs fora de les rondes")
+        gen_ids = [t for t in gen_ids if t not in fora]
     ordered = sorted(gen_ids, key=lambda t: divid.get(t, 0))
 
     # Desempat #3 (Art. XVIII): mitjana 3 bandes més recent per jugador.
@@ -4486,6 +4498,29 @@ def publish_open_ranking(
         "files_retirades": files_fora,
         "open_ranking_pdf_oficial": pdf_oficial,
     }
+
+
+def _opens_en_curs(sb, prog: Progress) -> set[int]:
+    """Torneigs dels opens REALS que `open_live` dona per en curs.
+
+    `fcb_division_id` és l'id de l'enllaç `individuals/divisions/{id}` del
+    llistat de la federació, que és el del torneig (`torneig_id_extern`), no el
+    de la divisió.
+
+    `publish_live_opens` hi deixa només els que no tenen classificació final
+    publicada. Les projeccions (id negatiu) no compten: l'open real encara no ha
+    començat i la ingesta no en té cap classificació. Si no es pot llegir, no es
+    treu cap open: és el que es feia abans.
+    """
+    try:
+        files = (
+            sb.table("open_live").select("fcb_division_id").gt("fcb_division_id", 0).execute().data
+            or []
+        )
+    except Exception as exc:
+        prog("warn", f"rànquing d'opens: no s'ha pogut llegir open_live ({exc})")
+        return set()
+    return {int(f["fcb_division_id"]) for f in files}
 
 
 def _retira_rondes_sobrants(sb, genere: str, max_ronda: int, prog: Progress) -> int:

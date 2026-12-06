@@ -198,11 +198,27 @@
 				);
 		return m;
 	});
-	const cdNorm = $derived(liveCD ? norm(liveCD.name) : null);
+	const cdNorm = $derived(liveCD ? norm(liveCD.name).trim() : null);
+	// La ronda més recent també pot portar l'open en curs AMB data: la publicació
+	// la treu de les partides ja jugades i les posicions d'una classificació a
+	// mig fer. Si el darrer open d'aquesta ronda és el que es juga ara, tampoc és
+	// neta; si no, la calculada hi tornaria a afegir l'open i sortiria dues vegades.
+	const darreraAmbCurs = $derived.by(() => {
+		if (!cdNorm || !rondes.length) return null;
+		const last = rondes[rondes.length - 1];
+		const darrer = (genRanking.find((r) => r.ronda === last)?.detall ?? []).at(-1);
+		return darrer && norm(darrer.open ?? '').trim() === cdNorm ? last : null;
+	});
 	// Rondes "netes": les que NO contenen l'open en curs (la que el conté ve
 	// desalineada pel PDF oficial i no l'usem).
 	const cleanRondes = $derived(
-		cdNorm ? rondes.filter((rn) => !(rondaOpens.get(rn) ?? []).includes(cdNorm)) : rondes
+		cdNorm
+			? rondes.filter(
+					(rn) =>
+						rn !== darreraAmbCurs &&
+						!(rondaOpens.get(rn) ?? []).map((s) => s.trim()).includes(cdNorm)
+				)
+			: rondes
 	);
 	// Posicions de l'slider: rondes netes + (si hi ha open en curs) la calculada.
 	const positions = $derived<(number | 'calc')[]>(liveCD ? [...cleanRondes, 'calc'] : rondes);
