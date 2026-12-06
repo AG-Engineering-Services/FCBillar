@@ -212,9 +212,7 @@ def test_l_open_que_encara_es_juga_no_fa_ronda(entorn) -> None:
     counts = cloud_sync.publish_open_ranking(db_path=db)
 
     assert {(f["ronda"], f["player_fcb_id"]) for f in magatzem["open_ranking"]} == {(1, "100")}
-    assert [d["open"] for d in magatzem["open_ranking"][0]["detall"]] == [
-        "OPEN TRES BANDES MATARO"
-    ]
+    assert [d["open"] for d in magatzem["open_ranking"][0]["detall"]] == ["OPEN TRES BANDES MATARO"]
     assert counts["rondes_retirades"] == 1
 
 
