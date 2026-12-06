@@ -173,13 +173,21 @@
 	// per la posició provisional; open_live.py:_alive_classification_rows).
 	function provPointsFromLive(r: OpenLiveRow) {
 		const ids = r.payload_json?.player_ids ?? {};
-		const m = new Map<string, { pts: number; pos: number; nom: string; club: string }>();
+		// `viu`: encara és al quadre (setzens o més enllà). Els seus punts són els
+		// del lloc que li dona l'ordre de sembra, no un resultat: es marquen «projectat».
+		const m = new Map<string, { pts: number; pos: number; nom: string; club: string; viu: boolean }>();
 		for (const c of r.payload_json?.classification ?? []) {
 			const fid = ids[c.player_name];
 			if (!fid) continue;
 			const prev = m.get(fid);
 			if (!prev || c.position < prev.pos)
-				m.set(fid, { pts: c.open_points, pos: c.position, nom: c.player_name, club: c.club });
+				m.set(fid, {
+					pts: c.open_points,
+					pos: c.position,
+					nom: c.player_name,
+					club: c.club,
+					viu: c.round_label === 'EN JOC'
+				});
 		}
 		return m;
 	}
@@ -242,30 +250,30 @@
 		const template = (baseRows[0].detall ?? []).slice(keepStart);
 		const temp = baseRows[0].ronda_temp;
 		const cdPts = provPointsFromLive(liveCD);
-		const cdSlot = (pos: number | null, punts: number) => ({
-			open: liveCD.name, temp, data: null, pos, punts, prov: true
+		const cdSlot = (pos: number | null, punts: number, viu = false) => ({
+			open: liveCD.name, temp, data: null, pos, punts, prov: true, proj: viu
 		});
 		const present = new Set<string>();
 		const rows: any[] = baseRows.map((r) => {
 			const kept = (r.detall ?? []).slice(keepStart).map((d: any) => ({ ...d }));
 			const cp = cdPts.get(r.player_fcb_id);
-			const det = [...kept, cdSlot(cp ? cp.pos : null, cp ? cp.pts : 0)];
+			const det = [...kept, cdSlot(cp ? cp.pos : null, cp ? cp.pts : 0, cp?.viu)];
 			let total = 0, njug = 0, maxs = 0;
 			for (const d of det) { const p = d.punts || 0; if (p > 0) njug++; total += p; maxs = Math.max(maxs, p); }
 			present.add(r.player_fcb_id);
-			return { ...r, ronda: 'calc', detall: det, punts: total, opens_jugats: njug, _max: maxs };
+			return { ...r, ronda: 'calc', detall: det, punts: total, opens_jugats: njug, _max: maxs, _proj: !!cp?.viu };
 		});
 		// Jugadors que NOMÉS disputen l'open en curs.
 		for (const [fid, p] of cdPts) {
 			if (present.has(fid)) continue;
 			const det = [
 				...template.map((d: any) => ({ open: d.open, temp: d.temp, data: d.data ?? null, pos: null, punts: 0 })),
-				cdSlot(p.pos, p.pts)
+				cdSlot(p.pos, p.pts, p.viu)
 			];
 			rows.push({
 				genere: 'general', ronda: 'calc', ronda_nom: liveCD.name, ronda_temp: temp,
 				player_fcb_id: fid, jugador: p.nom, club: p.club,
-				opens_jugats: p.pts > 0 ? 1 : 0, punts: p.pts, detall: det, _max: p.pts
+				opens_jugats: p.pts > 0 ? 1 : 0, punts: p.pts, detall: det, _max: p.pts, _proj: p.viu
 			});
 		}
 		return rows
@@ -488,6 +496,7 @@
 							<div class="min-w-0 flex-1">
 								<a href="/jugador/{r.player_fcb_id}" class="block truncate text-sm font-medium leading-tight active:underline">{r.jugador}</a>
 								{#if r.club}<div class="truncate text-[11px] text-slate-500 dark:text-slate-400">{r.club}</div>{/if}
+								{#if r._proj}<div class="truncate text-[11px] font-medium text-amber-700 dark:text-amber-400">En joc · punts projectats</div>{/if}
 							</div>
 							<span class="w-7 shrink-0 text-center text-xs tabular-nums text-slate-500 dark:text-slate-400">{r.opens_jugats}</span>
 							<div
@@ -503,7 +512,7 @@
 								type="button"
 								onclick={() => (expandedPlayer = expandedPlayer === r.player_fcb_id ? null : r.player_fcb_id)}
 								aria-expanded={expandedPlayer === r.player_fcb_id}
-								aria-label="{r.punts} punts: detall per open"
+								aria-label="{r.punts} punts{r._proj ? ' projectats' : ''}: detall per open"
 								class="flex min-h-11 w-12 shrink-0 items-center justify-end gap-0.5 font-mono text-sm font-bold tabular-nums"
 							>
 								{r.punts}
@@ -520,7 +529,7 @@
 												: d.absent
 													? 'absència justif.'
 													: d.pos
-														? `${d.pos}è${d.prov ? ' (prov.)' : ''}`
+														? `${d.pos}è${d.proj ? ' (projectat)' : d.prov ? ' (prov.)' : ''}`
 														: d.punts
 															? 'classif. pendent'
 															: 'no inscrit'}
@@ -534,7 +543,7 @@
 				{/each}
 			</ul>
 		</div>
-		<p class="px-1 py-2 text-center text-2xs text-slate-500 dark:text-slate-400">Rànquing Català d'Opens 3 Bandes · suma dels 5 darrers opens (Art. XVIII). <strong>Op.</strong> = opens jugats. <strong>3B</strong> = mitjana general i posició al rànquing vigent de 3 bandes{rank3bLabel ? ` (${rank3bLabel})` : ''}.{isCalc ? ' Ronda CALCULADA: els 4 darrers opens acabats + l’open en curs amb punts provisionals en directe.' : rondaProvisional ? ' Ronda PROVISIONAL: punts de la classificació final del darrer open, pendent que la federació actualitzi el rànquing oficial.' : ''}</p>
+		<p class="px-1 py-2 text-center text-2xs text-slate-500 dark:text-slate-400">Rànquing Català d'Opens 3 Bandes · suma dels 5 darrers opens (Art. XVIII). <strong>Op.</strong> = opens jugats. <strong>3B</strong> = mitjana general i posició al rànquing vigent de 3 bandes{rank3bLabel ? ` (${rank3bLabel})` : ''}.{isCalc ? ' Ronda CALCULADA: els 4 darrers opens acabats + l’open en curs amb punts provisionals en directe. Punts projectats: qui encara és al quadre hi té els punts del lloc que li dona l’ordre de sembra; canvien a cada ronda.' : rondaProvisional ? ' Ronda PROVISIONAL: punts de la classificació final del darrer open, pendent que la federació actualitzi el rànquing oficial.' : ''}</p>
 	{/if}
 {:else if filtered.length === 0}
 	<p class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Cap open.</p>
