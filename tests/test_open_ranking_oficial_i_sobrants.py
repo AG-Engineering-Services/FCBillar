@@ -183,3 +183,46 @@ def test_nomes_es_toquen_les_rondes_publicades() -> None:
 
     assert fora == 1
     assert magatzem["open_ranking"] == [_fila("general", 2, "999")]
+
+
+# ── L'open en curs no fa ronda ───────────────────────────────────────────────
+
+
+def test_l_open_que_encara_es_juga_no_fa_ronda(entorn) -> None:
+    """Desembre del 2026: Sant Adrià a la prèvia ja sortia com a ronda «provisional»
+    amb les posicions d'una classificació a mig fer, al costat de la ronda
+    calculada del web. L'open en directe (id del torneig) queda fora de les rondes."""
+    import sqlite3
+
+    db, magatzem = entorn
+    conn = sqlite3.connect(db)
+    conn.execute(  # un open acabat abans, amb el mateix jugador
+        "INSERT INTO torneigs_individuals (id, torneig_id_extern, divisio_id_extern, nom, "
+        "temporada_id) VALUES (6, 190, 420, 'OPEN TRES BANDES MATARO', 1)"
+    )
+    conn.execute(
+        "INSERT INTO torneig_participants (torneig_id, player_id, posicio, club_text) "
+        "VALUES (6, 1, 3, 'C.B.PROVA')"
+    )
+    conn.commit()
+    conn.close()
+    magatzem["open_live"] = [{"fcb_division_id": 196}]
+    magatzem["open_ranking"] = [_fila("general", 2, "100")]  # la ronda amb Sant Adrià
+
+    counts = cloud_sync.publish_open_ranking(db_path=db)
+
+    assert {(f["ronda"], f["player_fcb_id"]) for f in magatzem["open_ranking"]} == {(1, "100")}
+    assert [d["open"] for d in magatzem["open_ranking"][0]["detall"]] == [
+        "OPEN TRES BANDES MATARO"
+    ]
+    assert counts["rondes_retirades"] == 1
+
+
+def test_una_projeccio_no_treu_cap_open(entorn) -> None:
+    """Les projeccions (id negatiu) són d'opens que encara no han començat."""
+    db, magatzem = entorn
+    magatzem["open_live"] = [{"fcb_division_id": -196}]
+
+    cloud_sync.publish_open_ranking(db_path=db)
+
+    assert {f["player_fcb_id"] for f in magatzem["open_ranking"]} == {"100", "200"}
