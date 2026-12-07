@@ -509,7 +509,7 @@
 	const mitjanesBarrejades = $derived((veuEspanya || veuInternacional) && modAlt === MOD_ALTRES);
 	const ambitAnterior = $derived(kpiAmbit.anterior.n || kpiAmbit.anterior.nomesMitjana ? kpiAmbit.anterior : null);
 	const individualsLlista = $derived(modAlt == null ? individuals : individuals.filter((r) => modalitatRfeb(r.modalitat) === modAlt));
-	type TargetaKpi = Omit<Indicadors, 'nomesMitjana'> & { nomesMitjana?: number };
+	type TargetaKpi = Omit<Indicadors, 'nomesMitjana'> & { nomesMitjana?: number; pendents?: number };
 	const nomModalitat = (codi: number | null) => modalitats.find((m) => m.codi === codi)?.nom ?? null;
 
 	async function loadAll(id: string) {
@@ -757,7 +757,39 @@
 		const d = new Date();
 		return `${d.getMonth() + 1 >= 8 ? d.getFullYear() : d.getFullYear() - 1}-08-01`;
 	})();
-	const seasonKpi = $derived(computeKpi(modGames.filter((g) => (g.data_partida ?? '') >= seasonStart)));
+	// Les partides pendents (opens i copa en curs, encara no consolidades a `games`)
+	// també són d'aquesta temporada: sense elles, la targeta de Sant Adrià no
+	// comptava les dues partides del 5 de desembre. Només a Catalunya, que és d'on
+	// surten. Sense data (copa en curs) es compten igualment: són d'aquesta temporada.
+	const pendGames = $derived<GameRow[]>(
+		veuEspanya || veuInternacional
+			? []
+			: pendingRows
+					.filter((r) => selMod == null || r.modalitat_codi === selMod)
+					.map((r, i) => {
+						const c = r.caramboles ?? 0, co = r.caramboles_opp ?? 0;
+						return {
+							id: `pendent:${i}`,
+							data_partida: (r as PendingGameRow & { data?: string | null }).data ?? seasonStart,
+							modalitat_codi: r.modalitat_codi,
+							competicio: r.competicio,
+							player1_fcb_id: fcbId,
+							player1_nom: null,
+							caramboles1: c,
+							serie_max1: r.serie,
+							player2_fcb_id: null,
+							player2_nom: r.opponent_nom,
+							caramboles2: co,
+							serie_max2: null,
+							entrades: r.entrades,
+							guanyador_fcb_id: c > co ? fcbId : c < co ? 'rival' : null
+						};
+					})
+	);
+	const seasonKpi = $derived({
+		...computeKpi([...modGames.filter((g) => (g.data_partida ?? '') >= seasonStart), ...pendGames]),
+		pendents: pendGames.length
+	});
 	// Temporada anterior: finestra [prevSeasonStart, seasonStart).
 	const prevSeasonStart = (() => {
 		const d = new Date();
@@ -2324,7 +2356,7 @@
 
 {#snippet peuTargeta(k: TargetaKpi)}
 	<p class="mt-2 px-1 text-[11px] text-slate-500 dark:text-slate-400">
-		{#if !k.n && !k.nomesMitjana}Cap partida en aquest període.{:else}{k.w} G · {k.l} P{k.t ? ` · ${k.t} E` : ''}{/if}
+		{#if !k.n && !k.nomesMitjana}Cap partida en aquest període.{:else}{k.w} G · {k.l} P{k.t ? ` · ${k.t} E` : ''}{/if}{#if k.pendents}{` · inclou ${k.pendents} ${k.pendents === 1 ? 'partida pendent' : 'partides pendents'} (encara no consolidades)`}{/if}
 	</p>
 	{#if k.nomesMitjana}
 		<p class="mt-1 px-1 text-[11px] text-slate-500 dark:text-slate-400">
