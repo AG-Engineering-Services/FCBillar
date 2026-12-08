@@ -1,0 +1,126 @@
+"""Rondes K.O. que la FCB encara no ha llistat, projectades (`_projecta_rondes_ko`)."""
+
+from types import SimpleNamespace
+
+from fcb_opens.scraper.open_live import MatchResult, PhaseDetail, PhaseRef
+from fcbillar.cloud_sync import _horari_fase_final, _projecta_rondes_ko
+
+
+def _m(a, b, ca=0, cb=0, ent=None):
+    return MatchResult(
+        player_a=a,
+        player_b=b,
+        punts_a=2 if ca > cb else 0,
+        punts_b=2 if cb > ca else 0,
+        caramboles_a=ca,
+        caramboles_b=cb,
+        serie_major_a=5,
+        serie_major_b=5,
+        entrades=ent,
+        arbitre=None,
+    )
+
+
+def _estat(setzens):
+    return SimpleNamespace(
+        phases=[
+            PhaseDetail(ref=PhaseRef(label="PRÈVIA", kind="group", url="u")),
+            PhaseDetail(
+                ref=PhaseRef(label="SETZENS", kind="ko", url="u"), ko_matches=tuple(setzens)
+            ),
+        ]
+    )
+
+
+def test_classificats_ordenats_per_la_mitjana_de_la_ronda():
+    setzens = [
+        _m("PRATS, IVAN", "COROMINAS, ESTEVE", 12, 40, 27),
+        _m("PEREZ, RAFAEL", "SANCHEZ, JOEL", 40, 23, 31),
+        _m("NAVARRO, JOAN", "LUQUE, JESUS", 22, 40, 38),
+        _m("A, X", "B, Y"),
+    ]
+    payload = {"phases": []}
+    assert _projecta_rondes_ko(_estat(setzens), payload) == 4
+    assert [p["label"] for p in payload["phases"]] == ["VUITENS", "QUARTS", "SEMIFINALS", "FINAL"]
+    vuitens = payload["phases"][0]
+    assert vuitens["projected"] is True
+    assert [p["name"] for p in vuitens["provisional_players"]] == [
+        "COROMINAS, ESTEVE",
+        "PEREZ, RAFAEL",
+        "LUQUE, JESUS",
+    ]
+    # encara no hi són tots: sense emparellaments
+    assert vuitens["provisional_matches"] == []
+
+
+def test_ronda_completa_s_aparella_en_piramide_amb_horari():
+    setzens = [_m(f"G{i:02d}, X", f"P{i:02d}, Y", 40, 10 + i, 30 + i) for i in range(16)]
+    payload = {"phases": []}
+    _projecta_rondes_ko(_estat(setzens), payload)
+    vuitens = payload["phases"][0]
+    noms = [p["name"] for p in vuitens["provisional_players"]]
+    assert noms[0] == "G00, X"  # 40/30: la millor mitjana
+    parelles = [(m["player_a"], m["player_b"]) for m in vuitens["provisional_matches"]]
+    assert parelles[0] == (noms[0], noms[15])
+    horari = {16: [{"date": "2026-12-12", "time": "12:00", "billar": 1, "seeds": [1, 16]}]}
+    _horari_fase_final(payload["phases"], horari, {})
+    assert vuitens["provisional_matches"][0]["schedule"] == {
+        "date": "2026-12-12",
+        "time": "12:00",
+        "billar": 1,
+    }
+
+
+def test_partides_que_falten_surten_del_pdf_de_la_ronda():
+    ph = {
+        "kind": "ko",
+        "label": "SETZENS",
+        "ko_matches": [
+            {
+                "player_a": "PRATS PERI, IVÁN",
+                "player_b": "COROMINAS FRANCH, ESTEVE",
+                "is_played": True,
+            }
+        ],
+        "provisional_matches": [{"player_a": "JIMÉNEZ, J", "player_b": "SÁNCHEZ MARTÍNEZ, P"}],
+    }
+    rondes = {
+        32: [
+            {
+                "player_a": "PRATS PERI, IVÁN",
+                "player_b": "COROMINAS FRANCH, ESTEVE",
+                "billar": 1,
+                "time": "10:00",
+            },
+            {"player_a": "JIMÉNEZ, J", "player_b": "MULA, F", "billar": 3, "time": "16:00"},
+        ]
+    }
+    _horari_fase_final([ph], {}, rondes)
+    assert ph["provisional_matches"] == []
+    assert [(m["player_a"], m["player_b"]) for m in ph["ko_matches"]][1] == (
+        "JIMÉNEZ, J",
+        "MULA, F",
+    )
+
+
+def test_classificacio_eliminats_de_setzens_del_17_al_32():
+    from fcb_opens.scraper.open_live import compute_open_classification
+
+    setzens = [
+        _m("PRATS, IVAN", "COROMINAS, ESTEVE", 12, 40, 27),
+        _m("PEREZ, RAFAEL", "SANCHEZ, JOEL", 40, 23, 31),
+        _m("NAVARRO, JOAN", "LUQUE, JESUS", 22, 40, 38),
+        _m("A, X", "B, Y"),
+    ]
+    estat = _estat(setzens)
+    estat.reservats = ()
+    estat.seeding = {}
+    rows = {r.player_name: r for r in compute_open_classification(estat)}
+    assert [rows[n].position for n in ("COROMINAS, ESTEVE", "PEREZ, RAFAEL", "LUQUE, JESUS")] == [
+        1,
+        2,
+        3,
+    ]
+    eliminats = sorted(rows[n].position for n in ("PRATS, IVAN", "SANCHEZ, JOEL", "NAVARRO, JOAN"))
+    assert eliminats == [17, 18, 19]
+    assert "A, X" in rows and rows["A, X"].round_label == "EN JOC"
