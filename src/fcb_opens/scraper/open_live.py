@@ -1830,21 +1830,9 @@ def _confirmed_advancers(
     phase's data (handles pre-prèvia → prèvia where multiple players advance
     per group)."""
     if phase.ref.kind == "ko":
-        winners: set[str] = set()
-        for m in phase.ko_matches:
-            if not _is_decided(m):
-                continue
-            if m.punts_a > m.punts_b:
-                winners.add(m.player_a)
-            elif m.punts_b > m.punts_a:
-                winners.add(m.player_b)
-            else:
-                tw = _winner_from_observations(
-                    m.observations, m.player_a, m.player_b
-                )
-                if tw is not None:
-                    winners.add(tw)
-        return winners
+        # `_ko_winner` també decideix per caramboles: la FCB de vegades deixa els
+        # punts a 0-0 a les rondes K.O., i el guanyador sortia eliminat.
+        return {w for m in phase.ko_matches if (w := _ko_winner(m))}
     # group
     adv: set[str] = set()
     for q in phase.provisional_qualifiers:
@@ -2048,9 +2036,11 @@ def compute_open_classification(
     for i, phase in enumerate(phases):
         if phase.ref.kind != "ko":
             continue
-        n_above = (
-            _phase_capacity(phases[i + 1]) if i + 1 < len(phases) else 1
-        )
+        # Els llocs de dalt són dels qui guanyen aquesta ronda: tants com
+        # partides té (setzens → 16, i els eliminats van del 17 al 32). Abans es
+        # mirava la capacitat de la fase següent i, si la FCB encara no l'havia
+        # llistada, els eliminats de setzens sortien a partir del 2n lloc.
+        n_above = max(1, _phase_capacity(phase) // 2)
         for rank, name in enumerate(eliminated_per_phase[i], start=1):
             mg, sm, club = phase_stats[i][name]
             if not club:
@@ -2325,23 +2315,42 @@ def _alive_classification_rows(
         pg, npunts, nmitj = qual_key.get(norm, (9, 0, 0.0))
         return (pg, npunts, nmitj, alive[norm])
 
+    # Qui ja ha guanyat una ronda K.O. va al davant: com més avançada la ronda,
+    # més amunt, i dins la ronda per la mitjana que hi ha fet (és l'ordre amb què
+    # la FCB col·loca els classificats a la ronda següent). Els guanyadors de
+    # setzens ocupen així els llocs 1-16; els eliminats, del 17 al 32.
+    ko_rank: dict[str, tuple[int, float, int, str]] = {}
+    for k, phase in enumerate(phases):
+        if phase.ref.kind != "ko":
+            continue
+        for m in phase.ko_matches:
+            w = _ko_winner(m)
+            if not w:
+                continue
+            mg, sm, _club = phase_stats[k].get(w, (0.0, 0, ""))
+            ko_rank[_norm_name(w)] = (-k, -mg, -sm, w)
+    ko_alive = sorted((k for k in alive if k in ko_rank), key=lambda k: ko_rank[k])
+
     # RESERVATS primer (per seeding); després la resta (per ordre de classificació).
     res_alive = sorted(
-        (k for k in alive if k in reservat_norms),
+        (k for k in alive if k in reservat_norms and k not in ko_rank),
         key=lambda k: (seeding.get(k, BIG), alive[k]),
     )
-    oth_alive = sorted((k for k in alive if k not in reservat_norms), key=_qkey)
+    oth_alive = sorted(
+        (k for k in alive if k not in reservat_norms and k not in ko_rank), key=_qkey
+    )
     free = [p for p in range(1, ko_size + 1) if p not in used_positions]
     # Llocs dels caps de sèrie que encara no coneixem: es deixen buits perquè els
     # classificats de la prèvia no hi pugin (Sant Adrià: sense la llista de
     # reservats, els 1rs de grup sortien del 1r al 16è amb punts de campió).
     buits = max(0, reservat_slots - len(res_alive))
-    free = free[: len(res_alive)] + free[len(res_alive) + buits :]
-    ordered = res_alive + oth_alive
+    n_ko = len(ko_alive)
+    free = free[: n_ko + len(res_alive)] + free[n_ko + len(res_alive) + buits :]
+    ordered = ko_alive + res_alive + oth_alive
     out: list[OpenClassificationRow] = []
     for norm, pos in zip(ordered, free):
         name = alive[norm]
-        if norm in reservat_info:
+        if norm in reservat_info and norm not in ko_rank:
             mg, sm, club = 0.0, 0, reservat_info[norm][1]
         else:
             mg, sm, club = latest_stats.get(norm, (0.0, 0, ""))
