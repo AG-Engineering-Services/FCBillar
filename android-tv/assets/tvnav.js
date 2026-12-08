@@ -6,6 +6,9 @@
 // La mateixa funció s'instal·la a la pàgina i a cada <iframe> de la mateixa
 // web (per exemple, Billar en directe), i el focus passa d'un a l'altre.
 //
+// La web el carrega sola quan l'obre el navegador d'una tele (src/app.html),
+// i l'app d'Android TV també.
+//
 // L'original és a la web dels clubs (CBBanyoles: static/tv/tvnav.js) i l'app
 // d'Android TV el carrega d'allà, així que els canvis arriben a la tele amb
 // cada desplegament. L'APK en porta una còpia (FCBillar:
@@ -16,6 +19,7 @@
     '[role=button], [role=link], [role=menuitem], [role=option], [role=tab], ' +
     '[role=checkbox], [role=switch], [onclick], iframe';
   var NATIVE = 'a[href], button, input, select, textarea, summary, iframe, [tabindex]';
+  var BACK_KEYS = { 461: true, 10009: true };
   var DIRS = { ArrowDown: 'down', ArrowUp: 'up', ArrowLeft: 'left', ArrowRight: 'right' };
 
   function install(win, parentApi, frameEl) {
@@ -337,6 +341,16 @@
         }
         if (move(dir)) { e.preventDefault(); e.stopPropagation(); }
         // Si no hi ha res en aquella direcció, la pàgina fa scroll com sempre.
+        return;
+      }
+      // Botó Enrere del comandament al navegador de la tele (LG: 461; Samsung:
+      // 10009). Si hi ha un mosaic o un menú per tancar, es tanca; si no, el
+      // navegador torna enrere com sempre. A l'app d'Android, Enrere arriba per
+      // una altra via (MainActivity) i aquí no es veu.
+      if (BACK_KEYS[e.keyCode] || e.key === 'GoBack' || e.key === 'BrowserBack') {
+        var top = api;
+        try { if (win.top.__tvnav) top = win.top.__tvnav; } catch (err) {}
+        if (top.back && top.back()) { e.preventDefault(); e.stopPropagation(); }
         return;
       }
       if (e.key === 'Enter' && current && doc.contains(current) && !typing &&
