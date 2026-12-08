@@ -632,7 +632,15 @@
 		{@render classifView()}
 	{:else if selectedPhase !== null && phases[selectedPhase]}
 		{@const phase = phases[selectedPhase]}
-		{#if phase.projected}
+		<!-- Ronda K.O. que la FCB encara no ha llistat, després d'una altra ronda
+		     K.O.: surt dels guanyadors d'aquella ronda, no del rànquing inicial. -->
+		{@const prevKo = phase.kind === 'ko' && selectedPhase > 0 && phases[selectedPhase - 1].kind === 'ko' ? phases[selectedPhase - 1] : null}
+		{#if phase.projected && prevKo}
+			<div class="mb-3 flex items-start gap-2 rounded-lg border border-dashed border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-[11px] leading-snug text-amber-800 dark:text-amber-300">
+				<span class="mt-0.5 shrink-0" aria-hidden="true">⚠</span>
+				<span>Ronda <strong>projectada</strong>: la federació encara no l'ha publicada. Surt dels guanyadors de {prevKo.label.toLowerCase()} i, quan la federació la publiqui, aquí es veuran els emparellaments i els resultats reals.</span>
+			</div>
+		{:else if phase.projected}
 			<div class="mb-3 flex items-start gap-2 rounded-lg border border-dashed border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-[11px] leading-snug text-amber-800 dark:text-amber-300">
 				<span class="mt-0.5 shrink-0" aria-hidden="true">⚠</span>
 				<span>Fase <strong>projectada</strong> des del rànquing inicial (sembra de l'Art. XVIII, amb els horaris oficials). La federació encara no l'ha publicada al seu web en directe; quan ho faci, aquí es veuran els grups i els resultats reals.</span>
@@ -884,7 +892,9 @@
 			{#if official.length === 0 && calc.length === 0}
 				<p class="py-4 text-center text-sm text-slate-500 dark:text-slate-400">Encara no hi ha emparellaments d'aquesta ronda.</p>
 			{:else}
-				{#if calc.some((m) => !m.player_a || !m.player_b)}
+				{#if prevKo}
+					<p class="mb-1.5 text-2xs text-sky-600 dark:text-sky-400">Guanyadors de {prevKo.label.toLowerCase()}, ordenats per la mitjana que hi han fet (la del costat del nom és la general del rànquing): el 1r contra l'últim, el 2n contra el penúltim…{#if calc.some((m) => !m.player_a || !m.player_b)} Mentre {prevKo.label.toLowerCase()} es juguin, els llocs que falten surten «per decidir» i l'ordre pot canviar.{/if}</p>
+				{:else if calc.some((m) => !m.player_a || !m.player_b)}
 					<!-- Ronda que la FCB encara no ha llistat, amb la d'abans a mitges: els
 					     llocs que falten surten «per decidir» (vegeu _projecta_rondes_ko). -->
 					<p class="mb-1.5 text-2xs text-sky-600 dark:text-sky-400">Calculats amb els classificats que ja se saben, ordenats per la mitjana de la ronda anterior: el 1r contra l'últim, el 2n contra el penúltim… Canvien a mesura que s'acaben partides.</p>
