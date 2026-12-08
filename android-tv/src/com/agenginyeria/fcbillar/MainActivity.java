@@ -24,9 +24,12 @@ import java.io.InputStream;
 
 public class MainActivity extends Activity {
 
-    private static final String START_URL = "https://cbmonforte.vercel.app/";
-    private static final String HOST = "cbmonforte.vercel.app";
     private static final String OFFLINE_URL = "file:///android_asset/offline.html";
+
+    // De quin club és l'app: surt de clubs/<club>/res/values/strings.xml.
+    String host;
+    String clubName;
+    String clubId;
 
     private FrameLayout root;
     private WebView web;
@@ -41,6 +44,9 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
+        host = getString(R.string.club_host);
+        clubName = getString(R.string.club_name);
+        clubId = getString(R.string.club_id);
         navScript = readAsset("tvnav.js");
         root = new FrameLayout(this);
         root.setBackgroundColor(0xFF000000);
@@ -105,13 +111,13 @@ public class MainActivity extends Activity {
     /** L'última pàgina de la web que es va obrir; si no n'hi ha, l'inici. */
     private String lastUrl() {
         String url = prefs().getString("last_url", null);
-        return url != null ? url : START_URL;
+        return url != null ? url : "https://" + host + "/";
     }
 
     void rememberUrl(String url) {
         if (url == null) return;
         Uri u = Uri.parse(url);
-        if ("https".equals(u.getScheme()) && HOST.equals(u.getHost())) {
+        if ("https".equals(u.getScheme()) && host.equals(u.getHost())) {
             prefs().edit().putString("last_url", url).apply();
         }
     }
@@ -120,7 +126,7 @@ public class MainActivity extends Activity {
 
     void showOffline(String failedUrl) {
         String back = failedUrl != null && failedUrl.startsWith("https://") ? failedUrl : lastUrl();
-        web.loadUrl(OFFLINE_URL + "#" + Uri.encode(back));
+        web.loadUrl(OFFLINE_URL + "?club=" + Uri.encode(clubName) + "#" + Uri.encode(back));
     }
 
     // ---------- El motor de la web s'ha tancat ----------
@@ -158,7 +164,7 @@ public class MainActivity extends Activity {
         @Override
         public void onPageFinished(WebView view, String url) {
             Uri u = url == null ? null : Uri.parse(url);
-            boolean club = u != null && "https".equals(u.getScheme()) && HOST.equals(u.getHost());
+            boolean club = u != null && "https".equals(u.getScheme()) && activity.host.equals(u.getHost());
             view.evaluateJavascript(club ? activity.loaderScript() : activity.navScript, null);
             activity.rememberUrl(url);
         }

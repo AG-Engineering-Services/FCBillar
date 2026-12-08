@@ -22,7 +22,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
- * L'app es posa al dia sola: la web del club publica a /tv/version.json quina
+ * L'app es posa al dia sola: la web del club publica a /tv/<club>/version.json quina
  * és l'última versió i on és l'APK. Si n'hi ha una de nova, l'app ho pregunta
  * un cop i, si es diu que sí, la baixa i la instal·la per sobre.
  *
@@ -31,8 +31,6 @@ import java.net.URL;
  */
 final class Updater {
 
-    private static final String INFO_URL = "https://cbmonforte.vercel.app/tv/version.json";
-    private static final String HOST = "cbmonforte.vercel.app";
     // Com a molt, una consulta cada 6 hores; i si es diu «Ara no», fins demà.
     private static final long CHECK_EVERY = 6L * 60 * 60 * 1000;
     private static final long SNOOZE = 24L * 60 * 60 * 1000;
@@ -91,7 +89,8 @@ final class Updater {
         @Override
         public void run() {
             try {
-                HttpURLConnection c = open(INFO_URL);
+                String infoUrl = "https://" + activity.host + "/tv/" + activity.clubId + "/version.json";
+                HttpURLConnection c = open(infoUrl);
                 if (c.getResponseCode() != 200) return;
                 ByteArrayOutputStream body = new ByteArrayOutputStream();
                 InputStream in = c.getInputStream();
@@ -103,8 +102,8 @@ final class Updater {
                 int latest = info.getInt("versionCode");
                 if (latest <= installedVersion(activity)) return;
                 // Només APK de la mateixa web, i per https.
-                URL apk = new URL(new URL(INFO_URL), info.getString("apk"));
-                if (!"https".equals(apk.getProtocol()) || !HOST.equals(apk.getHost())) return;
+                URL apk = new URL(new URL(infoUrl), info.getString("apk"));
+                if (!"https".equals(apk.getProtocol()) || !activity.host.equals(apk.getHost())) return;
                 activity.runOnUiThread(new Offer(activity, info.optString("versionName", ""),
                     apk.toString()));
             } catch (Exception e) {
@@ -132,8 +131,8 @@ final class Updater {
             String which = version.isEmpty() ? "una versió nova" : "la versió " + version;
             new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle("Hi ha una versió nova de l'app")
-                .setMessage("Ja es pot instal·lar " + which + " de l'app del Club Billar "
-                    + "Monforte. Mentre s'instal·la, l'app es tancarà un moment.")
+                .setMessage("Ja es pot instal·lar " + which + " de l'app del " + activity.clubName
+                    + ". Mentre s'instal·la, l'app es tancarà un moment.")
                 .setPositiveButton("Instal·la-la", this)
                 .setNegativeButton("Ara no", this)
                 .show()
@@ -161,7 +160,7 @@ final class Updater {
         // Android 8 o més: la primera vegada cal permetre que aquesta app
         // instal·li apps. En tornar de Configuració, onResume() continua.
         pendingApk = apk;
-        Toast.makeText(a, "Activa el permís per a CB Monforte i torna enrere.",
+        Toast.makeText(a, "Activa el permís per a " + a.getString(R.string.app_name) + " i torna enrere.",
             Toast.LENGTH_LONG).show();
         try {
             a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,

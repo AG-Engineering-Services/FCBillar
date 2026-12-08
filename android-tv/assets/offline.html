@@ -24,14 +24,16 @@
 </head>
 <body>
 <main>
-  <h1>No es pot obrir el Club Billar Monforte</h1>
+  <h1 id="titol">No es pot obrir la web del club</h1>
   <p>Aquest aparell no troba internet. Comprova que la wifi funcioni: l'app ho torna a provar sola.</p>
   <button id="prova" type="button" autofocus>Torna-ho a provar</button>
   <div id="estat" aria-live="polite"></div>
 </main>
 <script>
-  // La pàgina que ha fallat ve després del #.
-  var target = decodeURIComponent(location.hash.slice(1)) || 'https://cbmonforte.vercel.app/';
+  // L'app hi posa el nom del club (?club=) i la pàgina que ha fallat (#).
+  var club = new URLSearchParams(location.search).get('club');
+  if (club) document.getElementById('titol').textContent = 'No es pot obrir el ' + club;
+  var target = decodeURIComponent(location.hash.slice(1));
   var estat = document.getElementById('estat');
   var boto = document.getElementById('prova');
   var wait = 15, left = wait, busy = false;

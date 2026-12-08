@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- El paquet de debò és el de cada club (clubs/<club>/package): build.sh el
+     canvia en construir-la. Així cada club és una app a part a la tele. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.agenginyeria.cbmonforte"
+    package="com.agenginyeria.fcbillar"
     android:versionCode="13"
     android:versionName="2.2">
 
