@@ -90,9 +90,13 @@
         var el = all[i];
         if (clickable(el) && visible(el)) out.push(el);
       }
-      // Si un element clicable en conté un altre, ens quedem amb el de dins.
+      // Si un element clicable en conté un altre que l'omple gairebé tot
+      // (una fila amb l'enllaç a dins), ens quedem amb el de dins. Si el de
+      // dins és petit (la campaneta d'una targeta de canal), valen tots dos.
+      function area(el) { var r = el.getBoundingClientRect(); return r.width * r.height; }
       return out.filter(function (el) {
-        return !out.some(function (o) { return o !== el && el.contains(o); });
+        var a = area(el);
+        return !out.some(function (o) { return o !== el && el.contains(o) && area(o) > a * 0.5; });
       });
     }
 
@@ -153,20 +157,37 @@
         });
         return list[0];
       }
-      var c = from, cx = c.left + (c.right - c.left) / 2, cy = c.top + (c.bottom - c.top) / 2;
+      // Primer, només el que queda del tot en aquella direcció (a la dreta
+      // vol dir que comença on acaba l'actual). Si no n'hi ha cap, també val
+      // el que se solapa però té el centre més enllà (un iframe a pantalla
+      // completa sota el botó Sortir, la campaneta de dins d'una targeta).
+      return pickIn(dir, from, list, skip, true) || pickIn(dir, from, list, skip, false);
+    }
+
+    function pickIn(dir, c, list, skip, strict) {
+      var cx = c.left + (c.right - c.left) / 2, cy = c.top + (c.bottom - c.top) / 2;
       var pick = null, score = Infinity;
       list.forEach(function (el) {
         if (el === skip) return;
+        // Als botons de dins de l'element on som només s'hi arriba amunt.
+        if (skip && skip.contains(el) && dir !== 'up') return;
         var r = el.getBoundingClientRect();
         var x = r.left + r.width / 2, y = r.top + r.height / 2;
+        var ahead = dir === 'down' ? r.top >= c.bottom - 2 :
+                    dir === 'up' ? r.bottom <= c.top + 2 :
+                    dir === 'right' ? r.left >= c.right - 2 : r.right <= c.left + 2;
+        var past = dir === 'down' ? y > cy + 2 : dir === 'up' ? y < cy - 2 :
+                   dir === 'right' ? x > cx + 2 : x < cx - 2;
+        var overlaps = r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top;
+        if (!ahead && (strict || !past || !overlaps)) return;
         // side: distància lateral entre els dos elements (0 si se solapen),
         // perquè un botó petit a sota d'una opció ampla també compti com a "a sota".
         var main, side, hgap = Math.max(0, Math.max(r.left, c.left) - Math.min(r.right, c.right)),
             vgap = Math.max(0, Math.max(r.top, c.top) - Math.min(r.bottom, c.bottom));
-        if (dir === 'down')  { if (r.top < c.bottom - 2 && y <= cy + 2) return; main = Math.max(0, r.top - c.bottom); side = hgap; }
-        if (dir === 'up')    { if (r.bottom > c.top + 2 && y >= cy - 2) return; main = Math.max(0, c.top - r.bottom); side = hgap; }
-        if (dir === 'right') { if (r.left < c.right - 2 && x <= cx + 2) return; main = Math.max(0, r.left - c.right); side = vgap; }
-        if (dir === 'left')  { if (r.right > c.left + 2 && x >= cx - 2) return; main = Math.max(0, c.left - r.right); side = vgap; }
+        if (dir === 'down')  { main = Math.max(0, r.top - c.bottom); side = hgap; }
+        if (dir === 'up')    { main = Math.max(0, c.top - r.bottom); side = hgap; }
+        if (dir === 'right') { main = Math.max(0, r.left - c.right); side = vgap; }
+        if (dir === 'left')  { main = Math.max(0, c.left - r.right); side = vgap; }
         side += (dir === 'up' || dir === 'down' ? Math.abs(r.left - c.left) : Math.abs(r.top - c.top)) * 0.05;
         var s = main + side * 2;
         if (s < score) { score = s; pick = el; }
@@ -252,8 +273,17 @@
       var typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
       var dir = DIRS[e.key];
       if (dir) {
-        // Dins un camp de text, esquerra i dreta mouen el cursor del text.
-        if (typing && (dir === 'left' || dir === 'right')) return;
+        // Dins un camp de text, esquerra i dreta mouen el cursor del text,
+        // fins que arriba a la punta: llavors surten del camp.
+        if (typing && (dir === 'left' || dir === 'right')) {
+          var atEdge = false;
+          try {
+            var len = (t.value || '').length;
+            atEdge = dir === 'left' ? t.selectionStart === 0 && t.selectionEnd === 0
+                                    : t.selectionStart === len && t.selectionEnd === len;
+          } catch (err) { atEdge = true; }  // checkbox i similars no tenen cursor
+          if (!atEdge && t.tagName !== 'SELECT') return;
+        }
         if (move(dir)) { e.preventDefault(); e.stopPropagation(); }
         // Si no hi ha res en aquella direcció, la pàgina fa scroll com sempre.
         return;
