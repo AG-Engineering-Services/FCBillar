@@ -391,6 +391,9 @@
 	const MATCH_TYPE: Record<string, string> = { '2-3': '2n·3r', '1-P': '1r·perd', '1-G': '1r·guany' };
 	const matchTypeLabel = (t: string) => MATCH_TYPE[t] ?? t;
 
+	// Nom escurçat amb «…», tret que qui crida demani `break-words`: a les
+	// eliminatòries el nom es veu sencer i, si no hi cap, salta de línia.
+	const talla = (cls: string) => (cls.includes('break-words') ? 'break-words' : 'truncate');
 	const canonName = (s: string | null | undefined) =>
 		(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
@@ -469,9 +472,9 @@
 	{:else}
 		<span class="{cls} inline-flex min-w-0 max-w-full items-baseline gap-1 {cls.includes('text-right') ? 'justify-end' : ''}">
 			{#if href}
-				<a {href} class="truncate hover:underline active:underline">{label}</a>
+				<a {href} class="{talla(cls)} hover:underline active:underline">{label}</a>
 			{:else}
-				<span class="truncate">{label}</span>
+				<span class={talla(cls)}>{label}</span>
 			{/if}
 			<span class="shrink-0 font-mono text-[10px] font-normal text-slate-500 dark:text-slate-400" title="Mitjana general del rànquing">{rm.toFixed(3)}</span>
 		</span>
@@ -487,9 +490,9 @@
 	{@const href = playerHref(name)}
 	<span class="{cls} inline-flex min-w-0 max-w-full items-baseline gap-1 {cls.includes('text-right') ? 'justify-end' : ''}">
 		{#if href}
-			<a {href} class="truncate hover:underline active:underline">{name}</a>
+			<a {href} class="{talla(cls)} hover:underline active:underline">{name}</a>
 		{:else}
-			<span class="truncate">{name}</span>
+			<span class={talla(cls)}>{name}</span>
 		{/if}
 		{#if entrades}<span class="shrink-0 font-mono text-[10px] font-normal text-slate-500 dark:text-slate-400" title="Mitjana de la partida">{(car / entrades).toFixed(3)}</span>{/if}
 	</span>
@@ -511,8 +514,8 @@
 	{@const aCls = decided ? (w === 'a' ? 'font-semibold text-emerald-600 dark:text-emerald-400' : w === 'b' ? 'text-red-600 dark:text-red-400' : '') : ''}
 	{@const bCls = decided ? (w === 'b' ? 'font-semibold text-emerald-600 dark:text-emerald-400' : w === 'a' ? 'text-red-600 dark:text-red-400' : '') : ''}
 	<li class="border-b border-slate-100 dark:border-slate-800 px-3 py-2 last:border-0">
-		<div class="flex items-center justify-between gap-2 text-sm">
-			{#if m.player_a && m.is_played}{@render playerPartida(m.player_a, m.caramboles_a, m.entrades, 'min-w-0 flex-1 truncate ' + aCls)}{:else if m.player_a}{@render player(m.player_a, 'min-w-0 flex-1 truncate ' + aCls)}{:else}<span class="min-w-0 flex-1 truncate text-slate-500 dark:text-slate-400">—</span>{/if}
+		<div class="flex items-start justify-between gap-2 text-sm">
+			{#if m.player_a && m.is_played}{@render playerPartida(m.player_a, m.caramboles_a, m.entrades, 'min-w-0 flex-1 break-words ' + aCls)}{:else if m.player_a}{@render player(m.player_a, 'min-w-0 flex-1 break-words ' + aCls)}{:else}<span class="min-w-0 flex-1 break-words text-slate-500 dark:text-slate-400">—</span>{/if}
 			{#if wo}
 				<span class="shrink-0 font-mono text-2xs font-semibold uppercase text-slate-500 dark:text-slate-400">w.o.</span>
 			{:else if m.is_played}
@@ -520,7 +523,7 @@
 			{:else}
 				<span class="shrink-0 font-mono text-xs text-slate-500 dark:text-slate-400">vs</span>
 			{/if}
-			{#if m.player_b && m.is_played}{@render playerPartida(m.player_b, m.caramboles_b, m.entrades, 'min-w-0 flex-1 truncate text-right ' + bCls)}{:else if m.player_b}{@render player(m.player_b, 'min-w-0 flex-1 truncate text-right ' + bCls)}{:else}<span class="min-w-0 flex-1 truncate text-right text-slate-500 dark:text-slate-400">—</span>{/if}
+			{#if m.player_b && m.is_played}{@render playerPartida(m.player_b, m.caramboles_b, m.entrades, 'min-w-0 flex-1 break-words text-right ' + bCls)}{:else if m.player_b}{@render player(m.player_b, 'min-w-0 flex-1 break-words text-right ' + bCls)}{:else}<span class="min-w-0 flex-1 break-words text-right text-slate-500 dark:text-slate-400">—</span>{/if}
 		</div>
 		{#if wo}
 			<div class="mt-0.5 text-center text-2xs text-slate-500 dark:text-slate-400">no presentat · passa de ronda sense jugar</div>
@@ -827,6 +830,33 @@
 			<!-- Cada partida de la ronda dóna un classificat: el total esperat són
 			     els emparellaments, oficials i calculats. -->
 			{@const esperats = official.length + calc.length}
+			<!-- Partides en joc d'aquesta ronda (marcador llegit de l'emissió de cada
+			     billar), casades pels dos noms: les K.O. no tenen grup. -->
+			{@const parellesKo = new Set([...official, ...calc].map((m) => [canonName(m.player_a), canonName(m.player_b)].sort().join('|')))}
+			{@const liveKo = liveScores.filter((sc) => parellesKo.has([canonName(sc.player_a), canonName(sc.player_b)].sort().join('|')))}
+			{#if liveKo.length}
+				<div class="mb-3 rounded-xl bg-red-50 p-3 ring-1 ring-red-200 dark:bg-red-950/40 dark:ring-red-900/50">
+					<div class="mb-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-red-700 dark:text-red-400">
+						<span class="relative inline-flex h-1.5 w-1.5" aria-hidden="true"><span class="absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75 motion-safe:animate-ping"></span><span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500"></span></span>
+						En joc ara ({liveKo.length})
+					</div>
+					<ul class="space-y-1">
+						{#each liveKo as sc (sc.video_id)}
+							{@const aW = (sc.car_a ?? 0) > (sc.car_b ?? 0)}
+							{@const bW = (sc.car_b ?? 0) > (sc.car_a ?? 0)}
+							{@const warm = sc.car_a == null && sc.car_b == null}
+							<li class="flex items-center gap-2 text-xs">
+								{@render playerShort(sc.player_a ?? '—', 'min-w-0 flex-1 truncate font-bold ' + (aW ? 'text-emerald-600 dark:text-emerald-400' : bW ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'))}
+								{#if warm}<span class="shrink-0 rounded bg-amber-100 px-1.5 text-2xs font-semibold uppercase text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">escalfament</span>{:else}<span class="shrink-0 font-mono font-bold text-slate-700 dark:text-slate-200">{sc.car_a}–{sc.car_b}</span>{/if}
+								{@render playerShort(sc.player_b ?? '—', 'min-w-0 flex-1 truncate text-right font-bold ' + (bW ? 'text-emerald-600 dark:text-emerald-400' : aW ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'))}
+								{#if sc.entrades}<span class="shrink-0 font-mono text-2xs text-slate-500 dark:text-slate-400">{sc.entrades}e</span>{/if}
+								<a href="https://www.youtube.com/watch?v={sc.video_id}" target="_blank" rel="noopener" title="Veure a YouTube" class="shrink-0 text-red-600 hover:opacity-80 dark:text-red-400"><svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.11-2.12C21.5 3.55 12 3.55 12 3.55s-9.5 0-11.39.53A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.11 2.12C4.5 20.45 12 20.45 12 20.45s9.5 0 11.39-.53A3 3 0 0 0 23.5 17.8 31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.55 15.57V8.43L15.82 12z"/></svg></a>
+							</li>
+						{/each}
+					</ul>
+					<p class="mt-1.5 text-2xs leading-tight text-red-700/70 dark:text-red-400/70">Lectura automàtica del marcador (OCR): pot portar un cert retard i tenir errors puntuals respecte al resultat real.</p>
+				</div>
+			{/if}
 			{#if seeds.length}
 				<div class="mb-3 rounded-xl bg-sky-50 dark:bg-sky-950/40 p-3 ring-1 ring-sky-200 dark:ring-sky-900/50">
 					<div class="mb-1.5 flex items-center gap-2">

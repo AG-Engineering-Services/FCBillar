@@ -951,8 +951,12 @@ def _expected_ko_slots(ref: PhaseRef, played_count: int) -> int:
 
 def _norm_name(name: str) -> str:
     """Collapse whitespace + upper-case, to match a player across phases
-    regardless of incidental spacing/case differences in the source HTML."""
-    return " ".join(name.split()).upper()
+    regardless of incidental spacing/case differences in the source HTML.
+
+    També la coma: la pàgina dels setzens de Sant Adrià (2026-12-08) deia
+    «CORPAS NATOLI,FERNANDO» i la prèvia «CORPAS NATOLI, FERNANDO», i el quadre
+    calculat hi afegia una partida que no existeix."""
+    return " ".join(re.sub(r"\s*,\s*", ", ", name).split()).upper()
 
 
 def _phase_player_names(phase: PhaseDetail) -> frozenset[str]:
@@ -1826,21 +1830,9 @@ def _confirmed_advancers(
     phase's data (handles pre-prèvia → prèvia where multiple players advance
     per group)."""
     if phase.ref.kind == "ko":
-        winners: set[str] = set()
-        for m in phase.ko_matches:
-            if not _is_decided(m):
-                continue
-            if m.punts_a > m.punts_b:
-                winners.add(m.player_a)
-            elif m.punts_b > m.punts_a:
-                winners.add(m.player_b)
-            else:
-                tw = _winner_from_observations(
-                    m.observations, m.player_a, m.player_b
-                )
-                if tw is not None:
-                    winners.add(tw)
-        return winners
+        # `_ko_winner` també decideix per caramboles: la FCB de vegades deixa els
+        # punts a 0-0 a les rondes K.O., i el guanyador sortia eliminat.
+        return {w for m in phase.ko_matches if (w := _ko_winner(m))}
     # group
     adv: set[str] = set()
     for q in phase.provisional_qualifiers:
@@ -2044,9 +2036,11 @@ def compute_open_classification(
     for i, phase in enumerate(phases):
         if phase.ref.kind != "ko":
             continue
-        n_above = (
-            _phase_capacity(phases[i + 1]) if i + 1 < len(phases) else 1
-        )
+        # Els llocs de dalt són dels qui guanyen aquesta ronda: tants com
+        # partides té (setzens → 16, i els eliminats van del 17 al 32). Abans es
+        # mirava la capacitat de la fase següent i, si la FCB encara no l'havia
+        # llistada, els eliminats de setzens sortien a partir del 2n lloc.
+        n_above = max(1, _phase_capacity(phase) // 2)
         for rank, name in enumerate(eliminated_per_phase[i], start=1):
             mg, sm, club = phase_stats[i][name]
             if not club:
@@ -2245,6 +2239,16 @@ def _tournament_totals(
     return {k: (v[0], v[1], v[2], v[3]) for k, v in out.items()}
 
 
+def _nom_tou(name: str) -> str:
+    """Clau tolerant d'un nom: primer cognom i primer nom, sense accents."""
+    base = "".join(
+        c for c in unicodedata.normalize("NFD", _norm_name(name)) if unicodedata.category(c) != "Mn"
+    )
+    cognoms, _, nom = base.partition(",")
+    primer = (cognoms.split() or [""])[0]
+    return f"{primer}|{(nom.split() or [''])[0]}"
+
+
 def _alive_classification_rows(
     *,
     phases: list[PhaseDetail],
@@ -2314,6 +2318,27 @@ def _alive_classification_rows(
                 alive.setdefault(_norm_name(p.name), p.name)
     # Treu els que ja tenen lloc (eliminats confirmats o campió).
     alive = {k: v for k, v in alive.items() if k not in placed_names}
+    # La FCB no escriu igual el nom a totes les llistes («GARCÍA ALARCÓN» i
+    # «GARCIA ALARCÓN», «HERNÁNDEZ HDEZ» i «HERNÁNDEZ HERNÁNDEZ»): el mateix
+    # jugador sortia dues vegades, o viu i eliminat alhora. Es comparen també
+    # sense accents, pel primer cognom i el primer nom.
+    placed_soft = {_nom_tou(n) for n in placed_names}
+    ko_names = {
+        _norm_name(nm)
+        for ph in phases
+        if ph.ref.kind == "ko"
+        for m in ph.ko_matches
+        for nm in (m.player_a, m.player_b)
+        if nm
+    }
+    per_soft: dict[str, str] = {}
+    # Els noms del quadre oficial manen sobre les altres llistes.
+    for k in sorted(alive, key=lambda k: (k not in ko_names, k)):
+        soft = _nom_tou(k)
+        if soft in placed_soft or soft in per_soft:
+            continue
+        per_soft[soft] = k
+    alive = {k: alive[k] for k in per_soft.values()}
     if not alive:
         return []
 
@@ -2321,23 +2346,42 @@ def _alive_classification_rows(
         pg, npunts, nmitj = qual_key.get(norm, (9, 0, 0.0))
         return (pg, npunts, nmitj, alive[norm])
 
+    # Qui ja ha guanyat una ronda K.O. va al davant: com més avançada la ronda,
+    # més amunt, i dins la ronda per la mitjana que hi ha fet (és l'ordre amb què
+    # la FCB col·loca els classificats a la ronda següent). Els guanyadors de
+    # setzens ocupen així els llocs 1-16; els eliminats, del 17 al 32.
+    ko_rank: dict[str, tuple[int, float, int, str]] = {}
+    for k, phase in enumerate(phases):
+        if phase.ref.kind != "ko":
+            continue
+        for m in phase.ko_matches:
+            w = _ko_winner(m)
+            if not w:
+                continue
+            mg, sm, _club = phase_stats[k].get(w, (0.0, 0, ""))
+            ko_rank[_norm_name(w)] = (-k, -mg, -sm, w)
+    ko_alive = sorted((k for k in alive if k in ko_rank), key=lambda k: ko_rank[k])
+
     # RESERVATS primer (per seeding); després la resta (per ordre de classificació).
     res_alive = sorted(
-        (k for k in alive if k in reservat_norms),
+        (k for k in alive if k in reservat_norms and k not in ko_rank),
         key=lambda k: (seeding.get(k, BIG), alive[k]),
     )
-    oth_alive = sorted((k for k in alive if k not in reservat_norms), key=_qkey)
+    oth_alive = sorted(
+        (k for k in alive if k not in reservat_norms and k not in ko_rank), key=_qkey
+    )
     free = [p for p in range(1, ko_size + 1) if p not in used_positions]
     # Llocs dels caps de sèrie que encara no coneixem: es deixen buits perquè els
     # classificats de la prèvia no hi pugin (Sant Adrià: sense la llista de
     # reservats, els 1rs de grup sortien del 1r al 16è amb punts de campió).
     buits = max(0, reservat_slots - len(res_alive))
-    free = free[: len(res_alive)] + free[len(res_alive) + buits :]
-    ordered = res_alive + oth_alive
+    n_ko = len(ko_alive)
+    free = free[: n_ko + len(res_alive)] + free[n_ko + len(res_alive) + buits :]
+    ordered = ko_alive + res_alive + oth_alive
     out: list[OpenClassificationRow] = []
     for norm, pos in zip(ordered, free):
         name = alive[norm]
-        if norm in reservat_info:
+        if norm in reservat_info and norm not in ko_rank:
             mg, sm, club = 0.0, 0, reservat_info[norm][1]
         else:
             mg, sm, club = latest_stats.get(norm, (0.0, 0, ""))
@@ -2368,54 +2412,90 @@ _PDF_MATCH_LINE_B = re.compile(
 )
 
 
-def parse_ko_pdf(pdf_bytes: bytes) -> tuple[MatchResult, ...]:
-    """Parse an Opens KO-round PDF (SETZENS, VUITENS, …) into matches.
+def _desdobla(linia: str) -> str:
+    """Desfà una línia que el PDF ha escrit amb cada caràcter repetit.
 
-    FCB publishes the bracket as a PDF some time before match day. Each
-    match is rendered as two consecutive lines:
+    Les lletres en negreta d'alguns quadres surten dues vegades a l'extreure'n el
+    text («BBiillllaarr 33 ########## 33 HHEERRNNÁÁNNDDEEZZ»). Només es toca la línia
+    si la primera paraula ja ho és, perquè un «11» de debò no es faci «1».
+    """
+    paraules = linia.split()
+
+    def doble(w: str) -> bool:
+        return len(w) >= 2 and len(w) % 2 == 0 and all(w[i] == w[i + 1] for i in range(0, len(w), 2))
+
+    if not paraules or not doble(paraules[0]):
+        return linia
+    return " ".join(w[::2] if doble(w) else w for w in paraules)
+
+
+def parse_ko_pdf_slots(pdf_bytes: bytes) -> list[dict]:
+    """Llegeix el PDF d'una ronda KO amb el billar i l'hora de cada partida.
+
+    Cada partida ocupa dues línies:
 
         Billar 8 ##### 16 GARCIA ALARCÓN, RICARDO
         10:00 h. ##### 1-P MAS CANADELL, JOSEP Mª
 
-    where the seed on the first line is the reservat number and the seed on
-    the second is the prèvia classification position suffixed with 'P'. We
-    don't need the seeds downstream — just the two player names.
+    Torna ``[{player_a, player_b, billar, time}]`` en l'ordre del PDF.
     """
     import io
 
     import pdfplumber
 
-    matches: list[MatchResult] = []
+    slots: list[dict] = []
     with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
         for page in pdf.pages:
             raw = page.extract_text() or ""
-            lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
+            lines = [_desdobla(ln.strip()) for ln in raw.splitlines() if ln.strip()]
             i = 0
             while i < len(lines) - 1:
                 m_a = _PDF_MATCH_LINE_A.match(lines[i])
                 m_b = _PDF_MATCH_LINE_B.match(lines[i + 1]) if m_a else None
                 if m_a and m_b:
-                    # Strip trailing commas/whitespace from names; names come
-                    # as "SURNAME, GIVEN" and the regex captures the trailing
-                    # whitespace up to end-of-line cleanly.
-                    name_a = m_a.group(3).strip().rstrip(",").strip()
-                    name_b = m_b.group(3).strip().rstrip(",").strip()
-                    matches.append(MatchResult(
-                        player_a=name_a,
-                        player_b=name_b,
-                        punts_a=0,
-                        punts_b=0,
-                        caramboles_a=0,
-                        caramboles_b=0,
-                        serie_major_a=0,
-                        serie_major_b=0,
-                        entrades=None,
-                        arbitre=None,
-                    ))
+                    hh, mm = m_b.group(1).split(":")
+                    slots.append(
+                        {
+                            "player_a": _nom_pdf_ko(m_a.group(3)),
+                            "player_b": _nom_pdf_ko(m_b.group(3)),
+                            "billar": int(m_a.group(1)),
+                            "time": f"{int(hh):02d}:{mm}",
+                        }
+                    )
                     i += 2
                 else:
                     i += 1
-    return tuple(matches)
+    return slots
+
+
+def _nom_pdf_ko(text: str) -> str:
+    # «MARTÍNEZ AVILÉS, SERGIO 2»: si la partida ja té marcador, el PDF hi
+    # enganxa les boles al final.
+    nom = re.sub(r"(\s+\d+)+\s*$", "", text.strip())
+    return nom.rstrip(",").strip()
+
+
+def parse_ko_pdf(pdf_bytes: bytes) -> tuple[MatchResult, ...]:
+    """Parse an Opens KO-round PDF (SETZENS, VUITENS, …) into matches.
+
+    FCB publishes the bracket as a PDF some time before match day. Vegeu
+    `parse_ko_pdf_slots`; aquí només calen els dos noms de cada partida.
+    """
+    return tuple(
+        MatchResult(
+            player_a=s["player_a"],
+            player_b=s["player_b"],
+            punts_a=0,
+            punts_b=0,
+            caramboles_a=0,
+            caramboles_b=0,
+            serie_major_a=0,
+            serie_major_b=0,
+            entrades=None,
+            arbitre=None,
+        )
+        for s in parse_ko_pdf_slots(pdf_bytes)
+    )
 
 
 # Terms that signal a NARROWER round label and must be absent from the title
@@ -2547,12 +2627,15 @@ def _attach_ko_provisional_players(
             advancing = _seeded_first_ko_pool(final[last_group_idx], reservats, seeding)
         else:
             advancing = compute_advancing_players(final, i, last_group_idx)
+        # Normalitzats: la FCB no sempre escriu igual el nom a la K.O. i a la
+        # prèvia («CORPAS NATOLI,FERNANDO»), i un emparellat de debò sortia com a
+        # sense partida.
         paired: set[str] = set()
         for m in d.ko_matches:
             if m.player_a:
-                paired.add(m.player_a)
+                paired.add(_norm_name(m.player_a))
             if m.player_b:
-                paired.add(m.player_b)
+                paired.add(_norm_name(m.player_b))
 
         # Only form pairings when the full expected pool is known;
         # for partial pools we keep `advancing` (so the UI shows the
@@ -2565,11 +2648,12 @@ def _attach_ko_provisional_players(
         if advancing and pool_complete:
             names = [p.name for p in advancing]
             prov = tuple(
-                m for m in _pair_pyramid(names)
-                if m.player_a not in paired and m.player_b not in paired
+                m
+                for m in _pair_pyramid(names)
+                if _norm_name(m.player_a) not in paired and _norm_name(m.player_b) not in paired
             )
             covered = {n for m in prov for n in (m.player_a, m.player_b)}
-            orphans = [n for n in names if n not in paired and n not in covered]
+            orphans = [n for n in names if _norm_name(n) not in paired and n not in covered]
             prov = prov + _pair_pyramid(orphans)
         else:
             prov = ()

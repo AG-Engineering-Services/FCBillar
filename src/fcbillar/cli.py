@@ -1796,6 +1796,31 @@ def publish_live_opens_cmd(
         raise typer.Exit(code=4)
 
 
+@app.command("hi-ha-competicio-avui")
+def hi_ha_competicio_avui_cmd() -> None:
+    """Diu si avui hi ha partides d'algun open en directe (segons `open_live`).
+
+    Escriu `competicio=true|false` (també a `$GITHUB_OUTPUT` si hi és). El fa
+    servir el workflow en directe per llançar-se entre setmana només els dies
+    que hi ha competició. Si no es pot llegir Neon, diu que sí: és millor un
+    bucle de més que perdre un dia d'open.
+    """
+    import os
+
+    from fcbillar.cloud_sync import competicio_avui
+
+    try:
+        hi_ha = competicio_avui()
+    except Exception as exc:  # noqa: BLE001
+        console.print(f"[yellow]No s'ha pogut llegir open_live ({exc}): ho dono per sí.[/]")
+        hi_ha = True
+    linia = f"competicio={'true' if hi_ha else 'false'}"
+    print(linia)
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+            out.write(linia + "\n")
+
+
 @app.command("avisa-reingesta")
 def avisa_reingesta_cmd() -> None:
     """Avisos push dels resultats nous del Banyoles: lliga, Copa i campionats.

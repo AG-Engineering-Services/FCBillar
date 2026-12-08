@@ -6150,6 +6150,298 @@ def _omple_ko_projectat(phases: list[dict]) -> int:
     return len(omplertes)
 
 
+_RONDA_KO = {
+    "SETZENS": 32,
+    "VUITENS": 16,
+    "QUARTS": 8,
+    "SEMIFINAL": 4,
+    "FINAL": 2,
+}
+_DOC_RONDA_KO = {32: "SETZENS", 16: "VUITENS", 8: "QUARTS", 4: "SEMIFINALS", 2: "FINAL"}
+
+
+def _strip_accents(text: str) -> str:
+    import unicodedata
+
+    return unicodedata.normalize("NFD", text or "").encode("ascii", "ignore").decode()
+
+
+def _mida_ronda_ko(ph: dict) -> int | None:
+    """Jugadors de la ronda KO: pel rètol, o pel nombre de partides de la projectada."""
+    label = _strip_accents(ph.get("label") or "").upper()
+    for clau, n in _RONDA_KO.items():
+        if label.startswith(clau):
+            return n
+    partides = len(ph.get("ko_matches") or []) + len(ph.get("provisional_matches") or [])
+    return 2 * partides if partides else None
+
+
+def _clau_parella(a: str, b: str) -> frozenset[str]:
+    import re
+
+    from fcb_opens.player_matching import normalize_for_matching
+
+    def n(x: str) -> str:
+        return re.sub(r"[^A-Z0-9]", "", normalize_for_matching(x or "").upper())
+
+    return frozenset({n(a), n(b)})
+
+
+def _documents_fase_final(division_id: int, division_name: str, *, force: bool = True):
+    """(creuaments del HORARIS per mida de ronda, {mida: franges del PDF de la ronda})."""
+    import os
+    import tempfile
+
+    from fcb_opens.scraper.horaris_pdf import parse_horaris_ko
+    from fcb_opens.scraper.open_live import (
+        _find_ko_doc_for_round,
+        fetch_doc_pdf,
+        fetch_opens_docs,
+        filter_docs_for_division,
+        parse_ko_pdf_slots,
+    )
+
+    try:
+        docs = [
+            d
+            for d in filter_docs_for_division(
+                fetch_opens_docs(force=force), division_id, division_name
+            )
+            if "FEMENI" not in _strip_accents(d.title).upper()
+        ]
+    except Exception:
+        return {}, {}
+    horari: dict[int, list[dict]] = {}
+    hor = [d for d in docs if "HORARIS" in _strip_accents(d.title).upper()]
+    if hor:
+        try:
+            data, _fn = fetch_doc_pdf(hor[0])
+            fd, path = tempfile.mkstemp(suffix=".pdf")
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(data)
+            try:
+                horari = parse_horaris_ko(path)
+            finally:
+                os.unlink(path)
+        except Exception:
+            horari = {}
+    rondes: dict[int, list[dict]] = {}
+    for mida, nom in _DOC_RONDA_KO.items():
+        doc_id = _find_ko_doc_for_round(docs, None, nom)
+        if doc_id is None:
+            continue
+        try:
+            data, _fn = fetch_doc_pdf(doc_id)
+            rondes[mida] = parse_ko_pdf_slots(data)
+        except Exception:
+            continue
+    return horari, rondes
+
+
+_ORDRE_RONDES_KO = ("TRENTADOSENS", "SETZENS", "VUITENS", "QUARTS", "SEMIFINALS", "FINAL")
+
+
+def _projecta_rondes_ko(state, payload: dict) -> int:
+    """Afegeix al payload, projectades, les rondes K.O. que la FCB encara no ha llistat.
+
+    La federació llista cada ronda quan comença (als setzens de Sant Adrià,
+    2026-12-08, només hi havia els setzens). Sense la ronda següent no es veia
+    qui s'hi havia classificat ni contra qui jugaria. Per a cada ronda que falta:
+
+    - els classificats són els guanyadors ja decidits de la ronda anterior,
+      ordenats per la mitjana que hi han fet (`compute_advancing_players`, la
+      mateixa regla que quan la ronda és llistada);
+    - quan tots són decidits, els emparellaments 1r–últim, 2n–penúltim…
+
+    No toca `state`: el càlcul de la classificació (i dels punts) no les veu.
+    Retorna quantes rondes ha afegit.
+    """
+    from fcb_opens.scraper.open_live import (
+        _KO_LABEL_TO_MATCHES,
+        PhaseDetail,
+        PhaseRef,
+        _pair_pyramid,
+        compute_advancing_players,
+    )
+    from fcb_opens.snapshot_live import _advancing_payload, _match_payload
+
+    fases = list(state.phases)
+    if not fases or fases[-1].ref.kind != "ko":
+        return 0
+    darrera = _strip_accents(fases[-1].ref.label).upper().split()[0]
+    if darrera not in _ORDRE_RONDES_KO or darrera == "FINAL":
+        return 0
+    last_group_idx = max((i for i, f in enumerate(fases) if f.ref.kind == "group"), default=None)
+    if last_group_idx is None:
+        return 0
+    afegides = 0
+    for label in _ORDRE_RONDES_KO[_ORDRE_RONDES_KO.index(darrera) + 1 :]:
+        fases.append(PhaseDetail(ref=PhaseRef(label=label, kind="ko", url="")))
+        i = len(fases) - 1
+        classificats = compute_advancing_players(fases, i, last_group_idx)
+        esperats = 2 * _KO_LABEL_TO_MATCHES[label]
+        prov = (
+            _pair_pyramid([p.name for p in classificats]) if len(classificats) >= esperats else ()
+        )
+        fases[i] = PhaseDetail(
+            ref=fases[i].ref, provisional_matches=prov, provisional_players=classificats
+        )
+        payload["phases"].append(
+            {
+                "label": label,
+                "kind": "ko",
+                "url": "",
+                "groups": [],
+                "ko_matches": [],
+                "is_active": False,
+                "provisional_qualifiers": [],
+                "provisional_matches": [_match_payload(m) for m in prov],
+                "provisional_players": [_advancing_payload(p) for p in classificats],
+                "projected": True,
+            }
+        )
+        afegides += 1
+    return afegides
+
+
+def _horari_fase_final(
+    phases: list[dict],
+    horari: dict[int, list[dict]],
+    rondes: dict[int, list[dict]],
+) -> int:
+    """Dia, billar i hora a cada partida de la Fase Final (`schedule`), in-place.
+
+    La federació penja el PDF de cada ronda (SETZENS, VUITENS…) abans de llistar
+    la ronda al web. Mentre no la llista, la Fase Final és la projectada i les
+    seves partides no tenien ni dia ni hora: l'app del club no les podia posar a
+    les properes partides. Ara:
+
+    - si hi ha el PDF de la ronda i la ronda és la projectada, els seus
+      emparellaments passen a ser els de la ronda (són els oficials);
+    - el billar i l'hora surten del PDF de la ronda, per noms;
+    - sense PDF, dels creuaments del HORARIS («13 - 20»): la partida i dels
+      setzens projectats és la del cap de sèrie N/2-i contra el N/2+1+i;
+    - el dia, del HORARIS, que en dona un per ronda.
+
+    Retorna quantes partides han quedat amb horari.
+    """
+    posades = 0
+    for ph in phases:
+        if ph.get("kind") != "ko":
+            continue
+        mida = _mida_ronda_ko(ph)
+        if not mida:
+            continue
+        creus = horari.get(mida) or []
+        dia = next((c["date"] for c in creus if c.get("date")), None)
+        franges = rondes.get(mida) or []
+        if ph.get("projected") and franges:
+            ph["ko_matches"] = [
+                {
+                    "player_a": f["player_a"],
+                    "player_b": f["player_b"],
+                    "punts_a": 0,
+                    "punts_b": 0,
+                    "caramboles_a": 0,
+                    "caramboles_b": 0,
+                    "serie_major_a": 0,
+                    "serie_major_b": 0,
+                    "entrades": None,
+                    "arbitre": None,
+                    "observations": None,
+                    "is_played": False,
+                }
+                for f in franges
+            ]
+            ph["provisional_matches"] = []
+            ph["quadre_pdf"] = True
+        if not ph.get("projected") and franges:
+            # Ronda llistada al web però a mitges: la FCB hi posa les partides a
+            # mesura que les entra (als setzens de Sant Adrià, 3 de 16) i la resta
+            # es calculava, amb el desempat de mitjanes iguals al revés que el
+            # PDF. Les que falten surten del PDF, que és l'oficial.
+            ja = {
+                _clau_parella(m.get("player_a", ""), m.get("player_b", ""))
+                for m in ph.get("ko_matches") or []
+            }
+            falten = [f for f in franges if _clau_parella(f["player_a"], f["player_b"]) not in ja]
+            if falten and len(ja) + len(falten) == len(franges):
+                ph["ko_matches"] = list(ph.get("ko_matches") or []) + [
+                    {
+                        "player_a": f["player_a"],
+                        "player_b": f["player_b"],
+                        "punts_a": 0,
+                        "punts_b": 0,
+                        "caramboles_a": 0,
+                        "caramboles_b": 0,
+                        "serie_major_a": 0,
+                        "serie_major_b": 0,
+                        "entrades": None,
+                        "arbitre": None,
+                        "observations": None,
+                        "is_played": False,
+                    }
+                    for f in falten
+                ]
+                ph["provisional_matches"] = []
+                ph["is_active"] = True
+        per_noms = {_clau_parella(f["player_a"], f["player_b"]): f for f in franges}
+        per_seeds = {tuple(c["seeds"]): c for c in creus}
+        if dia:
+            ph["date"] = ph.get("date") or dia
+        ordre = (ph.get("projected_setzens") if ph.get("projected") and not franges else None) or []
+        index_proj = {
+            _clau_parella(m.get("player_a", ""), m.get("player_b", "")): i
+            for i, m in enumerate(ordre)
+        }
+        for llista in ("ko_matches", "provisional_matches"):
+            for m in ph.get(llista) or []:
+                clau = _clau_parella(m.get("player_a", ""), m.get("player_b", ""))
+                f = per_noms.get(clau)
+                if f:
+                    m["schedule"] = {"date": dia, "time": f["time"], "billar": f["billar"]}
+                    posades += 1
+                    continue
+                i = index_proj.get(clau)
+                if i is None and ph.get("projected") and not franges:
+                    # Omplerta amb el classificat provisional: el cap de sèrie
+                    # (player_a) diu quina partida és.
+                    i = next(
+                        (
+                            k
+                            for k, pm in enumerate(ordre)
+                            if pm.get("player_a") == m.get("player_a")
+                        ),
+                        None,
+                    )
+                if i is None and llista == "provisional_matches" and not ordre:
+                    # Ronda calculada en piràmide (1r–últim, 2n–penúltim…): la
+                    # partida k és la dels caps de sèrie k+1 i mida-k.
+                    k = (ph.get("provisional_matches") or []).index(m)
+                    c = per_seeds.get((k + 1, mida - k))
+                    if c:
+                        m["schedule"] = {
+                            "date": c.get("date") or dia,
+                            "time": c.get("time"),
+                            "billar": c.get("billar"),
+                        }
+                        posades += 1
+                        continue
+                if i is not None:
+                    c = per_seeds.get((mida // 2 - i, mida // 2 + 1 + i))
+                    if c:
+                        m["schedule"] = {
+                            "date": c.get("date") or dia,
+                            "time": c.get("time"),
+                            "billar": c.get("billar"),
+                        }
+                        posades += 1
+                        continue
+                if dia:
+                    m["schedule"] = {"date": dia, "time": None, "billar": None}
+    return posades
+
+
 def _autobuild_projection_payload(
     division_id: int,
     division_name: str,
@@ -6997,6 +7289,42 @@ def hi_ha_partida_prevista(payloads: list[dict], ara=None) -> bool:
     return False
 
 
+def hi_ha_competicio_avui(payloads: list[dict], avui: str) -> bool:
+    """Si algun open en directe té partides avui (data ISO de Madrid).
+
+    Decideix si el bucle en directe s'ha de llançar entre setmana: fins al
+    desembre de 2026 només corria dissabte i diumenge, i els setzens de Sant
+    Adrià (dimarts 8/12) no es van seguir. Mira el dia de cada grup per acabar i
+    el de cada partida o ronda K.O. pendent (`schedule`, des dels PDFs d'horaris).
+    Una ronda K.O. activa amb partides pendents i sense dia també compta."""
+    for payload in payloads:
+        for fase in payload.get("phases") or []:
+            pendents = [m for m in fase.get("ko_matches") or [] if not _decidida_payload(m)]
+            pendents += list(fase.get("provisional_matches") or [])
+            for m in pendents:
+                dia = (m.get("schedule") or {}).get("date") or fase.get("date")
+                if dia == avui or (not dia and fase.get("is_active")):
+                    return True
+            for g in fase.get("groups") or []:
+                total = g.get("n_matches_total") or 0
+                if total and (g.get("n_matches_played") or 0) >= total:
+                    continue
+                if (g.get("schedule") or {}).get("date") == avui:
+                    return True
+    return False
+
+
+def competicio_avui() -> bool:
+    """`hi_ha_competicio_avui` sobre el que hi ha ara a `open_live`."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    avui = datetime.now(ZoneInfo("Europe/Madrid")).date().isoformat()
+    files = get_client().table("open_live").select("payload_json").execute().data or []
+    payloads = [f.get("payload_json") or {} for f in files]
+    return hi_ha_competicio_avui([p for p in payloads if isinstance(p, dict)], avui)
+
+
 def _decidida_payload(m: dict) -> bool:
     return bool(m.get("is_played")) or (m.get("punts_a") or 0) + (m.get("punts_b") or 0) > 0
 
@@ -7239,6 +7567,15 @@ def publish_live_opens(
             if template_phases:
                 payload["phases"] = _merge_projected_phases(payload["phases"], template_phases)
                 _omple_ko_projectat(payload["phases"])
+        # Les rondes K.O. que la FCB encara no ha llistat, projectades.
+        _projecta_rondes_ko(state, payload)
+        # Dia, billar i hora de les partides de la Fase Final (vegeu
+        # `_horari_fase_final`). Falla amb gràcia: sense PDFs, res.
+        if any(ph.get("kind") == "ko" for ph in payload["phases"]):
+            _horari_fase_final(
+                payload["phases"],
+                *_documents_fase_final(e.division_id, state.structure.name, force=force),
+            )
         rows.append(
             {
                 "fcb_division_id": e.division_id,

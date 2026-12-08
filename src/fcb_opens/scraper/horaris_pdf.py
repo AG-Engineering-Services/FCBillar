@@ -214,3 +214,86 @@ def parse_horaris_pdf(path: str | Path) -> dict[str, dict]:
             sched.times[c.mtype] = tm
 
     return {g: s.as_dict() for g, s in schedules.items()}
+
+
+_SEED_RE = re.compile(r"^\d{1,2}$")
+
+
+def parse_horaris_ko(path: str | Path) -> dict[int, list[dict]]:
+    """Els blocs de la Fase Final del HORARIS: dia, billar i hora de cada creuament.
+
+    Cada cel·la és un creuament de caps de sèrie, «13 - 20», i els dos sumen
+    sempre la mida de la ronda més u: 13 + 20 = 33 als setzens (32 jugadors),
+    5 + 12 = 17 als vuitens, 2 + 3 = 5 a les semifinals. Per això la ronda surt
+    de la parella i no cal llegir-ne el rètol, que el PDF posa on vol.
+
+    Torna ``{jugadors_de_la_ronda: [{date, time, billar, seeds: [a, b]}]}``.
+    """
+    import pdfplumber
+
+    @dataclass
+    class _Ko:
+        page: int
+        top: float
+        x0: float
+        a: int
+        b: int
+
+    cells: list[_Ko] = []
+    dates_by_page: dict[int, list[tuple[float, str]]] = defaultdict(list)
+    times_by_page: dict[int, list[tuple[float, float, str]]] = defaultdict(list)
+
+    with pdfplumber.open(str(path)) as pdf:
+        for pi, page in enumerate(pdf.pages):
+            words = page.extract_words(use_text_flow=False, keep_blank_chars=False)
+            for row in _cluster_rows(words):
+                for w in row:
+                    iso = _iso_date(w["text"])
+                    if iso:
+                        dates_by_page[pi].append((w["top"], iso))
+                    tm = _TIME_RE.match(w["text"])
+                    if tm:
+                        times_by_page[pi].append(
+                            (w["top"], w["x0"], f"{int(tm.group(1)):02d}:{tm.group(2)}")
+                        )
+                # «13 - 20» surt en tres paraules; «13-20», en una.
+                toks = [w for w in row if not _TIME_RE.match(w["text"])]
+                i = 0
+                while i < len(toks):
+                    t = toks[i]["text"]
+                    m = re.fullmatch(r"(\d{1,2})-(\d{1,2})", t)
+                    if m:
+                        cells.append(_Ko(pi, toks[i]["top"], toks[i]["x0"], int(m[1]), int(m[2])))
+                        i += 1
+                    elif (
+                        _SEED_RE.match(t)
+                        and i + 2 < len(toks)
+                        and toks[i + 1]["text"] == "-"
+                        and _SEED_RE.match(toks[i + 2]["text"])
+                    ):
+                        cells.append(
+                            _Ko(pi, toks[i]["top"], toks[i]["x0"], int(t), int(toks[i + 2]["text"]))
+                        )
+                        i += 3
+                    else:
+                        i += 1
+
+    cells = [c for c in cells if c.a != c.b and (c.a + c.b - 1) in (2, 4, 8, 16, 32, 64)]
+    centers = _cluster_columns([c.x0 for c in cells])
+    out: dict[int, list[dict]] = defaultdict(list)
+    for c in cells:
+        anchors = [a for a in dates_by_page[c.page] if a[0] <= c.top + _Y_TOL]
+        date = max(anchors)[1] if anchors else None
+        same = [(x0, h) for (t, x0, h) in times_by_page[c.page] if abs(t - c.top) <= _Y_TOL]
+        billar = (
+            min(range(len(centers)), key=lambda i: abs(centers[i] - c.x0)) + 1 if centers else None
+        )
+        out[c.a + c.b - 1].append(
+            {
+                "date": date,
+                "time": min(same)[1] if same else None,
+                "billar": billar,
+                "seeds": [min(c.a, c.b), max(c.a, c.b)],
+            }
+        )
+    return dict(out)
