@@ -6251,7 +6251,11 @@ def _projecta_rondes_ko(state, payload: dict) -> int:
     - els classificats són els guanyadors ja decidits de la ronda anterior,
       ordenats per la mitjana que hi han fet (`compute_advancing_players`, la
       mateixa regla que quan la ronda és llistada);
-    - quan tots són decidits, els emparellaments 1r–últim, 2n–penúltim…
+    - els emparellaments 1r–últim, 2n–penúltim… Mentre la ronda anterior es
+      juga, els llocs que encara no se saben surten buits (nom ""): amb 12 dels
+      16 classificats de setzens, els vuitens són 1–buit, 2–buit, 3–buit,
+      4–buit, 5–12, 6–11… Canvien a mesura que s'acaben partides, perquè l'ordre
+      és per la mitjana de la ronda.
 
     No toca `state`: el càlcul de la classificació (i dels punts) no les veu.
     Retorna quantes rondes ha afegit.
@@ -6280,9 +6284,9 @@ def _projecta_rondes_ko(state, payload: dict) -> int:
         i = len(fases) - 1
         classificats = compute_advancing_players(fases, i, last_group_idx)
         esperats = 2 * _KO_LABEL_TO_MATCHES[label]
-        prov = (
-            _pair_pyramid([p.name for p in classificats]) if len(classificats) >= esperats else ()
-        )
+        noms = [p.name for p in classificats]
+        # Sense cap classificat encara, la ronda queda sense emparellaments.
+        prov = _pair_pyramid(noms + [""] * (esperats - len(noms))) if noms else ()
         fases[i] = PhaseDetail(
             ref=fases[i].ref, provisional_matches=prov, provisional_players=classificats
         )
@@ -6395,7 +6399,7 @@ def _horari_fase_final(
             for i, m in enumerate(ordre)
         }
         for llista in ("ko_matches", "provisional_matches"):
-            for m in ph.get(llista) or []:
+            for k, m in enumerate(ph.get(llista) or []):
                 clau = _clau_parella(m.get("player_a", ""), m.get("player_b", ""))
                 f = per_noms.get(clau)
                 if f:
@@ -6416,8 +6420,9 @@ def _horari_fase_final(
                     )
                 if i is None and llista == "provisional_matches" and not ordre:
                     # Ronda calculada en piràmide (1r–últim, 2n–penúltim…): la
-                    # partida k és la dels caps de sèrie k+1 i mida-k.
-                    k = (ph.get("provisional_matches") or []).index(m)
+                    # partida k és la dels caps de sèrie k+1 i mida-k. Per la
+                    # posició i no per comparació: dues partides buit–buit són
+                    # iguals.
                     c = per_seeds.get((k + 1, mida - k))
                     if c:
                         m["schedule"] = {
