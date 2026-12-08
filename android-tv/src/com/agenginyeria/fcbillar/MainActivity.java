@@ -74,6 +74,28 @@ public class MainActivity extends Activity {
         web.requestFocus(View.FOCUS_DOWN);
     }
 
+    // ---------- Navegació amb el comandament ----------
+
+    /**
+     * A la web del club, la navegació es carrega de la mateixa web
+     * (/tv/tvnav.js): així les millores arriben a la tele amb cada desplegament,
+     * sense reinstal·lar l'APK. Si no es pot baixar, té un error o triga més de
+     * 5 s, es fa servir la còpia que porta l'APK.
+     */
+    String loaderScript() {
+        return "(function(){"
+            + "if(window.__tvnav||window.__tvnavLoading)return;"
+            + "window.__tvnavLoading=true;"
+            + "function bundled(){if(window.__tvnav)return;" + navScript + "\n}"
+            + "var s=document.createElement('script');"
+            + "s.src='/tv/tvnav.js';"
+            + "s.onload=function(){setTimeout(bundled,0);};"
+            + "s.onerror=bundled;"
+            + "setTimeout(bundled,5000);"
+            + "(document.head||document.documentElement).appendChild(s);"
+            + "})();";
+    }
+
     // ---------- Tornar on era ----------
 
     private SharedPreferences prefs() {
@@ -135,7 +157,9 @@ public class MainActivity extends Activity {
 
         @Override
         public void onPageFinished(WebView view, String url) {
-            view.evaluateJavascript(activity.navScript, null);
+            Uri u = url == null ? null : Uri.parse(url);
+            boolean club = u != null && "https".equals(u.getScheme()) && HOST.equals(u.getHost());
+            view.evaluateJavascript(club ? activity.loaderScript() : activity.navScript, null);
             activity.rememberUrl(url);
         }
 

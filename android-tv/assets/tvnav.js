@@ -5,6 +5,12 @@
 //
 // La mateixa funció s'instal·la a la pàgina i a cada <iframe> de la mateixa
 // web (per exemple, Billar en directe), i el focus passa d'un a l'altre.
+//
+// L'original és a la web dels clubs (CBBanyoles: static/tv/tvnav.js) i l'app
+// d'Android TV el carrega d'allà, així que els canvis arriben a la tele amb
+// cada desplegament. L'APK en porta una còpia (FCBillar:
+// android-tv/assets/tvnav.js) per si no el pot baixar: copieu-hi els canvis
+// quan es publiqui una versió nova de l'APK.
 (function () {
   var SELECTOR = 'a[href], button, input, select, textarea, summary, [tabindex], ' +
     '[role=button], [role=link], [role=menuitem], [role=option], [role=tab], ' +
