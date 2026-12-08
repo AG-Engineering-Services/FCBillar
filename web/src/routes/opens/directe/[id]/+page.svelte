@@ -454,6 +454,14 @@
 </script>
 
 <!-- Nom de jugador: enllaç a la fitxa si el podem resoldre, si no text pla. -->
+{#snippet playerNom(name: string, cls: string)}
+	{@const href = playerHref(name)}
+	{#if href}
+		<a {href} class="{cls} hover:underline active:underline">{name}</a>
+	{:else}
+		<span class={cls}>{name}</span>
+	{/if}
+{/snippet}
 {#snippet player(name: string, cls: string)}
 	{@render playerWith(name, name, cls)}
 {/snippet}
@@ -507,7 +515,16 @@
 {/snippet}
 
 <!-- Una fila d'emparellament KO. `calc` = aparellament calculat (no publicat per la FCB). -->
-{#snippet koMatch(m: OpenLiveMatch, calc: boolean)}
+<!-- Sota el nom, a les rondes K.O.: la mitjana del rànquing i la que el jugador
+     va fer a la fase anterior, que és la que l'ordena a la ronda (1r contra l'últim). -->
+{#snippet koMitjanes(name: string, prev: Map<string, number>, prevLabel: string, right: boolean)}
+	{@const rm = rankMitjana(name)}
+	{@const pm = prev.get(name)}
+	<span class="min-w-0 flex-1 font-mono text-[10px] text-slate-500 dark:text-slate-400 {right ? 'text-right' : ''}">
+		{#if rm != null}<span title="Mitjana general del rànquing">rànq. {rm.toFixed(3)}</span>{/if}{#if rm != null && pm}<span class="mx-1" aria-hidden="true">·</span>{/if}{#if pm}<span title="Mitjana a {prevLabel.toLowerCase()}">{prevLabel.toLowerCase()} {pm.toFixed(3)}</span>{/if}
+	</span>
+{/snippet}
+{#snippet koMatch(m: OpenLiveMatch, calc: boolean, prev: Map<string, number>, prevLabel: string)}
 	{@const wo = isWalkover(m)}
 	{@const w = koWinnerSide(m)}
 	{@const decided = m.is_played || wo}
@@ -515,7 +532,7 @@
 	{@const bCls = decided ? (w === 'b' ? 'font-semibold text-emerald-600 dark:text-emerald-400' : w === 'a' ? 'text-red-600 dark:text-red-400' : '') : ''}
 	<li class="border-b border-slate-100 dark:border-slate-800 px-3 py-2 last:border-0">
 		<div class="flex items-start justify-between gap-2 text-sm">
-			{#if m.player_a && m.is_played}{@render playerPartida(m.player_a, m.caramboles_a, m.entrades, 'min-w-0 flex-1 break-words ' + aCls)}{:else if m.player_a}{@render player(m.player_a, 'min-w-0 flex-1 break-words ' + aCls)}{:else}<span class="min-w-0 flex-1 break-words italic text-slate-500 dark:text-slate-400">per decidir</span>{/if}
+			{#if m.player_a && m.is_played}{@render playerPartida(m.player_a, m.caramboles_a, m.entrades, 'min-w-0 flex-1 break-words ' + aCls)}{:else if m.player_a}{@render playerNom(m.player_a, 'min-w-0 flex-1 break-words ' + aCls)}{:else}<span class="min-w-0 flex-1 break-words italic text-slate-500 dark:text-slate-400">per decidir</span>{/if}
 			{#if wo}
 				<span class="shrink-0 font-mono text-2xs font-semibold uppercase text-slate-500 dark:text-slate-400">w.o.</span>
 			{:else if m.is_played}
@@ -523,8 +540,14 @@
 			{:else}
 				<span class="shrink-0 font-mono text-xs text-slate-500 dark:text-slate-400">vs</span>
 			{/if}
-			{#if m.player_b && m.is_played}{@render playerPartida(m.player_b, m.caramboles_b, m.entrades, 'min-w-0 flex-1 break-words text-right ' + bCls)}{:else if m.player_b}{@render player(m.player_b, 'min-w-0 flex-1 break-words text-right ' + bCls)}{:else}<span class="min-w-0 flex-1 break-words text-right italic text-slate-500 dark:text-slate-400">per decidir</span>{/if}
+			{#if m.player_b && m.is_played}{@render playerPartida(m.player_b, m.caramboles_b, m.entrades, 'min-w-0 flex-1 break-words text-right ' + bCls)}{:else if m.player_b}{@render playerNom(m.player_b, 'min-w-0 flex-1 break-words text-right ' + bCls)}{:else}<span class="min-w-0 flex-1 break-words text-right italic text-slate-500 dark:text-slate-400">per decidir</span>{/if}
 		</div>
+		{#if m.player_a || m.player_b}
+			<div class="flex justify-between gap-2">
+				{@render koMitjanes(m.player_a, prev, prevLabel, false)}
+				{@render koMitjanes(m.player_b, prev, prevLabel, true)}
+			</div>
+		{/if}
 		{#if wo}
 			<div class="mt-0.5 text-center text-2xs text-slate-500 dark:text-slate-400">no presentat · passa de ronda sense jugar</div>
 		{:else if m.is_played}
@@ -833,6 +856,10 @@
 			     següent, o sigui `provisional_players` de la fase de després. -->
 			{@const official = phase.ko_matches}
 			{@const calc = phase.provisional_matches ?? []}
+			<!-- La mitjana de cada jugador a la fase anterior: és la que el sembra a
+			     aquesta ronda (`provisional_players`). Els reservats no en tenen. -->
+			{@const prevMitj = new Map((phase.provisional_players ?? []).filter((p) => p.mitjana).map((p) => [p.name, p.mitjana]))}
+			{@const prevLabel = selectedPhase > 0 ? phases[selectedPhase - 1].label : ''}
 			{@const next = selectedPhase != null ? phases[selectedPhase + 1] : undefined}
 			{@const seeds = next?.provisional_players ?? []}
 			<!-- Cada partida de la ronda dóna un classificat: el total esperat són
@@ -907,11 +934,11 @@
 					<!-- A la fase projectada, els setzens amb classificat van primer: els
 					     que encara diuen «Guanyador kè de Prèvies» són els darrers llocs. -->
 					{#if phase.projected}
-						{#each calc as m}{@render koMatch(m, true)}{/each}
-						{#each official as m}{@render koMatch(m, false)}{/each}
+						{#each calc as m}{@render koMatch(m, true, prevMitj, prevLabel)}{/each}
+						{#each official as m}{@render koMatch(m, false, prevMitj, prevLabel)}{/each}
 					{:else}
-						{#each official as m}{@render koMatch(m, false)}{/each}
-						{#each calc as m}{@render koMatch(m, true)}{/each}
+						{#each official as m}{@render koMatch(m, false, prevMitj, prevLabel)}{/each}
+						{#each calc as m}{@render koMatch(m, true, prevMitj, prevLabel)}{/each}
 					{/if}
 				</ul>
 			{/if}
