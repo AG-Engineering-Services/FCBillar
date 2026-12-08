@@ -10,8 +10,9 @@ sol, i cada club en té la seva app (`clubs/<club>/`):
 
 Cada carpeta de club té el paquet (`package`), el nom, la web
 (`res/values/strings.xml`), la icona i la imatge del menú de la tele.
- La primera vegada s'instal·la a mà (per exemple, amb
-Send Files to TV). A partir de la versió 2.2, l'app es posa al dia sola.
+
+La primera vegada s'instal·la a mà (per exemple, amb Send Files to TV). A
+partir de la versió 2.2, l'app es posa al dia sola.
 
 ## Què s'actualitza sol
 
