@@ -231,3 +231,25 @@ def test_orphans_left_by_an_off_pyramid_official_pairing_are_repaired():
     paired = {n for pair in calc for n in pair} | {order[0], order[1]}
     assert paired == set(order)  # ningú es queda fora
     assert (order[14], order[15]) in calc  # els dos orfes, junts
+
+
+def test_reservats_escrits_diferent_al_pdf_no_surten_emparellats_entre_ells():
+    """Sant Adrià, 2026-12-08: el PDF del rànquing inicial escriu «HERNÁNDEZ HDEZ,
+    FRANCESC» i «GARCIA ALARCÓN,RICARDO», i el quadre oficial dels setzens
+    «HERNÁNDEZ HERNÁNDEZ, FRANCESC» i «GARCÍA ALARCÓN, RICARDO». Són els
+    mateixos: amb el quadre sencer publicat no hi ha d'haver cap partida calculada."""
+    from fcb_opens.scraper.open_live import GroupStanding
+
+    oficials = [f"JUGADOR{i:02d}, X" for i in range(30)] + [
+        "HERNÁNDEZ HERNÁNDEZ, FRANCESC",
+        "GARCÍA ALARCÓN, RICARDO",
+    ]
+    del_pdf = oficials[:30] + ["HERNÁNDEZ HDEZ, FRANCESC", "GARCIA ALARCÓN,RICARDO"]
+    reservats = tuple(GroupStanding(player_name=n, club="", punts=0, mitjana=0.0) for n in del_pdf)
+    setzens = tuple(_m(oficials[i], oficials[31 - i]) for i in range(16))
+    phases = [
+        PhaseDetail(ref=PhaseRef(label="PRÈVIA", kind="group", url="")),
+        PhaseDetail(ref=PhaseRef(label="SETZENS", kind="ko", url=""), ko_matches=setzens),
+    ]
+    out = _attach_ko_provisional_players(phases, reservats, {})
+    assert out[1].provisional_matches == ()
