@@ -301,6 +301,7 @@ public class MainActivity extends Activity {
         super.onResume();
         web.resumeTimers();
         web.onResume();
+        Updater.onResume(this);
     }
 
     @Override
