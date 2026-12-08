@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -64,6 +65,25 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Si la web no ha gestionat el botó Enrere, torna enrere o surt. */
+    // Sense <String>: el d8 de build-tools 34 falla amb la signatura genèrica
+    // que genera el javac de JDK 21.
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static class BackCallback implements ValueCallback {
+        private final MainActivity activity;
+
+        BackCallback(MainActivity activity) {
+            this.activity = activity;
+        }
+
+        @Override
+        public void onReceiveValue(Object result) {
+            if ("\"true\"".equals(result)) return;
+            if (activity.web.canGoBack()) activity.web.goBack();
+            else activity.finish();
+        }
+    }
+
     private String readAsset(String name) {
         try (InputStream in = getAssets().open(name)) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -84,9 +104,13 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
-        // El botó Enrere del comandament torna a la pàgina anterior abans de sortir.
-        if (keyCode == KeyEvent.KEYCODE_BACK && web.canGoBack()) {
-            web.goBack();
+        // El botó Enrere del comandament: primer tanca el mosaic de Billar en
+        // directe si és obert; si no, torna a la pàgina anterior, i si no n'hi
+        // ha, surt de l'app.
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            web.evaluateJavascript(
+                "(window.__tvnav && window.__tvnav.back) ? String(window.__tvnav.back()) : 'false'",
+                new BackCallback(this));
             return true;
         }
         return super.onKeyDown(keyCode, event);

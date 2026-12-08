@@ -21,7 +21,17 @@
     var style = doc.createElement('style');
     style.textContent =
       '.tvnav-focus{outline:4px solid #f59e0b !important;outline-offset:2px !important;' +
-      'box-shadow:0 0 0 7px rgba(245,158,11,.35) !important;border-radius:6px}';
+      'box-shadow:0 0 0 7px rgba(245,158,11,.35) !important;border-radius:6px}' +
+      // Billar en directe: a la tele, el mosaic de vídeos ocupa tota la pantalla.
+      'body[data-active-tab="players"] .app-header,body[data-active-tab="players"] .app-footer,' +
+      'body[data-active-tab="players"] .hard-refresh-btn{display:none !important}' +
+      'body[data-active-tab="players"] #video-container{position:fixed !important;inset:0 !important;' +
+      'height:100vh !important;grid-auto-rows:1fr !important;gap:2px !important;z-index:10 !important;background:#000 !important}' +
+      'body[data-active-tab="players"] .video-wrapper{aspect-ratio:auto !important;height:100% !important}' +
+      'body[data-active-tab="players"] .go-live-btn{z-index:20 !important}' +
+      // L'iframe que conté el mosaic tapa també el botó Sortir de la pàgina de fora.
+      '.tvnav-full{position:fixed !important;inset:0 !important;width:100vw !important;' +
+      'height:100vh !important;z-index:2147483647 !important}';
     (doc.head || doc.documentElement).appendChild(style);
 
     function css(el) { return win.getComputedStyle(el); }
@@ -305,10 +315,36 @@
       current.classList.add('tvnav-focus');
     });
 
+    // Mentre el mosaic és obert, l'iframe ocupa tota la pantalla de la pàgina de fora.
+    function mosaicOpen() {
+      return !!(doc.body && doc.body.getAttribute('data-active-tab') === 'players');
+    }
+    if (frameEl && win.MutationObserver) {
+      var sync = function () { frameEl.classList.toggle('tvnav-full', mosaicOpen()); };
+      new win.MutationObserver(sync).observe(doc.body, { attributes: true, attributeFilter: ['data-active-tab'] });
+      sync();
+    }
+
+    // Botó Enrere del comandament: si hi ha un mosaic obert (en aquesta
+    // finestra o en un iframe), torna a la llista de canals.
+    api.back = function () {
+      if (mosaicOpen()) {
+        var tab = doc.querySelector('.tab-btn[data-tab="channels"]');
+        if (tab) { tab.click(); return true; }
+      }
+      var frames = doc.querySelectorAll('iframe');
+      for (var i = 0; i < frames.length; i++) {
+        var child = childApi(frames[i]);
+        if (child && child.back && child.back()) return true;
+      }
+      return false;
+    };
+
     // Quan l'iframe torna a carregar, la seva finestra és nova: cal tornar-hi.
     if (frameEl) {
       frameEl.addEventListener('load', function onload() {
         frameEl.removeEventListener('load', onload);
+        frameEl.classList.remove('tvnav-full');
         if (current) unmark();
       });
     }
