@@ -29,6 +29,12 @@
       'height:100vh !important;grid-auto-rows:1fr !important;gap:2px !important;z-index:10 !important;background:#000 !important}' +
       'body[data-active-tab="players"] .video-wrapper{aspect-ratio:auto !important;height:100% !important}' +
       'body[data-active-tab="players"] .go-live-btn{z-index:20 !important}' +
+      // Amb dos vídeos o més, cada reproductor es dibuixa a 2/3 de la mida i
+      // s'amplia: YouTube tria la qualitat per la mida del reproductor i
+      // envia vídeo de menys resolució, que la Mi Box descodifica amb menys
+      // esforç.
+      'body.tvnav-light[data-active-tab="players"] .video-wrapper iframe{width:66.667% !important;' +
+      'height:66.667% !important;transform:scale(1.5);transform-origin:0 0}' +
       // L'iframe que conté el mosaic tapa també el botó Sortir de la pàgina de fora.
       '.tvnav-full{position:fixed !important;inset:0 !important;width:100vw !important;' +
       'height:100vh !important;z-index:2147483647 !important}';
@@ -323,6 +329,14 @@
       var sync = function () { frameEl.classList.toggle('tvnav-full', mosaicOpen()); };
       new win.MutationObserver(sync).observe(doc.body, { attributes: true, attributeFilter: ['data-active-tab'] });
       sync();
+    }
+    var videos = doc.getElementById('video-container');
+    if (videos && win.MutationObserver) {
+      var light = function () {
+        doc.body.classList.toggle('tvnav-light', videos.querySelectorAll('.video-wrapper').length >= 2);
+      };
+      new win.MutationObserver(light).observe(videos, { childList: true });
+      light();
     }
 
     // Botó Enrere del comandament: si hi ha un mosaic obert (en aquesta
