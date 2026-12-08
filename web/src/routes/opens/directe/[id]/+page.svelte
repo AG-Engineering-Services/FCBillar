@@ -1022,13 +1022,15 @@
 							<li class="flex items-center gap-2 text-sm">
 								<span class="w-8 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400">{r.position}{#if r.is_provisional_position}<span class="text-amber-500 dark:text-amber-400" title="Posició provisional">*</span>{/if}</span>
 								<span class="flex min-w-0 flex-1 items-baseline gap-1 truncate">
-									{@render player(r.player_name, (!alive && r.position <= 8 ? 'font-semibold ' : '') + 'truncate')}
+									<!-- Sense la mitjana del rànquing al costat del nom: la de la columna
+									     és la de l'open, i dos números sense etiqueta es confonien. -->
+									{@render playerNom(r.player_name, (!alive && r.position <= 8 ? 'font-semibold ' : '') + 'truncate')}
 									{#if ec.rank3b}<span class="shrink-0 font-mono text-2xs text-slate-500 dark:text-slate-400" title="Posició al rànquing de 3 bandes">({ec.rank3b})</span>{/if}
 								</span>
 								{#if ec.prize}<span class="shrink-0 rounded bg-violet-100 dark:bg-violet-900/40 px-1 text-2xs font-semibold uppercase text-violet-700 dark:text-violet-300" title="Premi especial (opens 3 bandes): millor classificat de la seva banda del rànquing">{ec.prize}</span>{/if}
 								{#if !alive && r.position <= 8}<span class="shrink-0 rounded bg-yellow-100 dark:bg-yellow-900/40 px-1 text-2xs font-semibold uppercase text-yellow-700 dark:text-yellow-300" title="Premi: {r.position === 1 ? '1r' : r.position === 2 ? '2n' : r.position <= 4 ? '3r-4t' : '5è-8è'} classificat">premi</span>{/if}
 								<span
-								class="hidden w-14 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400 sm:inline"
+								class="w-12 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400 sm:w-14"
 								title={r.entrades
 									? `Mitjana de l'open: ${r.caramboles} caramboles en ${r.entrades} entrades · ${r.partides} ${r.partides === 1 ? 'partida' : 'partides'}`
 									: "Mitjana de l'open"}
