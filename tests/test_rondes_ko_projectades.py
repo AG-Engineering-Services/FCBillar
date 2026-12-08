@@ -124,3 +124,21 @@ def test_classificacio_eliminats_de_setzens_del_17_al_32():
     eliminats = sorted(rows[n].position for n in ("PRATS, IVAN", "SANCHEZ, JOEL", "NAVARRO, JOAN"))
     assert eliminats == [17, 18, 19]
     assert "A, X" in rows and rows["A, X"].round_label == "EN JOC"
+
+
+def test_classificacio_sense_duplicats_per_noms_escrits_diferent():
+    from fcb_opens.scraper.open_live import GroupStanding, compute_open_classification
+
+    setzens = [
+        _m("GARCÍA ALARCÓN, RICARDO", "X, Y", 40, 10, 30),
+        _m("HERNÁNDEZ HERNÁNDEZ, FRANCESC", "Z, W", 20, 40, 35),
+    ]
+    estat = _estat(setzens)
+    estat.reservats = (
+        GroupStanding(player_name="GARCIA ALARCÓN, RICARDO", club="C.B. X", punts=0, mitjana=0.0),
+        GroupStanding(player_name="HERNÁNDEZ HDEZ, FRANCESC", club="C.B. Y", punts=0, mitjana=0.0),
+    )
+    estat.seeding = {}
+    noms = [r.player_name for r in compute_open_classification(estat)]
+    assert sum("ALARC" in n for n in noms) == 1
+    assert sum("FRANCESC" in n for n in noms) == 1

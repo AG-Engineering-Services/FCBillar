@@ -2239,6 +2239,16 @@ def _tournament_totals(
     return {k: (v[0], v[1], v[2], v[3]) for k, v in out.items()}
 
 
+def _nom_tou(name: str) -> str:
+    """Clau tolerant d'un nom: primer cognom i primer nom, sense accents."""
+    base = "".join(
+        c for c in unicodedata.normalize("NFD", _norm_name(name)) if unicodedata.category(c) != "Mn"
+    )
+    cognoms, _, nom = base.partition(",")
+    primer = (cognoms.split() or [""])[0]
+    return f"{primer}|{(nom.split() or [''])[0]}"
+
+
 def _alive_classification_rows(
     *,
     phases: list[PhaseDetail],
@@ -2308,6 +2318,27 @@ def _alive_classification_rows(
                 alive.setdefault(_norm_name(p.name), p.name)
     # Treu els que ja tenen lloc (eliminats confirmats o campió).
     alive = {k: v for k, v in alive.items() if k not in placed_names}
+    # La FCB no escriu igual el nom a totes les llistes («GARCÍA ALARCÓN» i
+    # «GARCIA ALARCÓN», «HERNÁNDEZ HDEZ» i «HERNÁNDEZ HERNÁNDEZ»): el mateix
+    # jugador sortia dues vegades, o viu i eliminat alhora. Es comparen també
+    # sense accents, pel primer cognom i el primer nom.
+    placed_soft = {_nom_tou(n) for n in placed_names}
+    ko_names = {
+        _norm_name(nm)
+        for ph in phases
+        if ph.ref.kind == "ko"
+        for m in ph.ko_matches
+        for nm in (m.player_a, m.player_b)
+        if nm
+    }
+    per_soft: dict[str, str] = {}
+    # Els noms del quadre oficial manen sobre les altres llistes.
+    for k in sorted(alive, key=lambda k: (k not in ko_names, k)):
+        soft = _nom_tou(k)
+        if soft in placed_soft or soft in per_soft:
+            continue
+        per_soft[soft] = k
+    alive = {k: alive[k] for k in per_soft.values()}
     if not alive:
         return []
 
