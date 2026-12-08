@@ -296,3 +296,50 @@ def test_partida_ko_es_casa_pels_dos_noms():
     assert fila["group_label"] == "SETZENS"
     assert fila["phase"] == "SETZENS"
     assert (fila["player_a"], fila["player_b"]) == ("COROMINAS FRANCH, ESTEVE", "PRATS PERI, IVÁN")
+
+
+def test_ko_mana_sobre_grups_acabats_i_no_acaba_a_30():
+    """Un Pérez i un Sánchez d'un grup acabat de la prèvia no han de fer ambigu el
+    marcador dels setzens (Sant Adrià, 2026-12-08), i 36–18 encara es juga."""
+    payload = {
+        "phases": [
+            {
+                "kind": "group",
+                "label": "PRÈVIA",
+                "groups": [
+                    {
+                        "label": "Grup C",
+                        "standings": [
+                            {"player_name": "PÉREZ LÓPEZ, JOAN"},
+                            {"player_name": "SÁNCHEZ RUIZ, PERE"},
+                        ],
+                        "matches": [{"is_played": True}],
+                    }
+                ],
+            },
+            {
+                "kind": "ko",
+                "label": "SETZENS",
+                "ko_matches": [
+                    {"player_a": "PÉREZ ZORRILLA, RAFAEL", "player_b": "SÁNCHEZ GALLEGO, JOEL"}
+                ],
+            },
+        ]
+    }
+    lectura = md.Lectura(
+        billar=2,
+        video_id="v",
+        titol="X OPEN SANT ADRIÀ/ 16ens / R. Zorrilla VS J. Sánchez",
+        estat="joc",
+        nom_a="PEREZ",
+        nom_b="SANCHEZ G",
+        car_a=36,
+        car_b=18,
+        entrades=30,
+    )
+    fila = md.fila_per_al_grup(lectura, 223, md.grups_del_payload(payload))
+    assert (fila["player_a"], fila["player_b"]) == (
+        "PÉREZ ZORRILLA, RAFAEL",
+        "SÁNCHEZ GALLEGO, JOEL",
+    )
+    assert fila["finished"] is False

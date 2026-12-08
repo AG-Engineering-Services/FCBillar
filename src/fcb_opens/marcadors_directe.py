@@ -388,6 +388,10 @@ def grup_del_titol_o_dels_noms(
     ]
     if len(pel_nom) == 1:
         return pel_nom[0]
+    # Una parella K.O. amb els dos noms mana sobre els grups on també hi són.
+    ko = [lletra for lletra in pel_nom if lletra.startswith(PREFIX_KO)]
+    if len(ko) == 1:
+        return ko[0]
     lletra = grup_del_titol(lectura.titol)
     return lletra if lletra in grups else None
 
@@ -411,7 +415,12 @@ def fila_per_al_grup(lectura: Lectura, division_id: int, grups: dict[str, tuple[
         a = _l_altre(b, jugadors, lectura.titol)
     a = a or lectura.nom_a or None
     b = b or lectura.nom_b or None
-    acabada = (lectura.entrades or 0) >= 50 or max(lectura.car_a or 0, lectura.car_b or 0) >= 30
+    # Els grups es juguen a 30 caramboles; la Fase Final, a més (als setzens de
+    # Sant Adrià un 36–18 encara es jugava). Sense saber-ne la distància, a la
+    # K.O. només les 50 entrades la donen per acabada.
+    acabada = (lectura.entrades or 0) >= 50 or (
+        not ko and max(lectura.car_a or 0, lectura.car_b or 0) >= 30
+    )
     return {
         "video_id": lectura.video_id,
         "fcb_division_id": division_id,
@@ -446,6 +455,13 @@ def grups_del_payload(payload: dict) -> dict[str, tuple[str, list[str]]]:
     n_ko = 0
     for fase in payload.get("phases") or []:
         for g in fase.get("groups") or []:
+            # Un grup acabat ja no pot tenir cap partida en joc. Si s'hi deixava,
+            # els seus noms feien ambigu el marcador d'una altra partida: un Pérez
+            # i un Sánchez d'un grup de la prèvia contra els dels setzens (Sant
+            # Adrià, 2026-12-08).
+            partides = g.get("matches") or []
+            if partides and all(m.get("is_played") for m in partides):
+                continue
             lletra = (g.get("label") or "").replace("Grup", "").strip().upper()
             jugadors = [s.get("player_name") or "" for s in g.get("standings") or []]
             out[lletra] = (fase.get("label") or "", jugadors)
