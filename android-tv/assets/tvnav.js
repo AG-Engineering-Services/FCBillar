@@ -284,6 +284,19 @@
     };
     win.__tvnav = api;
 
+    // Entra als iframes de la mateixa web tan aviat com carreguen (el mosaic
+    // es pot obrir sol amb els canals que es van triar l'última vegada).
+    // Un cop cada 2 s: és una llista curta i no costa res.
+    win.setInterval(function () {
+      var frames = doc.getElementsByTagName('iframe');
+      for (var i = 0; i < frames.length; i++) {
+        var f = frames[i];
+        try { if (!f.contentWindow || f.contentWindow.__tvnav) continue; }
+        catch (e) { continue; }  // una altra web (YouTube): no s'hi pot entrar
+        childApi(f);
+      }
+    }, 2000);
+
     win.addEventListener('keydown', function (e) {
       var t = e.target;
       var typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
@@ -329,6 +342,25 @@
       var sync = function () { frameEl.classList.toggle('tvnav-full', mosaicOpen()); };
       new win.MutationObserver(sync).observe(doc.body, { attributes: true, attributeFilter: ['data-active-tab'] });
       sync();
+    }
+
+    // La multivisió repassa tots els canals cada pocs minuts, i si la llista
+    // del servidor és vella descarrega la pàgina de YouTube de cada canal: a la
+    // Mi Box això atura els vídeos. La web ja se'l salta quan la pàgina és
+    // amagada (document.hidden), així que mentre el mosaic és obert diem que
+    // ho és. En tancar-lo, avisem perquè faci el repàs que s'hagi saltat.
+    var hiddenDesc = Object.getOwnPropertyDescriptor(win.Document.prototype, 'hidden');
+    if (doc.getElementById('video-container') && hiddenDesc && hiddenDesc.get && win.MutationObserver) {
+      Object.defineProperty(doc, 'hidden', {
+        configurable: true,
+        get: function () { return mosaicOpen() || hiddenDesc.get.call(doc); }
+      });
+      var wasOpen = mosaicOpen();
+      new win.MutationObserver(function () {
+        var open = mosaicOpen();
+        if (wasOpen && !open) doc.dispatchEvent(new win.Event('visibilitychange'));
+        wasOpen = open;
+      }).observe(doc.body, { attributes: true, attributeFilter: ['data-active-tab'] });
     }
     var videos = doc.getElementById('video-container');
     if (videos && win.MutationObserver) {
