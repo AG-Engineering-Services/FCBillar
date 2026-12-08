@@ -38,6 +38,10 @@ on:
   schedule:
     - cron: '11 3-20 * * 6,0'    # cada hora al minut 11 (ds/dg)
     - cron: '41 3-10 * * 6,0'    # doble tret al matí, al minut 41
+    # Entre setmana, només si avui hi ha partides d'algun open (vegeu el pas
+    # «Avui hi ha competició?»): dos trets al matí per si en cau un.
+    - cron: '41 5 * * 1-5'
+    - cron: '23 7 * * 1-5'
   workflow_dispatch: {}
 
 # Un nou tret reinicia el bucle des de zero (sempre dades fresques, sense pila).
@@ -61,7 +65,25 @@ jobs:
         with:
           enable-cache: true
 
+      # Els trets programats d'entre setmana només llancen el bucle si avui hi
+      # ha partides d'algun open a `open_live` (grups o Fase Final amb dia).
+      # Fins al desembre de 2026 el bucle no corria mai entre setmana i els
+      # setzens de Sant Adrià (dimarts 8/12) es van haver de llançar a mà.
+      - name: Avui hi ha competició?
+        id: avui
+        env:
+          NEON_DATA_API_URL: ${{ secrets.NEON_DATA_API_URL }}
+          NEON_SERVICE_ROLE_TOKEN: ${{ secrets.NEON_SERVICE_ROLE_TOKEN }}
+        run: |
+          DOW=$(date -u +%u)
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ] && [ "$DOW" -le 5 ]; then
+            uv run --no-dev fcbillar hi-ha-competicio-avui
+          else
+            echo "competicio=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Publish live opens (bucle intern ~2 min durant ~5 h)
+        if: steps.avui.outputs.competicio == 'true'
         env:
           NEON_DATA_API_URL: ${{ secrets.NEON_DATA_API_URL }}
           NEON_C3B_DATA_API_URL: ${{ secrets.NEON_C3B_DATA_API_URL }}
@@ -125,13 +147,20 @@ jobs:
       # `success()` a posta: una execució CANCEL·LADA no ha d'encadenar (es
       # cancel·larien mútuament en bucle).
       - name: Encadena el següent tret
-        if: success()
+        if: success() && steps.avui.outputs.competicio == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEON_DATA_API_URL: ${{ secrets.NEON_DATA_API_URL }}
+          NEON_SERVICE_ROLE_TOKEN: ${{ secrets.NEON_SERVICE_ROLE_TOKEN }}
         run: |
           DOW=$(date -u +%u)           # 1=dl … 6=ds, 7=dg
           H=$((10#$(date -u +%H)))
-          if { [ "$DOW" = "6" ] || [ "$DOW" = "7" ]; } && [ "$H" -lt 21 ]; then
+          # Entre setmana, només si avui encara hi ha partides d'algun open.
+          AVUI=false
+          if [ "$DOW" -le 5 ] && [ "$H" -lt 21 ]; then
+            if uv run --no-dev fcbillar hi-ha-competicio-avui | grep -q "competicio=true"; then AVUI=true; fi
+          fi
+          if { [ "$DOW" = "6" ] || [ "$DOW" = "7" ] || [ "$AVUI" = "true" ]; } && [ "$H" -lt 21 ]; then
             echo "Encadeno el següent tret (dow=$DOW, ${H}h UTC)."
             gh workflow run publish-live-opens.yml --ref "${GITHUB_REF_NAME}"
           else
