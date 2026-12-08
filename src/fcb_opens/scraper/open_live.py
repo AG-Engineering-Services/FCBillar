@@ -2368,54 +2368,90 @@ _PDF_MATCH_LINE_B = re.compile(
 )
 
 
-def parse_ko_pdf(pdf_bytes: bytes) -> tuple[MatchResult, ...]:
-    """Parse an Opens KO-round PDF (SETZENS, VUITENS, …) into matches.
+def _desdobla(linia: str) -> str:
+    """Desfà una línia que el PDF ha escrit amb cada caràcter repetit.
 
-    FCB publishes the bracket as a PDF some time before match day. Each
-    match is rendered as two consecutive lines:
+    Les lletres en negreta d'alguns quadres surten dues vegades a l'extreure'n el
+    text («BBiillllaarr 33 ########## 33 HHEERRNNÁÁNNDDEEZZ»). Només es toca la línia
+    si la primera paraula ja ho és, perquè un «11» de debò no es faci «1».
+    """
+    paraules = linia.split()
+
+    def doble(w: str) -> bool:
+        return len(w) >= 2 and len(w) % 2 == 0 and all(w[i] == w[i + 1] for i in range(0, len(w), 2))
+
+    if not paraules or not doble(paraules[0]):
+        return linia
+    return " ".join(w[::2] if doble(w) else w for w in paraules)
+
+
+def parse_ko_pdf_slots(pdf_bytes: bytes) -> list[dict]:
+    """Llegeix el PDF d'una ronda KO amb el billar i l'hora de cada partida.
+
+    Cada partida ocupa dues línies:
 
         Billar 8 ##### 16 GARCIA ALARCÓN, RICARDO
         10:00 h. ##### 1-P MAS CANADELL, JOSEP Mª
 
-    where the seed on the first line is the reservat number and the seed on
-    the second is the prèvia classification position suffixed with 'P'. We
-    don't need the seeds downstream — just the two player names.
+    Torna ``[{player_a, player_b, billar, time}]`` en l'ordre del PDF.
     """
     import io
 
     import pdfplumber
 
-    matches: list[MatchResult] = []
+    slots: list[dict] = []
     with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
         for page in pdf.pages:
             raw = page.extract_text() or ""
-            lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
+            lines = [_desdobla(ln.strip()) for ln in raw.splitlines() if ln.strip()]
             i = 0
             while i < len(lines) - 1:
                 m_a = _PDF_MATCH_LINE_A.match(lines[i])
                 m_b = _PDF_MATCH_LINE_B.match(lines[i + 1]) if m_a else None
                 if m_a and m_b:
-                    # Strip trailing commas/whitespace from names; names come
-                    # as "SURNAME, GIVEN" and the regex captures the trailing
-                    # whitespace up to end-of-line cleanly.
-                    name_a = m_a.group(3).strip().rstrip(",").strip()
-                    name_b = m_b.group(3).strip().rstrip(",").strip()
-                    matches.append(MatchResult(
-                        player_a=name_a,
-                        player_b=name_b,
-                        punts_a=0,
-                        punts_b=0,
-                        caramboles_a=0,
-                        caramboles_b=0,
-                        serie_major_a=0,
-                        serie_major_b=0,
-                        entrades=None,
-                        arbitre=None,
-                    ))
+                    hh, mm = m_b.group(1).split(":")
+                    slots.append(
+                        {
+                            "player_a": _nom_pdf_ko(m_a.group(3)),
+                            "player_b": _nom_pdf_ko(m_b.group(3)),
+                            "billar": int(m_a.group(1)),
+                            "time": f"{int(hh):02d}:{mm}",
+                        }
+                    )
                     i += 2
                 else:
                     i += 1
-    return tuple(matches)
+    return slots
+
+
+def _nom_pdf_ko(text: str) -> str:
+    # «MARTÍNEZ AVILÉS, SERGIO 2»: si la partida ja té marcador, el PDF hi
+    # enganxa les boles al final.
+    nom = re.sub(r"(\s+\d+)+\s*$", "", text.strip())
+    return nom.rstrip(",").strip()
+
+
+def parse_ko_pdf(pdf_bytes: bytes) -> tuple[MatchResult, ...]:
+    """Parse an Opens KO-round PDF (SETZENS, VUITENS, …) into matches.
+
+    FCB publishes the bracket as a PDF some time before match day. Vegeu
+    `parse_ko_pdf_slots`; aquí només calen els dos noms de cada partida.
+    """
+    return tuple(
+        MatchResult(
+            player_a=s["player_a"],
+            player_b=s["player_b"],
+            punts_a=0,
+            punts_b=0,
+            caramboles_a=0,
+            caramboles_b=0,
+            serie_major_a=0,
+            serie_major_b=0,
+            entrades=None,
+            arbitre=None,
+        )
+        for s in parse_ko_pdf_slots(pdf_bytes)
+    )
 
 
 # Terms that signal a NARROWER round label and must be absent from the title
