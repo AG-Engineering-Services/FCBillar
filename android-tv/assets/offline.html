@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sense connexió</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; align-items: center; justify-content: center;
+    background: #0f172a; color: #e2e8f0;
+    font: 20px/1.5 system-ui, sans-serif; text-align: center;
+  }
+  main { max-width: 34em; padding: 2em; }
+  h1 { font-size: 1.6em; margin: 0 0 .5em; color: #fff; }
+  p { margin: 0 0 1.5em; color: #cbd5e1; }
+  button {
+    font: inherit; font-weight: 600; color: #0f172a; background: #f8fafc;
+    border: 0; border-radius: 10px; padding: .7em 1.6em; cursor: pointer;
+  }
+  button:focus { outline: 4px solid #f59e0b; outline-offset: 4px; }
+  #estat { margin-top: 1.5em; font-size: .85em; color: #94a3b8; }
+</style>
+</head>
+<body>
+<main>
+  <h1>No es pot obrir el Club Billar Monforte</h1>
+  <p>Aquest aparell no troba internet. Comprova que la wifi funcioni: l'app ho torna a provar sola.</p>
+  <button id="prova" type="button" autofocus>Torna-ho a provar</button>
+  <div id="estat" aria-live="polite"></div>
+</main>
+<script>
+  // La pàgina que ha fallat ve després del #.
+  var target = decodeURIComponent(location.hash.slice(1)) || 'https://cbmonforte.vercel.app/';
+  var estat = document.getElementById('estat');
+  var boto = document.getElementById('prova');
+  var wait = 15, left = wait, busy = false;
+
+  function go() {
+    // replace: així la pàgina d'error no queda a l'historial del botó Enrere.
+    location.replace(target);
+  }
+
+  function attempt() {
+    if (busy) return;
+    busy = true;
+    estat.textContent = 'Provant…';
+    fetch(target, { mode: 'no-cors', cache: 'no-store' })
+      .then(go)
+      .catch(function () {
+        // Si l'aparell diu que té xarxa, es prova d'obrir igualment: si encara
+        // falla, l'app torna a mostrar aquesta pàgina.
+        if (navigator.onLine) { go(); return; }
+        busy = false;
+        left = wait;
+        tick();
+      });
+  }
+
+  function tick() {
+    estat.textContent = 'Es torna a provar d’aquí a ' + left + ' s.';
+  }
+
+  boto.addEventListener('click', attempt);
+  window.addEventListener('online', attempt);
+  setInterval(function () {
+    if (busy) return;
+    left -= 1;
+    if (left <= 0) attempt(); else tick();
+  }, 1000);
+  tick();
+  boto.focus();
+</script>
+</body>
+</html>

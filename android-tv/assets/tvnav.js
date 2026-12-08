@@ -76,8 +76,24 @@
       if (x >= c.left && x < c.right && y >= c.top && y < c.bottom) {
         var hit = doc.elementFromPoint(x, y);
         if (!hit || !(el === hit || el.contains(hit) || hit.contains(el))) return false;
+        return true;
       }
-      return true;
+      return reachable(el, r);
+    }
+
+    // Un element fora de la vista compta només si s'hi pot arribar fent
+    // scroll: dins un contenidor que fa scroll, o a la pàgina si no és dins
+    // d'una caixa fixa. Un menú tancat que s'amaga desplaçat fora de la
+    // pantalla no hi arriba mai.
+    function reachable(el, r) {
+      for (var a = el.parentElement; a && a !== doc.body && a !== doc.documentElement; a = a.parentElement) {
+        var cs = css(a);
+        if (/(auto|scroll)/.test(cs.overflowY + cs.overflowX) &&
+            (a.scrollHeight > a.clientHeight + 1 || a.scrollWidth > a.clientWidth + 1)) return true;
+        if (cs.position === 'fixed') return false;
+      }
+      if (css(el).position === 'fixed') return false;
+      return r.right + win.pageXOffset > 0 && r.bottom + win.pageYOffset > 0;
     }
 
     // Un iframe compta si és de la mateixa web i té alguna cosa on anar.
@@ -371,19 +387,81 @@
       light();
     }
 
-    // Botó Enrere del comandament: si hi ha un mosaic obert (en aquesta
-    // finestra o en un iframe), torna a la llista de canals.
-    api.back = function () {
-      if (mosaicOpen()) {
-        var tab = doc.querySelector('.tab-btn[data-tab="channels"]');
-        if (tab) { tab.click(); return true; }
+    // Botó de tancar d'un menú o d'una finestra: el text o l'etiqueta ha de
+    // ser exactament un d'aquests, o bé un botó sense text amb la icona de la X.
+    // Exacte a propòsit: «Tancar sessió» també comença per «Tanca».
+    var CLOSE_WORDS = /^(tanca|tancar|tanca el menú|tanca el menu|close|cerrar|sortir|salir|×|✕|✖)$/i;
+    var X_ICON = /M6 6l12 12M6 18L18 6|M18 6L6 18M6 6l12 12/;
+
+    function closeButtonIn(panel) {
+      var btns = panel.querySelectorAll('button, [role=button], a');
+      for (var i = 0; i < btns.length; i++) {
+        var b = btns[i];
+        if (!visible(b) || !onScreen(b, 0.5)) continue;
+        var text = (b.textContent || '').trim();
+        var label = (b.getAttribute('aria-label') || b.getAttribute('title') || '').trim();
+        if (CLOSE_WORDS.test(text) || CLOSE_WORDS.test(label)) return b;
+        var path = b.querySelector('svg path');
+        if (!text && path && X_ICON.test(path.getAttribute('d') || '')) return b;
       }
+      return null;
+    }
+
+    // El menú o la finestra que hi ha oberta per sobre de la pàgina, si n'hi ha:
+    // la caixa del focus o, si el focus és fora (s'acaba d'obrir el menú amb la
+    // hamburguesa), l'última caixa fixa i alta que es veu.
+    function openPanel() {
+      var p = current && doc.contains(current) ? panelOf(current) : null;
+      if (p) return p;
+      var all = doc.body ? doc.body.querySelectorAll('*') : [];
+      for (var i = all.length - 1; i >= 0; i--) {
+        var el = all[i];
+        if (el.tagName === 'IFRAME' || el.tagName === 'SCRIPT') continue;
+        var cs = css(el);
+        if (cs.position !== 'fixed' || cs.display === 'none' || cs.visibility === 'hidden') continue;
+        var r = el.getBoundingClientRect();
+        if (r.height > win.innerHeight * 0.6 && r.width > 40 && onScreen(el, 0.3) &&
+            parseFloat(cs.opacity) > 0 && cs.pointerEvents !== 'none' && closeButtonIn(el)) return el;
+      }
+      return null;
+    }
+
+    // Quina part de l'element es veu dins la finestra (un menú tancat que
+    // s'amaga desplaçat fora de la pantalla no compta com a obert).
+    function onScreen(el, part) {
+      var r = el.getBoundingClientRect();
+      var w = Math.min(r.right, win.innerWidth) - Math.max(r.left, 0);
+      var h = Math.min(r.bottom, win.innerHeight) - Math.max(r.top, 0);
+      return w > 0 && h > 0 && w * h >= r.width * r.height * part;
+    }
+
+    var lastEscape = { panel: null, at: 0 };
+
+    // Botó Enrere del comandament, per ordre: tanca el mosaic de Billar en
+    // directe (aquí o dins un iframe); tanca el menú o la finestra oberta.
+    // Retorna false si no hi havia res a tancar: llavors l'app torna enrere.
+    api.back = function () {
       var frames = doc.querySelectorAll('iframe');
       for (var i = 0; i < frames.length; i++) {
         var child = childApi(frames[i]);
         if (child && child.back && child.back()) return true;
       }
-      return false;
+      if (mosaicOpen()) {
+        var tab = doc.querySelector('.tab-btn[data-tab="channels"]');
+        if (tab) { tab.click(); return true; }
+      }
+      var panel = openPanel();
+      if (!panel) return false;
+      var close = closeButtonIn(panel);
+      if (close) { close.click(); unmark(); return true; }
+      // Sense botó de tancar: es prova amb Escape. Si en prémer Enrere un altre
+      // cop la caixa encara hi és, Escape no ha servit i es deixa tornar enrere.
+      var now = Date.now();
+      if (lastEscape.panel === panel && now - lastEscape.at < 3000) return false;
+      lastEscape = { panel: panel, at: now };
+      var esc = { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true };
+      (doc.activeElement || doc.body).dispatchEvent(new win.KeyboardEvent('keydown', esc));
+      return true;
     };
 
     // Quan l'iframe torna a carregar, la seva finestra és nova: cal tornar-hi.
