@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- El nom sota la icona. -->
+    <string name="app_name">CB Banyoles</string>
+    <!-- El nom dins de les frases (pàgina sense connexió, actualitzacions). -->
+    <string name="club_name">Club Billar Banyoles</string>
+    <!-- La web del club. -->
+    <string name="club_host">cbbanyoles.vercel.app</string>
+    <!-- La carpeta de la web amb l'APK i version.json: /tv/banyoles/. -->
+    <string name="club_id">banyoles</string>
+</resources>

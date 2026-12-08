@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El paquet de debò és el de cada club (clubs/<club>/package): build.sh el
+     canvia en construir-la. Així cada club és una app a part a la tele. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.agenginyeria.fcbillar"
+    android:versionCode="13"
+    android:versionName="2.2">
+
+    <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="34" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Per posar-se al dia sola amb l'APK de la web del club (Updater). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- Funciona a la tele i també al mòbil: cap de les dues coses és obligatòria. -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:banner="@drawable/banner"
+        android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+        android:usesCleartextTraffic="false">
+
+        <activity
+            android:name="com.agenginyeria.fcbillar.MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <!-- Sense això l'app no surt al menú d'inici d'Android TV. -->
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Resultat de l'actualització i reobertura de l'app després. -->
+        <receiver
+            android:name="com.agenginyeria.fcbillar.InstallResult"
+            android:exported="false" />
+        <receiver
+            android:name="com.agenginyeria.fcbillar.Reopen"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
