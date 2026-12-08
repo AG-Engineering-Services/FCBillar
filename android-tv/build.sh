@@ -13,7 +13,7 @@ OUT=build
 rm -rf "$OUT" && mkdir -p "$OUT/res" "$OUT/classes" "$OUT/dex"
 
 "$BT/aapt2" compile --dir res -o "$OUT/res.zip"
-"$BT/aapt2" link -o "$OUT/unsigned.apk" -I "$JAR" --manifest AndroidManifest.xml \
+"$BT/aapt2" link -o "$OUT/unsigned.apk" -I "$JAR" --manifest AndroidManifest.xml -A assets \
     --java "$OUT/gen" "$OUT/res.zip" --auto-add-overlay
 javac -source 8 -target 8 -bootclasspath "$JAR" -classpath "$JAR" -d "$OUT/classes" \
     $(find src "$OUT/gen" -name '*.java') 2>&1 | grep -v "bootstrap classpath\|obsolete\|warning" || true

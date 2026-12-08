@@ -10,6 +10,9 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+
 public class MainActivity extends Activity {
 
     private static final String START_URL = "https://cbmonforte.vercel.app/";
@@ -31,7 +34,7 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
 
         web.setWebChromeClient(new WebChromeClient());
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new NavClient(readAsset("tvnav.js")));
 
         // El comandament mou el focus entre enllaços i botons amb les fletxes.
         web.setFocusable(true);
@@ -44,6 +47,32 @@ public class MainActivity extends Activity {
             web.restoreState(savedInstanceState);
         } else {
             web.loadUrl(START_URL);
+        }
+    }
+
+    /** Injecta la navegació amb fletxes a cada pàgina que es carrega. */
+    private static class NavClient extends WebViewClient {
+        private final String script;
+
+        NavClient(String script) {
+            this.script = script;
+        }
+
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            view.evaluateJavascript(script, null);
+        }
+    }
+
+    private String readAsset(String name) {
+        try (InputStream in = getAssets().open(name)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            return out.toString("UTF-8");
+        } catch (Exception e) {
+            return "";
         }
     }
 
