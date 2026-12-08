@@ -25,6 +25,10 @@ on:
     # Minut 23, mai :00: GitHub encua tots els crons de :00 alhora i és el primer
     # que descarta (vegeu publish-live-opens.yml).
     - cron: '23 7-20 * * 6,0'
+    # Entre setmana, només si avui hi ha partides d'algun open (vegeu el pas
+    # «Avui hi ha competició?» i publish-live-opens.yml).
+    - cron: '47 6 * * 1-5'
+    - cron: '29 8 * * 1-5'
   workflow_dispatch: {}
 
 concurrency:
@@ -42,7 +46,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      # Els trets programats d'entre setmana només continuen si avui hi ha
+      # partides d'algun open a `open_live`. Fins al desembre de 2026 el lector
+      # no corria mai entre setmana i els setzens de Sant Adrià (dimarts 8/12)
+      # es van quedar sense marcadors.
+      - name: Avui hi ha competició?
+        id: avui
+        env:
+          NEON_DATA_API_URL: ${{ secrets.NEON_DATA_API_URL }}
+          NEON_SERVICE_ROLE_TOKEN: ${{ secrets.NEON_SERVICE_ROLE_TOKEN }}
+        run: |
+          DOW=$(date -u +%u)
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ] && [ "$DOW" -le 5 ]; then
+            uv run --no-dev fcbillar hi-ha-competicio-avui
+          else
+            echo "competicio=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Tesseract, ffmpeg i Cloudflare WARP en mode proxy (per a yt-dlp)
+        if: steps.avui.outputs.competicio == 'true'
         run: |
           curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg | sudo gpg --yes --dearmor --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
           echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/cloudflare-client.list
@@ -56,23 +83,21 @@ jobs:
           curl -sf --socks5-hostname 127.0.0.1:40000 https://www.cloudflare.com/cdn-cgi/trace | grep '^warp=on' \
             || echo "::warning::WARP no s'ha connectat: només miniatures (cada pocs minuts)"
 
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v5
-        with:
-          enable-cache: true
-
       - name: yt-dlp
+        if: steps.avui.outputs.competicio == 'true'
         run: uv tool install yt-dlp
 
       # Diagnòstic: quins formats dona YouTube per WARP en una emissió en directe
       # (la del billar 4, si n'hi ha). No atura res si falla.
       - name: Formats de l'emissió en directe (diagnòstic)
+        if: steps.avui.outputs.competicio == 'true'
         continue-on-error: true
         run: |
           timeout 60 yt-dlp --proxy socks5://127.0.0.1:40000 -F \
             "https://www.youtube.com/channel/UC4QKXDKnDqnQ31_YG5yvdDg/live" 2>&1 | tail -40 || true
 
       - name: Marcadors (bucle de 5 hores, una passada per minut)
+        if: steps.avui.outputs.competicio == 'true'
         env:
           YTDLP_PROXY: socks5://127.0.0.1:40000
           NEON_DATA_API_URL: ${{ secrets.NEON_DATA_API_URL }}
@@ -104,13 +129,20 @@ jobs:
       # mentre sigui cap de setmana i hora de joc. Una execució cancel·lada no
       # encadena: es cancel·larien l'una a l'altra.
       - name: Encadena el següent tret
-        if: success()
+        if: success() && steps.avui.outputs.competicio == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEON_DATA_API_URL: ${{ secrets.NEON_DATA_API_URL }}
+          NEON_SERVICE_ROLE_TOKEN: ${{ secrets.NEON_SERVICE_ROLE_TOKEN }}
         run: |
           DOW=$(date -u +%u)
           H=$((10#$(date -u +%H)))
-          if { [ "$DOW" = "6" ] || [ "$DOW" = "7" ]; } && [ "$H" -lt 21 ]; then
+          # Entre setmana, només si avui encara hi ha partides d'algun open.
+          AVUI=false
+          if [ "$DOW" -le 5 ] && [ "$H" -lt 21 ]; then
+            if uv run --no-dev fcbillar hi-ha-competicio-avui | grep -q "competicio=true"; then AVUI=true; fi
+          fi
+          if { [ "$DOW" = "6" ] || [ "$DOW" = "7" ] || [ "$AVUI" = "true" ]; } && [ "$H" -lt 21 ]; then
             gh workflow run marcadors-directe.yml --ref "${GITHUB_REF_NAME}"
           else
             echo "Fora de finestra (dow=$DOW, ${H}h UTC): no encadeno."
