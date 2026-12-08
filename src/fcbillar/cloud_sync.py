@@ -7180,6 +7180,42 @@ def hi_ha_partida_prevista(payloads: list[dict], ara=None) -> bool:
     return False
 
 
+def hi_ha_competicio_avui(payloads: list[dict], avui: str) -> bool:
+    """Si algun open en directe té partides avui (data ISO de Madrid).
+
+    Decideix si el bucle en directe s'ha de llançar entre setmana: fins al
+    desembre de 2026 només corria dissabte i diumenge, i els setzens de Sant
+    Adrià (dimarts 8/12) no es van seguir. Mira el dia de cada grup per acabar i
+    el de cada partida o ronda K.O. pendent (`schedule`, des dels PDFs d'horaris).
+    Una ronda K.O. activa amb partides pendents i sense dia també compta."""
+    for payload in payloads:
+        for fase in payload.get("phases") or []:
+            pendents = [m for m in fase.get("ko_matches") or [] if not _decidida_payload(m)]
+            pendents += list(fase.get("provisional_matches") or [])
+            for m in pendents:
+                dia = (m.get("schedule") or {}).get("date") or fase.get("date")
+                if dia == avui or (not dia and fase.get("is_active")):
+                    return True
+            for g in fase.get("groups") or []:
+                total = g.get("n_matches_total") or 0
+                if total and (g.get("n_matches_played") or 0) >= total:
+                    continue
+                if (g.get("schedule") or {}).get("date") == avui:
+                    return True
+    return False
+
+
+def competicio_avui() -> bool:
+    """`hi_ha_competicio_avui` sobre el que hi ha ara a `open_live`."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    avui = datetime.now(ZoneInfo("Europe/Madrid")).date().isoformat()
+    files = get_client().table("open_live").select("payload_json").execute().data or []
+    payloads = [f.get("payload_json") or {} for f in files]
+    return hi_ha_competicio_avui([p for p in payloads if isinstance(p, dict)], avui)
+
+
 def _decidida_payload(m: dict) -> bool:
     return bool(m.get("is_played")) or (m.get("punts_a") or 0) + (m.get("punts_b") or 0) > 0
 
