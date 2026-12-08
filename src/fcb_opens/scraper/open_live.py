@@ -951,8 +951,12 @@ def _expected_ko_slots(ref: PhaseRef, played_count: int) -> int:
 
 def _norm_name(name: str) -> str:
     """Collapse whitespace + upper-case, to match a player across phases
-    regardless of incidental spacing/case differences in the source HTML."""
-    return " ".join(name.split()).upper()
+    regardless of incidental spacing/case differences in the source HTML.
+
+    També la coma: la pàgina dels setzens de Sant Adrià (2026-12-08) deia
+    «CORPAS NATOLI,FERNANDO» i la prèvia «CORPAS NATOLI, FERNANDO», i el quadre
+    calculat hi afegia una partida que no existeix."""
+    return " ".join(re.sub(r"\s*,\s*", ", ", name).split()).upper()
 
 
 def _phase_player_names(phase: PhaseDetail) -> frozenset[str]:
@@ -2583,12 +2587,15 @@ def _attach_ko_provisional_players(
             advancing = _seeded_first_ko_pool(final[last_group_idx], reservats, seeding)
         else:
             advancing = compute_advancing_players(final, i, last_group_idx)
+        # Normalitzats: la FCB no sempre escriu igual el nom a la K.O. i a la
+        # prèvia («CORPAS NATOLI,FERNANDO»), i un emparellat de debò sortia com a
+        # sense partida.
         paired: set[str] = set()
         for m in d.ko_matches:
             if m.player_a:
-                paired.add(m.player_a)
+                paired.add(_norm_name(m.player_a))
             if m.player_b:
-                paired.add(m.player_b)
+                paired.add(_norm_name(m.player_b))
 
         # Only form pairings when the full expected pool is known;
         # for partial pools we keep `advancing` (so the UI shows the
@@ -2601,11 +2608,12 @@ def _attach_ko_provisional_players(
         if advancing and pool_complete:
             names = [p.name for p in advancing]
             prov = tuple(
-                m for m in _pair_pyramid(names)
-                if m.player_a not in paired and m.player_b not in paired
+                m
+                for m in _pair_pyramid(names)
+                if _norm_name(m.player_a) not in paired and _norm_name(m.player_b) not in paired
             )
             covered = {n for m in prov for n in (m.player_a, m.player_b)}
-            orphans = [n for n in names if n not in paired and n not in covered]
+            orphans = [n for n in names if _norm_name(n) not in paired and n not in covered]
             prov = prov + _pair_pyramid(orphans)
         else:
             prov = ()
