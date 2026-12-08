@@ -39,6 +39,7 @@ from bs4 import BeautifulSoup
 from fcbillar.scraper import parsers as _portal
 from fcbillar.scraper.taules import Taula, normalitza, taula_amb, taules, taules_amb
 
+from ..player_matching import normalize_for_matching
 from .http import fetch, fetch_binary
 
 # El frontal public de competicions viu a intranet.fcbillar.cat des del canvi
@@ -2629,13 +2630,20 @@ def _attach_ko_provisional_players(
             advancing = compute_advancing_players(final, i, last_group_idx)
         # Normalitzats: la FCB no sempre escriu igual el nom a la K.O. i a la
         # prèvia («CORPAS NATOLI,FERNANDO»), i un emparellat de debò sortia com a
-        # sense partida.
+        # sense partida. També sense accents i amb les abreviatures desplegades:
+        # els caps de sèrie surten del PDF del rànquing inicial, que escriu
+        # «HERNÁNDEZ HDEZ, FRANCESC» i «GARCIA ALARCÓN», i el quadre oficial
+        # «HERNÁNDEZ HERNÁNDEZ» i «GARCÍA»; el càlcul els emparellava entre ells
+        # (setzens de Sant Adrià, 2026-12-08).
         paired: set[str] = set()
         for m in d.ko_matches:
             if m.player_a:
-                paired.add(_norm_name(m.player_a))
+                paired.add(normalize_for_matching(m.player_a))
             if m.player_b:
-                paired.add(_norm_name(m.player_b))
+                paired.add(normalize_for_matching(m.player_b))
+
+        def _free(n: str) -> bool:
+            return normalize_for_matching(n) not in paired
 
         # Only form pairings when the full expected pool is known;
         # for partial pools we keep `advancing` (so the UI shows the
@@ -2650,10 +2658,10 @@ def _attach_ko_provisional_players(
             prov = tuple(
                 m
                 for m in _pair_pyramid(names)
-                if _norm_name(m.player_a) not in paired and _norm_name(m.player_b) not in paired
+                if _free(m.player_a) and _free(m.player_b)
             )
             covered = {n for m in prov for n in (m.player_a, m.player_b)}
-            orphans = [n for n in names if _norm_name(n) not in paired and n not in covered]
+            orphans = [n for n in names if _free(n) and n not in covered]
             prov = prov + _pair_pyramid(orphans)
         else:
             prov = ()
