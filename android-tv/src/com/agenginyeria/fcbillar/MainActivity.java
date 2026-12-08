@@ -7,6 +7,8 @@ import android.view.View;
 import android.view.WindowManager;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -57,6 +59,14 @@ public class MainActivity extends Activity {
 
         NavClient(String script) {
             this.script = script;
+        }
+
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+            if (SoopQuality.handles(req.getUrl(), req.getMethod())) {
+                return SoopQuality.fetch(req.getUrl().toString(), req.getRequestHeaders());
+            }
+            return null;
         }
 
         @Override
