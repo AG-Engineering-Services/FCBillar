@@ -49,8 +49,42 @@ def test_classificats_ordenats_per_la_mitjana_de_la_ronda():
         "PEREZ, RAFAEL",
         "LUQUE, JESUS",
     ]
-    # encara no hi són tots: sense emparellaments
-    assert vuitens["provisional_matches"] == []
+    # Encara no hi són tots: la piràmide sobre 16 llocs, amb els que falten buits.
+    parelles = [(m["player_a"], m["player_b"]) for m in vuitens["provisional_matches"]]
+    assert len(parelles) == 8
+    assert parelles[:3] == [
+        ("COROMINAS, ESTEVE", ""),
+        ("PEREZ, RAFAEL", ""),
+        ("LUQUE, JESUS", ""),
+    ]
+    assert parelles[3:] == [("", "")] * 5
+    # La ronda següent encara no té cap classificat: sense emparellaments.
+    assert payload["phases"][1]["provisional_matches"] == []
+
+
+def test_vuitens_amb_12_de_16_classificats():
+    # Com a Sant Adrià el 2026-12-08: 12 setzens jugats, 4 per jugar.
+    setzens = [_m(f"G{i:02d}, X", f"P{i:02d}, Y", 40, 10 + i, 30 + i) for i in range(12)]
+    setzens += [_m(f"A{i:02d}, X", f"B{i:02d}, Y") for i in range(4)]
+    payload = {"phases": []}
+    _projecta_rondes_ko(_estat(setzens), payload)
+    vuitens = payload["phases"][0]
+    noms = [p["name"] for p in vuitens["provisional_players"]]
+    parelles = [(m["player_a"], m["player_b"]) for m in vuitens["provisional_matches"]]
+    # 1–buit, 2–buit, 3–buit, 4–buit, 5–12, 6–11, 7–10, 8–9
+    assert parelles == [(noms[i], "") for i in range(4)] + [
+        (noms[4 + i], noms[11 - i]) for i in range(4)
+    ]
+    # Les partides buit–buit o amb un lloc buit també agafen el seu horari (per
+    # posició, no per comparació: dues partides buit–buit són iguals).
+    horari = {
+        16: [
+            {"date": "2026-12-12", "time": f"{10 + k}:00", "billar": k + 1, "seeds": [k + 1, 16 - k]}
+            for k in range(8)
+        ]
+    }
+    _horari_fase_final(payload["phases"], horari, {})
+    assert [m["schedule"]["billar"] for m in vuitens["provisional_matches"]] == list(range(1, 9))
 
 
 def test_ronda_completa_s_aparella_en_piramide_amb_horari():
