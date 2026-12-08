@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 : "${ANDROID_HOME:?Cal ANDROID_HOME}"
 BT="$ANDROID_HOME/build-tools/34.0.0"
 JAR="$ANDROID_HOME/platforms/android-34/android.jar"
-KEYSTORE="${KEYSTORE:-$HOME/.android/fcbillar-tv.jks}"
+KEYSTORE="${KEYSTORE:-$HOME/.android/cbmonforte-tv.jks}"
 OUT=build
 rm -rf "$OUT" && mkdir -p "$OUT/res" "$OUT/classes" "$OUT/dex"
 
@@ -24,10 +24,10 @@ javac -source 8 -target 8 -bootclasspath "$JAR" -classpath "$JAR" -d "$OUT/class
 
 if [ ! -f "$KEYSTORE" ]; then
     mkdir -p "$(dirname "$KEYSTORE")"
-    keytool -genkeypair -keystore "$KEYSTORE" -alias fcbillar -keyalg RSA -keysize 2048 \
-        -validity 10000 -storepass android -keypass android -dname "CN=FCBillar TV"
+    keytool -genkeypair -keystore "$KEYSTORE" -alias cbmonforte -keyalg RSA -keysize 2048 \
+        -validity 10000 -storepass android -keypass android -dname "CN=CB Monforte TV"
 fi
 "$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android \
-    --out "$OUT/fcbillar-tv.apk" "$OUT/aligned.apk"
-"$BT/apksigner" verify "$OUT/fcbillar-tv.apk"
-echo "APK: $(pwd)/$OUT/fcbillar-tv.apk"
+    --out "$OUT/cbmonforte-tv.apk" "$OUT/aligned.apk"
+"$BT/apksigner" verify "$OUT/cbmonforte-tv.apk"
+echo "APK: $(pwd)/$OUT/cbmonforte-tv.apk"

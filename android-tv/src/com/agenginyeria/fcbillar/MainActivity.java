@@ -12,8 +12,7 @@ import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
 
-    private static final String START_URL = "https://seguiment-lliga-open.vercel.app/";
-    private static final String HOST = "seguiment-lliga-open.vercel.app";
+    private static final String START_URL = "https://cbmonforte.vercel.app/";
 
     private WebView web;
 
