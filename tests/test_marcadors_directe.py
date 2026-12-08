@@ -256,3 +256,43 @@ def test_el_video_en_directe_es_recorda_mentre_dura_la_partida(monkeypatch) -> N
         x = md._llegeix_billar(1, "canal", previa, {}, "yt-dlp", None, lambda *a: None)
         assert x.video_id == "nou"
     assert crides == ["canal", "canal"]
+
+
+def test_partida_ko_es_casa_pels_dos_noms():
+    """Setzens de Sant Adrià (2026-12-08): la Fase Final no té grups."""
+    payload = {
+        "phases": [
+            {"kind": "group", "label": "PRÈVIA", "groups": [{"label": "Grup P", "standings": []}]},
+            {
+                "kind": "ko",
+                "label": "Fase Final (K.O.)",
+                "ko_matches": [
+                    {"player_a": f"A{i}, X", "player_b": f"B{i}, Y", "is_played": False}
+                    for i in range(15)
+                ]
+                + [
+                    {
+                        "player_a": "PRATS PERI, IVÁN",
+                        "player_b": "COROMINAS FRANCH, ESTEVE",
+                        "is_played": False,
+                    }
+                ],
+            },
+        ]
+    }
+    grups = md.grups_del_payload(payload)
+    lectura = md.Lectura(
+        billar=1,
+        video_id="v",
+        titol="X OPEN SANT ADRIÀ / Setzens / Prats vs Corominas",
+        estat="joc",
+        nom_a="COROMINAS",
+        nom_b="PRATS",
+        car_a=12,
+        car_b=9,
+        entrades=20,
+    )
+    fila = md.fila_per_al_grup(lectura, 223, grups)
+    assert fila["group_label"] == "SETZENS"
+    assert fila["phase"] == "SETZENS"
+    assert (fila["player_a"], fila["player_b"]) == ("COROMINAS FRANCH, ESTEVE", "PRATS PERI, IVÁN")
