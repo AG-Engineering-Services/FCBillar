@@ -243,10 +243,13 @@ def _state_payload(
                 # Mitjana i sèrie de TOT l'open, com a la taula oficial: `mitjana`
                 # vol dir el mateix tant si la classificació ve de la federació com
                 # si la calculem nosaltres. Els valors de la RONDA on cau cada
-                # jugador segueixen manant l'ordre dins del tram, però no es
-                # publiquen (dirien una altra cosa amb el mateix nom).
+                # jugador són els que manen l'ordre dins del tram: es publiquen a
+                # part, amb un altre nom, perquè el web els pugui ensenyar a les
+                # rondes K.O. (si no, l'ordre semblava equivocat).
                 "mitjana": r.mitjana_open,
                 "serie_major": r.serie_major_open,
+                "mitjana_ronda": r.mitjana,
+                "serie_ronda": r.serie_major,
                 "partides": r.partides,
                 "caramboles": r.caramboles,
                 "entrades": r.entrades,
