@@ -21,6 +21,7 @@
 	let selectedPhase = $state<number | null>(phaseCache.get(id0) ?? null);
 	let scores = $state<OpenLiveScore[]>([]);
 	let showClassif = $state(false); // pestanya "Classificació" (paral·lela a les fases)
+	let classifClubs = $state(false); // dins la classificació: jugadors (per defecte) o clubs
 	let showRanking = $state(false); // pestanya "Rànquing inicial"
 	let timer: ReturnType<typeof setInterval> | null = null;
 	let scoresTimer: ReturnType<typeof setInterval> | null = null;
@@ -994,6 +995,30 @@
 {/snippet}
 
 {#snippet classifView()}
+	{#if is3b && payload}
+		<div class="mb-2 inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-sm" role="group" aria-label="Classificació de">
+			<button
+				type="button"
+				onclick={() => (classifClubs = false)}
+				aria-pressed={!classifClubs}
+				class="min-h-11 rounded-md px-3 py-1 font-medium {!classifClubs ? 'bg-white dark:bg-slate-700 shadow-sm' : 'text-slate-500 dark:text-slate-400'}"
+				>Jugadors</button
+			>
+			<button
+				type="button"
+				onclick={() => (classifClubs = true)}
+				aria-pressed={classifClubs}
+				class="min-h-11 rounded-md px-3 py-1 font-medium {classifClubs ? 'bg-white dark:bg-slate-700 shadow-sm' : 'text-slate-500 dark:text-slate-400'}"
+				>Clubs</button
+			>
+		</div>
+	{/if}
+	{#if classifClubs && is3b && payload}
+		<section class="rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
+			<h2 class="mb-1 text-sm font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-200">Classificació provisional de clubs</h2>
+			<ClubsOpens opens={[{ open_id: payload.division_id, nom: payload.name, en_joc: true, inscrits: inscritsDelDirecte(payload) }]} />
+		</section>
+	{:else}
 	<div class="rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
 		<div class="mb-2">
 			<h2 class="text-sm font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-200">Classificació provisional</h2>
@@ -1069,10 +1094,5 @@
 		</div>
 		<p class="mt-2 text-2xs leading-tight text-slate-500 dark:text-slate-400"><span class="text-amber-500 dark:text-amber-400">*</span> provisional · (n) = rànquing 3B · <span class="text-violet-600 dark:text-violet-300">premi</span> per posició (1-8) o per banda de rànquing. Punts segons el reglament. La mitjana és la de <strong>tot l'open</strong> (totes les partides jugades) i <em>pj</em> les partides.</p>
 	</div>
-	{#if is3b && payload}
-		<section class="mt-3 rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
-			<h2 class="mb-1 text-sm font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-200">Clubs</h2>
-			<ClubsOpens opens={[{ open_id: payload.division_id, nom: payload.name, en_joc: true, inscrits: inscritsDelDirecte(payload) }]} />
-		</section>
 	{/if}
 {/snippet}

@@ -86,6 +86,18 @@ describe('només els 5 millors de cada club a cada open', () => {
 		expect(f.per_inscrit).toBeCloseTo(1072 / 7);
 		expect(f.jugadors.find((j) => j.nom === 'J6')).toEqual({ nom: 'J6', punts: 0, fora: 140, opens: 1, viu: false });
 	});
+
+	it('es pot triar quants sumen, o tots', () => {
+		const inscrits = [180, 165, 155, 146, 144, 142, 140].map((punts, k) => ({
+			nom: `J${k}`,
+			club: 'C.B. SANT ADRIA',
+			punts,
+			posicio: k + 1
+		}));
+		const o = [{ open_id: 1, nom: 'A', en_joc: false, inscrits }];
+		expect(classificaClubs(o, 6)[0].punts).toBe(1072 - 140);
+		expect(classificaClubs(o, Infinity)[0].punts).toBe(1072);
+	});
 });
 
 describe('inscritsDelDirecte', () => {
