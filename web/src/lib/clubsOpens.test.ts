@@ -100,6 +100,28 @@ describe('només els 5 millors de cada club a cada open', () => {
 	});
 });
 
+describe('el mateix jugador amb el nom escrit diferent', () => {
+	it('es reconeix pel número de la FCB', () => {
+		const [f] = classificaClubs([
+			{ open_id: 1, nom: 'A', en_joc: false, inscrits: [{ id: '123', nom: 'MARTÍNEZ CORTÉS, JHONY HANS', club: 'INDEPENDENT', punts: 18, posicio: 100 }] },
+			{ open_id: 2, nom: 'B', en_joc: false, inscrits: [{ id: '123', nom: 'MARTÍNEZ CORTÉS, JOHNNY HANS', club: 'INDEPENDENT', punts: 12, posicio: 130 }] }
+		]);
+		expect(f.jugadors).toHaveLength(1);
+		expect(f.jugadors[0]).toMatchObject({ punts: 30, opens: 2 });
+	});
+});
+
+describe('inscritsDelDirecte: número de la FCB', () => {
+	it('també quan el rànquing inicial escriu el nom diferent', () => {
+		const ins = inscritsDelDirecte({
+			player_ids: { 'MARTÍNEZ CORTÉS, JOHNNY HANS': '123' },
+			classification: [],
+			ranking_inicial: [{ player_name: 'MARTINEZ CORTES, JOHNNY', club: 'INDEPENDENT' }]
+		});
+		expect(ins[0].id).toBe('123');
+	});
+});
+
 describe('inscritsDelDirecte', () => {
 	it('club del rànquing inicial i inscrits encara sense lloc', () => {
 		const ins = inscritsDelDirecte({
@@ -113,8 +135,8 @@ describe('inscritsDelDirecte', () => {
 			]
 		});
 		expect(ins).toEqual([
-			{ nom: 'COROMINAS, ESTEVE', club: 'C.B. BANYOLES', punts: 155, posicio: 4, viu: true },
-			{ nom: 'GÓMEZ, ALBERT', club: 'C.B. BANYOLES', punts: null, posicio: null }
+			{ id: null, nom: 'COROMINAS, ESTEVE', club: 'C.B. BANYOLES', punts: 155, posicio: 4, viu: true },
+			{ id: null, nom: 'GÓMEZ, ALBERT', club: 'C.B. BANYOLES', punts: null, posicio: null }
 		]);
 	});
 });
