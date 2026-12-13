@@ -5,7 +5,7 @@
 	import { ADMIN_EMAIL, esAdminLocal, marcaAdmin } from '$lib/admin';
 	import AvisError from '$lib/components/AvisError.svelte';
 	import ClubsOpens from '$lib/components/ClubsOpens.svelte';
-	import { esOpen3B, inscritsDelDirecte, OPENS_GENERAL, puntsOpen, type OpenClubs } from '$lib/clubsOpens';
+	import { esOpen3B, inscritsDelDirecte, mateixOpen, nomOpenComparable, OPENS_GENERAL, puntsOpen, type OpenClubs } from '$lib/clubsOpens';
 
 	let opens = $state<Open[]>([]);
 	let liveOpens = $state<OpenLiveRow[]>([]);
@@ -381,7 +381,24 @@
 	let clubsLoading = $state(false);
 	let clubsError = $state<string | null>(null);
 	let clubsClau: string | null = null;
-	const nomOpenNet = (s: string) => norm(s).replace(/\s*-\s*unica\s*$/, '').replace(/\s+/g, ' ').trim();
+	const nomOpenNet = nomOpenComparable;
+
+	// Els opens de la classificació general són els de l'última ronda del rànquing
+	// de jugadors (cada fila porta la finestra a `detall`: nom, temporada i data).
+	// Amb un open en curs, la ronda calculada: els 4 darrers de l'última ronda
+	// neta més l'en curs. Sense rànquing publicat, els darrers per open_id.
+	function opensDeLaFinestra(): Open[] | null {
+		const live = liveOpens.find(is3BLive);
+		const base = live ? cleanRondes.at(-1) : rondes.at(-1);
+		if (base == null) return null;
+		const detall: { open?: string; temp?: string }[] =
+			genRanking.find((r) => r.ronda === base)?.detall ?? [];
+		const finestra = live ? detall.slice(Math.max(0, detall.length - (OPENS_GENERAL - 1))) : detall;
+		const trobats = finestra
+			.map((d) => opens.find((o) => (o as any).temporada === d.temp && mateixOpen(o.nom, d.open ?? '')))
+			.filter((o): o is Open => !!o);
+		return trobats.length ? trobats : null;
+	}
 
 	async function loadClubs() {
 		clubsLoading = true;
@@ -391,11 +408,15 @@
 			// L'open en curs també pot ser a `opens` (sense classificació final, o
 			// amb la d'una edició anterior del mateix nom): l'ordre és l'open_id, i
 			// només es descarta el de la temporada actual amb el mateix nom.
-			const candidats = opens
-				.filter((o) => tipusOf(o) === 'open' && esOpen3B(o.nom))
-				.filter((o) => !(live && (o as any).temporada === seasons[0] && nomOpenNet(o.nom) === nomOpenNet(live.name)))
-				.sort((a, b) => b.open_id - a.open_id)
-				.slice(0, OPENS_GENERAL + 3); // marge pels que encara no tenen classificació
+			const finestra = opensDeLaFinestra();
+			// Del més recent al més antic.
+			const candidats = finestra
+				? [...finestra].reverse()
+				: opens
+						.filter((o) => tipusOf(o) === 'open' && esOpen3B(o.nom))
+						.filter((o) => !(live && (o as any).temporada === seasons[0] && nomOpenNet(o.nom) === nomOpenNet(live.name)))
+						.sort((a, b) => b.open_id - a.open_id)
+						.slice(0, OPENS_GENERAL + 3); // marge pels que encara no tenen classificació
 			const ids = candidats.map((o) => o.open_id);
 			const files: any[] = [];
 			for (let from = 0; ids.length; from += 1000) {

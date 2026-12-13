@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classificaClubs, esOpen3B, inscritsDelDirecte, puntsOpen } from './clubsOpens';
+import { classificaClubs, esOpen3B, inscritsDelDirecte, mateixOpen, puntsOpen } from './clubsOpens';
 
 describe('puntsOpen', () => {
 	it('segueix la taula de l\'article XVII', () => {
@@ -110,7 +110,17 @@ describe('inscritsDelDirecte', () => {
 describe('esOpen3B', () => {
 	it('només opens de 3 bandes no femenins', () => {
 		expect(esOpen3B('OPEN TRES BANDES LLINARS - ÚNICA')).toBe(true);
+		expect(esOpen3B('VI OPEN MATARÓ "LES SANTES"')).toBe(true);
+		expect(esOpen3B('OPEN LLIURE PUNT D\'ATAC')).toBe(false);
 		expect(esOpen3B("OPEN QUADRE 71/2 PUNT D'ATAC")).toBe(false);
 		expect(esOpen3B('OPEN TRES BANDES FEMENÍ')).toBe(false);
+	});
+});
+
+describe('mateixOpen', () => {
+	it('casa el nom de la taula amb el del rànquing', () => {
+		expect(mateixOpen('OPEN TRES BANDES SANT ADRIÀ', 'OPEN TRES BANDES SANT ADRIA')).toBe(true);
+		expect(mateixOpen('VI OPEN MATARÓ "LES SANTES"', 'VI OPEN MATARÓ "LES SANTES" - OPEN MATARÓ')).toBe(true);
+		expect(mateixOpen('OPEN TRES BANDES SANTS', 'OPEN TRES BANDES SANT ADRIA')).toBe(false);
 	});
 });

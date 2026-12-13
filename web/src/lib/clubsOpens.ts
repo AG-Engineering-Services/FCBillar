@@ -136,10 +136,33 @@ export function classificaClubs(opens: OpenClubs[], maxPerOpen = MAX_PER_OPEN): 
 		.sort((a, b) => b.punts - a.punts || b.per_inscrit - a.per_inscrit || a.club.localeCompare(b.club));
 }
 
-/** Open de 3 bandes del circuit (no femení), pel nom. */
+/** Open del circuit de 3 bandes (no femení), pel nom. Mirall del filtre del
+ *  rànquing d'opens (cloud_sync `_no3b`): diu OPEN i no porta cap altra
+ *  modalitat; alguns es diuen «OPEN MATARÓ», sense «tres bandes». */
+const NO_3B = ['QUADRE', 'LLIURE', 'BANDA', 'QUILLES', 'ARTISTIC', 'BIATHL', '600', '71/2', '47/2'];
 export function esOpen3B(nom: string): boolean {
-	const u = nom.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase();
-	return !u.includes('FEMENI') && /TRES ?BANDES|3 ?BANDES/.test(u);
+	const u = nom.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/TRES BANDES/g, '');
+	return u.includes('OPEN') && !u.includes('FEMENI') && !NO_3B.some((m) => u.includes(m));
+}
+
+/** Nom d'open per comparar: sense accents, sense «- ÚNICA» ni espais de més. */
+export function nomOpenComparable(s: string): string {
+	return s
+		.normalize('NFD')
+		.replace(/\p{Diacritic}/gu, '')
+		.toLowerCase()
+		.replace(/\s*-\s*unica\s*$/, '')
+		.replace(/\s+/g, ' ')
+		.trim();
+}
+
+/** Cert si el nom d'un open de la taula `opens` és el d'una columna del rànquing
+ *  (`detall.open`): el del rànquing pot portar encara el sufix redundant que
+ *  `clean_torneig_nom` treu («VI OPEN MATARÓ "LES SANTES" - OPEN MATARÓ»). */
+export function mateixOpen(nomOpens: string, nomRanquing: string): boolean {
+	const a = nomOpenComparable(nomOpens);
+	const b = nomOpenComparable(nomRanquing);
+	return a === b || b.startsWith(a + ' -') || a.startsWith(b + ' -');
 }
 
 /** Inscrits d'un open en directe, a partir del payload d'open_live.
