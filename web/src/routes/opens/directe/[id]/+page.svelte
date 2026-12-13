@@ -8,6 +8,8 @@
 </script>
 
 <script lang="ts">
+	import ClubsOpens from '$lib/components/ClubsOpens.svelte';
+	import { inscritsDelDirecte } from '$lib/clubsOpens';
 	import { onMount, onDestroy } from 'svelte';
 	import { page } from '$app/stores';
 	import { db, isWalkover, isDecided, type OpenLivePhase, type OpenLiveGroup, type OpenLiveMatch, type OpenLiveScore, type OpenLiveClassRow } from '$lib/db';
@@ -1067,4 +1069,10 @@
 		</div>
 		<p class="mt-2 text-2xs leading-tight text-slate-500 dark:text-slate-400"><span class="text-amber-500 dark:text-amber-400">*</span> provisional · (n) = rànquing 3B · <span class="text-violet-600 dark:text-violet-300">premi</span> per posició (1-8) o per banda de rànquing. Punts segons el reglament. La mitjana és la de <strong>tot l'open</strong> (totes les partides jugades) i <em>pj</em> les partides.</p>
 	</div>
+	{#if is3b && payload}
+		<section class="mt-3 rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
+			<h2 class="mb-1 text-sm font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-200">Clubs</h2>
+			<ClubsOpens opens={[{ open_id: payload.division_id, nom: payload.name, en_joc: true, inscrits: inscritsDelDirecte(payload) }]} />
+		</section>
+	{/if}
 {/snippet}

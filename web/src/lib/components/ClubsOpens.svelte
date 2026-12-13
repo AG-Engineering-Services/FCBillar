@@ -1,0 +1,90 @@
+<script lang="ts">
+	// Classificació de clubs als opens (vegeu $lib/clubsOpens): una fila per club,
+	// i en obrir-la, els punts a cada open i els dels seus jugadors.
+	import { classificaClubs, nomCurtOpen, type OpenClubs } from '$lib/clubsOpens';
+
+	let { opens, temporada = false }: { opens: OpenClubs[]; temporada?: boolean } = $props();
+
+	let ordre = $state<'punts' | 'inscrit'>('punts');
+	let obert = $state<string | null>(null);
+
+	const files = $derived.by(() => {
+		const f = classificaClubs(opens);
+		if (ordre === 'inscrit') f.sort((a, b) => b.per_inscrit - a.per_inscrit || b.punts - a.punts);
+		return f;
+	});
+	const enJoc = $derived(opens.some((o) => o.en_joc));
+	const fmt = (n: number) => n.toLocaleString('ca-ES', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+</script>
+
+{#if !files.length}
+	<p class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Encara no hi ha punts de cap club.</p>
+{:else}
+	<p class="mb-2 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+		Cada club suma els punts d'open (article XVII del reglament) de tots els seus jugadors{temporada ? ', a tots els opens de 3 bandes de la temporada' : ''}.
+		<em>Per inscrit</em> és el total dividit pel nombre d'inscripcions.
+		{#if enJoc}L'open en curs hi compta amb la classificació provisional: els punts dels jugadors encara en joc (<span class="text-amber-600 dark:text-amber-400">*</span>) canvien a cada ronda.{/if}
+	</p>
+	<div class="overflow-hidden rounded-xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800">
+		<div class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 px-3 py-1.5 text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+			<span class="w-6 text-center">#</span>
+			<span class="flex-1">Club</span>
+			<span class="w-8 text-right" title="Inscripcions">Ins.</span>
+			<button
+				type="button"
+				class="min-h-11 w-14 text-right uppercase {ordre === 'inscrit' ? 'font-semibold text-sky-700 dark:text-sky-300' : ''}"
+				aria-pressed={ordre === 'inscrit'}
+				onclick={() => (ordre = 'inscrit')}>Per ins.</button
+			>
+			<button
+				type="button"
+				class="min-h-11 w-14 text-right uppercase {ordre === 'punts' ? 'font-semibold text-sky-700 dark:text-sky-300' : ''}"
+				aria-pressed={ordre === 'punts'}
+				onclick={() => (ordre = 'punts')}>Punts</button
+			>
+		</div>
+		<ol>
+			{#each files as f, i (f.clau)}
+				<li class="border-b border-slate-100 dark:border-slate-800 last:border-0">
+					<button
+						type="button"
+						class="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left active:bg-slate-50 dark:active:bg-slate-800"
+						aria-expanded={obert === f.clau}
+						onclick={() => (obert = obert === f.clau ? null : f.clau)}
+					>
+						<span class="w-6 shrink-0 text-center text-sm font-semibold tabular-nums {i === 0 ? 'text-slate-900 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400'}">{i + 1}</span>
+						<span class="min-w-0 flex-1 break-words text-sm font-medium leading-tight">{f.club}</span>
+						<span class="w-8 shrink-0 text-right text-xs tabular-nums text-slate-500 dark:text-slate-400">{f.inscripcions}</span>
+						<span class="w-14 shrink-0 text-right font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">{fmt(f.per_inscrit)}</span>
+						<span class="w-14 shrink-0 text-right text-sm font-semibold tabular-nums">
+							{f.punts}{#if f.punts_provisionals}<span class="text-amber-600 dark:text-amber-400" title="Inclou {f.punts_provisionals} punts provisionals de jugadors encara en joc">*</span>{/if}
+						</span>
+					</button>
+					{#if obert === f.clau}
+						<div class="space-y-2 bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-xs">
+							{#if temporada && opens.length > 1}
+								<ul class="flex flex-wrap gap-1.5" aria-label="Punts a cada open">
+									{#each opens as o, k (o.open_id)}
+										<li class="rounded bg-white dark:bg-slate-900 px-1.5 py-0.5 ring-1 ring-slate-200 dark:ring-slate-700">
+											<span class="text-slate-500 dark:text-slate-400">{nomCurtOpen(o.nom)}{o.en_joc ? ' · en joc' : ''}</span>
+											<span class="ml-1 font-semibold tabular-nums">{f.per_open[k] ?? '—'}</span>
+										</li>
+									{/each}
+								</ul>
+							{/if}
+							<ul class="space-y-0.5">
+								{#each f.jugadors as j (j.nom)}
+									<li class="flex items-baseline gap-2">
+										<span class="min-w-0 flex-1 break-words">{j.nom}</span>
+										{#if temporada}<span class="shrink-0 text-2xs text-slate-500 dark:text-slate-400">{j.opens} {j.opens === 1 ? 'open' : 'opens'}</span>{/if}
+										<span class="w-12 shrink-0 text-right font-semibold tabular-nums">{j.punts}{#if j.viu}<span class="text-amber-600 dark:text-amber-400">*</span>{/if}</span>
+									</li>
+								{/each}
+							</ul>
+						</div>
+					{/if}
+				</li>
+			{/each}
+		</ol>
+	</div>
+{/if}
