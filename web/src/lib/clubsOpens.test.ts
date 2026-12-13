@@ -67,7 +67,24 @@ describe('club de cada open', () => {
 		expect(per['C.B. MOLLET'].punts).toBe(180);
 		expect(per['C.B. MOLLET'].per_open).toEqual([180, null]);
 		expect(per['C.B. BANYOLES'].punts).toBe(165);
-		expect(per['C.B. BANYOLES'].jugadors).toEqual([{ nom: 'X', punts: 165, opens: 1, viu: false }]);
+		expect(per['C.B. BANYOLES'].jugadors).toEqual([{ nom: 'X', punts: 165, fora: 0, opens: 1, viu: false }]);
+	});
+});
+
+describe('només els 5 millors de cada club a cada open', () => {
+	it('els altres no sumen però compten com a inscrits', () => {
+		const inscrits = [180, 165, 155, 146, 144, 142, 140].map((punts, k) => ({
+			nom: `J${k}`,
+			club: 'C.B. SANT ADRIA',
+			punts,
+			posicio: k + 1
+		}));
+		const [f] = classificaClubs([{ open_id: 1, nom: 'A', en_joc: false, inscrits }]);
+		expect(f.punts).toBe(180 + 165 + 155 + 146 + 144);
+		expect(f.punts_tots).toBe(1072);
+		expect(f.inscripcions).toBe(7);
+		expect(f.per_inscrit).toBeCloseTo(1072 / 7);
+		expect(f.jugadors.find((j) => j.nom === 'J6')).toEqual({ nom: 'J6', punts: 0, fora: 140, opens: 1, viu: false });
 	});
 });
 

@@ -40,17 +40,27 @@ export interface OpenClubs {
 	inscrits: InscritOpen[];
 }
 
+/** Jugadors de cada club que sumen a cada open (els millors pels punts). */
+export const MAX_PER_OPEN = 5;
+
+/** Opens que compta la classificació general: els darrers, com el rànquing de jugadors (art. XVIII). */
+export const OPENS_GENERAL = 5;
+
 export interface FilaClub {
 	clau: string;
 	club: string;
+	/** punts que compten: a cada open, els MAX_PER_OPEN millors del club */
 	punts: number;
+	/** punts de tots els inscrits, també els que no compten */
+	punts_tots: number;
 	/** part dels punts que encara és provisional (jugadors en joc) */
 	punts_provisionals: number;
 	inscripcions: number;
 	per_inscrit: number;
-	/** punts a cada open, en l'ordre dels opens rebuts */
+	/** punts que compten a cada open, en l'ordre dels opens rebuts */
 	per_open: (number | null)[];
-	jugadors: { nom: string; punts: number; opens: number; viu: boolean }[];
+	/** `punts`: els que compten; `fora`: els que ha fet sense comptar (no era dels millors del club) */
+	jugadors: { nom: string; punts: number; fora: number; opens: number; viu: boolean }[];
 }
 
 /** Nom a ensenyar: el més repetit de les variants del club. */
@@ -58,38 +68,54 @@ function nomMesFrequent(comptador: Map<string, number>): string {
 	return [...comptador.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? '';
 }
 
-export function classificaClubs(opens: OpenClubs[]): FilaClub[] {
+export function classificaClubs(opens: OpenClubs[], maxPerOpen = MAX_PER_OPEN): FilaClub[] {
 	const acc = new Map<
 		string,
 		{
 			noms: Map<string, number>;
 			punts: number;
+			tots: number;
 			prov: number;
 			inscripcions: number;
 			per_open: (number | null)[];
-			jugadors: Map<string, { nom: string; punts: number; opens: number; viu: boolean }>;
+			jugadors: Map<string, { nom: string; punts: number; fora: number; opens: number; viu: boolean }>;
 		}
 	>();
 	opens.forEach((o, i) => {
+		// Inscrits de cada club en aquest open, dels més punts als menys: només
+		// sumen els `maxPerOpen` primers.
+		const perClub = new Map<string, InscritOpen[]>();
 		for (const ins of o.inscrits) {
 			const clau = clubKey(ins.club ?? '');
 			if (!clau) continue;
+			if (!perClub.has(clau)) perClub.set(clau, []);
+			perClub.get(clau)!.push(ins);
+		}
+		for (const [clau, llista] of perClub) {
+			llista.sort((a, b) => (b.punts ?? 0) - (a.punts ?? 0));
 			let c = acc.get(clau);
 			if (!c) {
-				c = { noms: new Map(), punts: 0, prov: 0, inscripcions: 0, per_open: opens.map(() => null), jugadors: new Map() };
+				c = { noms: new Map(), punts: 0, tots: 0, prov: 0, inscripcions: 0, per_open: opens.map(() => null), jugadors: new Map() };
 				acc.set(clau, c);
 			}
-			c.noms.set(ins.club, (c.noms.get(ins.club) ?? 0) + 1);
-			c.inscripcions += 1;
-			const p = ins.punts ?? 0;
-			c.punts += p;
-			if (ins.viu) c.prov += p;
-			c.per_open[i] = (c.per_open[i] ?? 0) + p;
-			const j = c.jugadors.get(ins.nom) ?? { nom: ins.nom, punts: 0, opens: 0, viu: false };
-			j.punts += p;
-			j.opens += 1;
-			j.viu = j.viu || !!ins.viu;
-			c.jugadors.set(ins.nom, j);
+			llista.forEach((ins, k) => {
+				c.noms.set(ins.club, (c.noms.get(ins.club) ?? 0) + 1);
+				c.inscripcions += 1;
+				const p = ins.punts ?? 0;
+				const compta = k < maxPerOpen;
+				c.tots += p;
+				if (compta) {
+					c.punts += p;
+					if (ins.viu) c.prov += p;
+				}
+				c.per_open[i] = (c.per_open[i] ?? 0) + (compta ? p : 0);
+				const j = c.jugadors.get(ins.nom) ?? { nom: ins.nom, punts: 0, fora: 0, opens: 0, viu: false };
+				if (compta) j.punts += p;
+				else j.fora += p;
+				j.opens += 1;
+				j.viu = j.viu || (compta && !!ins.viu);
+				c.jugadors.set(ins.nom, j);
+			});
 		}
 	});
 	return [...acc.entries()]
@@ -97,11 +123,15 @@ export function classificaClubs(opens: OpenClubs[]): FilaClub[] {
 			clau,
 			club: nomMesFrequent(c.noms),
 			punts: c.punts,
+			punts_tots: c.tots,
 			punts_provisionals: c.prov,
 			inscripcions: c.inscripcions,
-			per_inscrit: c.inscripcions ? c.punts / c.inscripcions : 0,
+			// Per inscrit compta tothom, també els que no sumen: mesura la quantitat.
+			per_inscrit: c.inscripcions ? c.tots / c.inscripcions : 0,
 			per_open: c.per_open,
-			jugadors: [...c.jugadors.values()].sort((a, b) => b.punts - a.punts || a.nom.localeCompare(b.nom))
+			jugadors: [...c.jugadors.values()].sort(
+				(a, b) => b.punts - a.punts || b.fora - a.fora || a.nom.localeCompare(b.nom)
+			)
 		}))
 		.sort((a, b) => b.punts - a.punts || b.per_inscrit - a.per_inscrit || a.club.localeCompare(b.club));
 }

@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Classificació de clubs als opens (vegeu $lib/clubsOpens): una fila per club,
 	// i en obrir-la, els punts a cada open i els dels seus jugadors.
-	import { classificaClubs, nomCurtOpen, type OpenClubs } from '$lib/clubsOpens';
+	import { classificaClubs, MAX_PER_OPEN, nomCurtOpen, type OpenClubs } from '$lib/clubsOpens';
 
 	let { opens, temporada = false }: { opens: OpenClubs[]; temporada?: boolean } = $props();
 
@@ -21,8 +21,8 @@
 	<p class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Encara no hi ha punts de cap club.</p>
 {:else}
 	<p class="mb-2 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
-		Cada club suma els punts d'open (article XVII del reglament) de tots els seus jugadors{temporada ? ', a tots els opens de 3 bandes de la temporada' : ''}.
-		<em>Per inscrit</em> és el total dividit pel nombre d'inscripcions.
+		A cada open, cada club suma els punts d'open (article XVII del reglament) dels seus {MAX_PER_OPEN} millors jugadors{temporada ? `, i la classificació general compta els ${opens.length} darrers opens de 3 bandes, com el rànquing de jugadors` : ''}.
+		<em>Per inscrit</em> divideix els punts de tots els inscrits, també els que no sumen, pel nombre d'inscripcions.
 		{#if enJoc}L'open en curs hi compta amb la classificació provisional: els punts dels jugadors encara en joc (<span class="text-amber-600 dark:text-amber-400">*</span>) canvien a cada ronda.{/if}
 	</p>
 	<div class="overflow-hidden rounded-xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800">
@@ -77,6 +77,7 @@
 									<li class="flex items-baseline gap-2">
 										<span class="min-w-0 flex-1 break-words">{j.nom}</span>
 										{#if temporada}<span class="shrink-0 text-2xs text-slate-500 dark:text-slate-400">{j.opens} {j.opens === 1 ? 'open' : 'opens'}</span>{/if}
+										{#if j.fora}<span class="shrink-0 text-2xs text-slate-500 dark:text-slate-400" title="Punts que no sumen: aquell open no era dels {MAX_PER_OPEN} millors del club">+{j.fora} no sumen</span>{/if}
 										<span class="w-12 shrink-0 text-right font-semibold tabular-nums">{j.punts}{#if j.viu}<span class="text-amber-600 dark:text-amber-400">*</span>{/if}</span>
 									</li>
 								{/each}
