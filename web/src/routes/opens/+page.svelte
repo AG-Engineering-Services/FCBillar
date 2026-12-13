@@ -387,9 +387,11 @@
 	// de jugadors (cada fila porta la finestra a `detall`: nom, temporada i data).
 	// Amb un open en curs, la ronda calculada: els 4 darrers de l'última ronda
 	// neta més l'en curs. Sense rànquing publicat, els darrers per open_id.
+	// Segueix el selector de ronda del rànquing individual (`ronda`): la mateixa
+	// finestra d'opens a les dues pestanyes.
 	function opensDeLaFinestra(): Open[] | null {
-		const live = liveOpens.find(is3BLive);
-		const base = live ? cleanRondes.at(-1) : rondes.at(-1);
+		const live = ronda === 'calc' ? liveOpens.find(is3BLive) : undefined;
+		const base = ronda === 'calc' ? cleanRondes.at(-1) : typeof ronda === 'number' ? ronda : rondes.at(-1);
 		if (base == null) return null;
 		const detall: { open?: string; temp?: string }[] =
 			genRanking.find((r) => r.ronda === base)?.detall ?? [];
@@ -404,7 +406,8 @@
 		clubsLoading = true;
 		clubsError = null;
 		try {
-			const live = liveOpens.find(is3BLive) ?? null;
+			// L'open en curs només hi entra a la ronda calculada (la darrera del selector).
+			const live = ronda === 'calc' || !rondes.length ? (liveOpens.find(is3BLive) ?? null) : null;
 			// L'open en curs també pot ser a `opens` (sense classificació final, o
 			// amb la d'una edició anterior del mateix nom): l'ordre és l'open_id, i
 			// només es descarta el de la temporada actual amb el mateix nom.
@@ -470,7 +473,7 @@
 	// La clau inclou l'hora de la darrera foto en directe: quan el bucle publica una
 	// ronda nova, la classificació es torna a calcular.
 	$effect(() => {
-		const clau = liveOpens.map((o) => (o as any).captured_at ?? '').join('|');
+		const clau = `${ronda}:` + liveOpens.map((o) => (o as any).captured_at ?? '').join('|');
 		if (cat === 'clubs' && !loading && clubsClau !== clau) {
 			clubsClau = clau;
 			loadClubs();
@@ -584,6 +587,7 @@
 	{:else if clubsLoading && !clubsOpens.length}
 		<p class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Carregant…</p>
 	{:else}
+		{#if positions.length}{@render selectorRonda()}{/if}
 		<ClubsOpens opens={clubsOpens} temporada />
 	{/if}
 {:else if cat === 'ranking'}
@@ -605,17 +609,7 @@
 					</span>
 				</div>
 			{/if}
-			<div class="mb-3 flex items-center justify-between gap-2 rounded-lg {amber ? 'bg-amber-600 dark:bg-amber-700' : 'bg-slate-900 dark:bg-slate-700'} px-2 py-2 text-white">
-			<button type="button" onclick={() => stepRonda(-1)} class="min-h-11 min-w-11 rounded px-3 py-1 text-lg active:bg-slate-700" aria-label="Ronda anterior">‹</button>
-			<div class="min-w-0 text-center">
-				<div class="flex items-center justify-center gap-1.5 text-xs font-semibold">
-						<span class="truncate">Fins a {isCalc ? (liveCD?.name ?? '') : (rondaInfo?.ronda_nom ?? '')}</span>
-						{#if isCalc}<span class="shrink-0 rounded bg-white/25 px-1 py-0.5 text-2xs font-bold uppercase tracking-wider">calculat</span>{:else if rondaProvisional}<span class="shrink-0 rounded bg-white/25 px-1 py-0.5 text-2xs font-bold uppercase tracking-wider">provisional</span>{/if}
-					</div>
-				<div class="text-2xs {amber ? 'text-amber-100' : 'text-slate-300'}">{isCalc ? 'en directe · calculat' : `${rondaInfo?.ronda_temp ?? ''} · ronda ${ronda}/${rondes.length}${rondaProvisional ? ' · provisional' : ''}`}</div>
-			</div>
-			<button type="button" onclick={() => stepRonda(1)} class="min-h-11 min-w-11 rounded px-3 py-1 text-lg active:bg-slate-700" aria-label="Ronda següent">›</button>
-		</div>
+			{@render selectorRonda()}
 		<div class="overflow-hidden rounded-xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800">
 			<div class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 px-3 py-1.5 text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
 				<span class="w-6 text-center">#</span>
@@ -764,3 +758,18 @@
 	{/if}
 </section>
 {/if}
+
+{#snippet selectorRonda()}
+	<!-- Selector de ronda: el comparteixen el rànquing individual i el de clubs. -->
+	<div class="mb-3 flex items-center justify-between gap-2 rounded-lg {amber ? 'bg-amber-600 dark:bg-amber-700' : 'bg-slate-900 dark:bg-slate-700'} px-2 py-2 text-white">
+			<button type="button" onclick={() => stepRonda(-1)} class="min-h-11 min-w-11 rounded px-3 py-1 text-lg active:bg-slate-700" aria-label="Ronda anterior">‹</button>
+			<div class="min-w-0 text-center">
+				<div class="flex items-center justify-center gap-1.5 text-xs font-semibold">
+						<span class="truncate">Fins a {isCalc ? (liveCD?.name ?? '') : (rondaInfo?.ronda_nom ?? '')}</span>
+						{#if isCalc}<span class="shrink-0 rounded bg-white/25 px-1 py-0.5 text-2xs font-bold uppercase tracking-wider">calculat</span>{:else if rondaProvisional}<span class="shrink-0 rounded bg-white/25 px-1 py-0.5 text-2xs font-bold uppercase tracking-wider">provisional</span>{/if}
+					</div>
+				<div class="text-2xs {amber ? 'text-amber-100' : 'text-slate-300'}">{isCalc ? 'en directe · calculat' : `${rondaInfo?.ronda_temp ?? ''} · ronda ${ronda}/${rondes.length}${rondaProvisional ? ' · provisional' : ''}`}</div>
+			</div>
+			<button type="button" onclick={() => stepRonda(1)} class="min-h-11 min-w-11 rounded px-3 py-1 text-lg active:bg-slate-700" aria-label="Ronda següent">›</button>
+		</div>
+{/snippet}
