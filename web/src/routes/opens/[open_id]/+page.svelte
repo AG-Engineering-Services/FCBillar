@@ -281,6 +281,7 @@
 							nom: open.nom,
 							en_joc: false,
 							inscrits: rows.map((r) => ({
+								id: r.player_fcb_id,
 								nom: r.jugador ?? '',
 								club: r.club ?? '',
 								posicio: r.posicio,

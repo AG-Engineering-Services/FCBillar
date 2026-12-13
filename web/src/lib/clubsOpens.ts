@@ -25,6 +25,8 @@ export function puntsOpen(posicio: number): number {
 
 /** Un jugador inscrit a un open. `punts` null = encara no té lloc (no suma). */
 export interface InscritOpen {
+	/** número de la FCB: identifica el jugador encara que el nom s'escrigui diferent */
+	id?: string | null;
 	nom: string;
 	club: string;
 	punts: number | null;
@@ -109,12 +111,15 @@ export function classificaClubs(opens: OpenClubs[], maxPerOpen = MAX_PER_OPEN): 
 					if (ins.viu) c.prov += p;
 				}
 				c.per_open[i] = (c.per_open[i] ?? 0) + (compta ? p : 0);
-				const j = c.jugadors.get(ins.nom) ?? { nom: ins.nom, punts: 0, fora: 0, opens: 0, viu: false };
+				// Pel número de la FCB: «MARTÍNEZ CORTÉS, JHONY HANS» i «…, JOHNNY HANS»
+				// són el mateix jugador escrit de dues maneres en dos opens.
+				const clauJ = ins.id || ins.nom;
+				const j = c.jugadors.get(clauJ) ?? { nom: ins.nom, punts: 0, fora: 0, opens: 0, viu: false };
 				if (compta) j.punts += p;
 				else j.fora += p;
 				j.opens += 1;
 				j.viu = j.viu || (compta && !!ins.viu);
-				c.jugadors.set(ins.nom, j);
+				c.jugadors.set(clauJ, j);
 			});
 		}
 	});
@@ -170,6 +175,7 @@ export function mateixOpen(nomOpens: string, nomRanquing: string): boolean {
  *  pel lloc provisional); el rànquing inicial completa els inscrits que encara no
  *  hi surten i el club que la classificació no porta. */
 export function inscritsDelDirecte(payload: {
+	player_ids?: Record<string, string>;
 	classification?: { player_name: string; club: string; position: number; open_points: number; round_label: string }[];
 	ranking_inicial?: { player_name: string; club?: string | null }[];
 }): InscritOpen[] {
@@ -184,6 +190,10 @@ export function inscritsDelDirecte(payload: {
 			.split(',');
 		return `${cognoms.trim().split(/\s+/)[0] ?? ''}|${nom.trim().split(/\s+/)[0] ?? ''}`;
 	};
+	// Número de la FCB de cada jugador: pel nom exacte i, si no hi és, pel nom tolerant.
+	const idTolerant = new Map<string, string>();
+	for (const [nom, id] of Object.entries(payload.player_ids ?? {})) if (!idTolerant.has(clau(nom))) idTolerant.set(clau(nom), id);
+	const idDe = (nom: string) => payload.player_ids?.[nom] ?? idTolerant.get(clau(nom)) ?? null;
 	const clubInicial = new Map<string, string>();
 	for (const r of payload.ranking_inicial ?? []) if (r.club) clubInicial.set(clau(r.player_name), r.club);
 	const out = new Map<string, InscritOpen>();
@@ -191,6 +201,7 @@ export function inscritsDelDirecte(payload: {
 		const k = clau(c.player_name);
 		if (out.has(k)) continue;
 		out.set(k, {
+			id: idDe(c.player_name),
 			nom: c.player_name,
 			club: c.club || clubInicial.get(k) || '',
 			punts: c.open_points,
@@ -200,7 +211,14 @@ export function inscritsDelDirecte(payload: {
 	}
 	for (const r of payload.ranking_inicial ?? []) {
 		const k = clau(r.player_name);
-		if (!out.has(k)) out.set(k, { nom: r.player_name, club: r.club ?? '', punts: null, posicio: null });
+		if (!out.has(k))
+			out.set(k, {
+				id: idDe(r.player_name),
+				nom: r.player_name,
+				club: r.club ?? '',
+				punts: null,
+				posicio: null
+			});
 	}
 	return [...out.values()];
 }

@@ -425,7 +425,7 @@
 			for (let from = 0; ids.length; from += 1000) {
 				const { data, error: e } = await db
 					.from('open_classifications')
-					.select('open_id,posicio,jugador,club')
+					.select('open_id,posicio,player_fcb_id,jugador,club')
 					.in('open_id', ids)
 					.order('open_id')
 					.order('posicio')
@@ -444,6 +444,7 @@
 					inscrits: files
 						.filter((f) => f.open_id === o.open_id)
 						.map((f) => ({
+							id: f.player_fcb_id,
 							nom: f.jugador ?? '',
 							club: f.club ?? '',
 							posicio: f.posicio,
