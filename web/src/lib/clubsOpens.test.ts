@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { classificaClubs, esOpen3B, inscritsDelDirecte, puntsOpen } from './clubsOpens';
+
+describe('puntsOpen', () => {
+	it('segueix la taula de l\'article XVII', () => {
+		expect(puntsOpen(1)).toBe(180);
+		expect(puntsOpen(4)).toBe(155);
+		expect(puntsOpen(17)).toBe(118);
+		expect(puntsOpen(80)).toBe(34);
+		expect(puntsOpen(90)).toBe(25);
+		expect(puntsOpen(200)).toBe(12);
+	});
+});
+
+describe('classificaClubs', () => {
+	const opens = [
+		{
+			open_id: 1,
+			nom: 'OPEN A',
+			en_joc: false,
+			inscrits: [
+				{ nom: 'X', club: 'C.B. BANYOLES', punts: 180, posicio: 1 },
+				{ nom: 'Y', club: 'Club Billar Banyoles', punts: 95, posicio: 33 },
+				{ nom: 'Z', club: 'C.B. MOLLET', punts: 165, posicio: 2 },
+				{ nom: 'S', club: '', punts: 155, posicio: 3 }
+			]
+		},
+		{
+			open_id: 2,
+			nom: 'OPEN B',
+			en_joc: true,
+			inscrits: [
+				{ nom: 'X', club: 'C.B. BANYOLES', punts: 125, posicio: 16, viu: true },
+				{ nom: 'Z', club: 'C.B. MOLLET', punts: 118, posicio: 17 },
+				{ nom: 'W', club: 'C.B. MOLLET', punts: null, posicio: null }
+			]
+		}
+	];
+	const files = classificaClubs(opens);
+
+	it('ajunta les variants del nom del club i suma els punts', () => {
+		expect(files.map((f) => f.club)).toEqual(['C.B. BANYOLES', 'C.B. MOLLET']);
+		expect(files[0].punts).toBe(400);
+		expect(files[0].per_open).toEqual([275, 125]);
+	});
+
+	it('punts per inscrit i part provisional', () => {
+		expect(files[0].inscripcions).toBe(3);
+		expect(files[0].per_inscrit).toBeCloseTo(400 / 3);
+		expect(files[0].punts_provisionals).toBe(125);
+		expect(files[1].inscripcions).toBe(3);
+		expect(files[1].punts).toBe(283);
+	});
+
+	it('sense club no compta', () => {
+		expect(files.some((f) => f.jugadors.some((j) => j.nom === 'S'))).toBe(false);
+	});
+});
+
+describe('inscritsDelDirecte', () => {
+	it('club del rànquing inicial i inscrits encara sense lloc', () => {
+		const ins = inscritsDelDirecte({
+			classification: [
+				{ player_name: 'COROMINAS, ESTEVE', club: '', position: 4, open_points: 155, round_label: 'EN JOC' }
+			],
+			ranking_inicial: [
+				{ player_name: 'COROMINAS, ESTEVE', club: 'C.B. BANYOLES' },
+				{ player_name: 'CORÓMINAS FRANCH, ESTEVE', club: 'C.B. BANYOLES' },
+				{ player_name: 'GÓMEZ, ALBERT', club: 'C.B. BANYOLES' }
+			]
+		});
+		expect(ins).toEqual([
+			{ nom: 'COROMINAS, ESTEVE', club: 'C.B. BANYOLES', punts: 155, posicio: 4, viu: true },
+			{ nom: 'GÓMEZ, ALBERT', club: 'C.B. BANYOLES', punts: null, posicio: null }
+		]);
+	});
+});
+
+describe('esOpen3B', () => {
+	it('només opens de 3 bandes no femenins', () => {
+		expect(esOpen3B('OPEN TRES BANDES LLINARS - ÚNICA')).toBe(true);
+		expect(esOpen3B("OPEN QUADRE 71/2 PUNT D'ATAC")).toBe(false);
+		expect(esOpen3B('OPEN TRES BANDES FEMENÍ')).toBe(false);
+	});
+});

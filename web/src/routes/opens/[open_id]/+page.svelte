@@ -1,5 +1,7 @@
 <script lang="ts">
 	import AvisError from '$lib/components/AvisError.svelte';
+	import ClubsOpens from '$lib/components/ClubsOpens.svelte';
+	import { esOpen3B, puntsOpen } from '$lib/clubsOpens';
 	import { page } from '$app/stores';
 	import {
 		db,
@@ -269,5 +271,25 @@
 				{/each}
 			</ul>
 		</div>
+		{#if open && esOpen3B(open.nom)}
+			<section class="mt-4">
+				<h2 class="mb-1 text-sm font-semibold">Clubs</h2>
+				<ClubsOpens
+					opens={[
+						{
+							open_id: open.open_id,
+							nom: open.nom,
+							en_joc: false,
+							inscrits: rows.map((r) => ({
+								nom: r.jugador ?? '',
+								club: r.club ?? '',
+								posicio: r.posicio,
+								punts: r.posicio ? puntsOpen(r.posicio) : null
+							}))
+						}
+					]}
+				/>
+			</section>
+		{/if}
 	{/if}
 {/if}

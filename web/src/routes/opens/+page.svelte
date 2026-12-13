@@ -4,13 +4,15 @@
 	import { db, tipusOf, isDecided, type Open, type OpenLiveRow } from '$lib/db';
 	import { ADMIN_EMAIL, esAdminLocal, marcaAdmin } from '$lib/admin';
 	import AvisError from '$lib/components/AvisError.svelte';
+	import ClubsOpens from '$lib/components/ClubsOpens.svelte';
+	import { esOpen3B, inscritsDelDirecte, puntsOpen, type OpenClubs } from '$lib/clubsOpens';
 
 	let opens = $state<Open[]>([]);
 	let liveOpens = $state<OpenLiveRow[]>([]);
 	let ranking = $state<any[]>([]);
 	let ronda = $state<number | 'calc' | null>(null);
 	let q = $state('');
-	let cat = $state<'opens' | 'ranking'>('opens');
+	let cat = $state<'opens' | 'ranking' | 'clubs'>('opens');
 	let season = $state<string | null>(null);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
@@ -371,6 +373,94 @@
 		}
 	});
 
+	// --- Classificació de CLUBS de la temporada (pestanya «Clubs») -------------
+	// Opens de 3 bandes acabats de la temporada (classificació final) + l'open en
+	// curs amb la classificació provisional d'open_live, que es mou a cada ronda.
+	let clubsOpens = $state<OpenClubs[]>([]);
+	let clubsLoading = $state(false);
+	let clubsError = $state<string | null>(null);
+	let clubsSeason: string | null = null;
+	const nomOpenNet = (s: string) => norm(s).replace(/\s*-\s*unica\s*$/, '').replace(/\s+/g, ' ').trim();
+
+	async function loadClubs(temp: string | null) {
+		clubsLoading = true;
+		clubsError = null;
+		try {
+			const delaTemp = opens
+				.filter((o) => tipusOf(o) === 'open' && (o as any).temporada === temp && esOpen3B(o.nom))
+				.sort((a, b) => a.open_id - b.open_id);
+			const ids = delaTemp.map((o) => o.open_id);
+			const files: any[] = [];
+			for (let from = 0; ids.length; from += 1000) {
+				const { data, error: e } = await db
+					.from('open_classifications')
+					.select('open_id,posicio,jugador,club')
+					.in('open_id', ids)
+					.order('open_id')
+					.order('posicio')
+					.order('player_fcb_id')
+					.range(from, from + 999);
+				if (e) throw e;
+				if (!data?.length) break;
+				files.push(...data);
+				if (data.length < 1000) break;
+			}
+			const out: OpenClubs[] = delaTemp
+				.map((o) => ({
+					open_id: o.open_id,
+					nom: o.nom,
+					en_joc: false,
+					inscrits: files
+						.filter((f) => f.open_id === o.open_id)
+						.map((f) => ({
+							nom: f.jugador ?? '',
+							club: f.club ?? '',
+							posicio: f.posicio,
+							punts: f.posicio ? puntsOpen(f.posicio) : null
+						}))
+				}))
+				.filter((o) => o.inscrits.length);
+			// L'open en curs, només a la temporada actual i si encara no té classificació final.
+			const live = liveOpens.find(is3BLive);
+			if (live && temp === seasons[0] && !out.some((o) => nomOpenNet(o.nom) === nomOpenNet(live.name)))
+				out.push({
+					open_id: `live-${live.fcb_division_id}`,
+					nom: live.name,
+					en_joc: true,
+					inscrits: inscritsDelDirecte(live.payload_json ?? {})
+				});
+			clubsOpens = out;
+		} catch (e) {
+			clubsError = (e as Error).message;
+		} finally {
+			clubsLoading = false;
+		}
+	}
+	// La clau inclou l'hora de la darrera foto en directe: quan el bucle publica una
+	// ronda nova, la classificació es torna a calcular.
+	$effect(() => {
+		const foto = liveOpens.map((o) => (o as any).captured_at ?? '').join('|');
+		const clau = `${season}:${foto}`;
+		if (cat === 'clubs' && !loading && season && clubsSeason !== clau) {
+			clubsSeason = clau;
+			loadClubs(season);
+		}
+	});
+	// Amb un open en curs i la pestanya oberta, es demana la foto en directe cada
+	// dos minuts (el bucle la publica amb aquesta cadència).
+	$effect(() => {
+		if (cat !== 'clubs' || !liveOpens.length) return;
+		const t = setInterval(() => {
+			db.from('open_live')
+				.select('*')
+				.order('fcb_division_id')
+				.then(({ data }) => {
+					if (data) liveOpens = data as OpenLiveRow[];
+				});
+		}, 120_000);
+		return () => clearInterval(t);
+	});
+
 	const filtered = $derived(
 		opens
 			.filter((o) => tipusOf(o) === 'open')
@@ -426,9 +516,15 @@
 		aria-pressed={cat === 'ranking'}
 		class="min-h-11 rounded-md px-3 py-1 font-medium {cat === 'ranking' ? 'bg-white dark:bg-slate-700 shadow-sm' : 'text-slate-500 dark:text-slate-400'}"
 		>Rànquing</button>
+	<button
+		type="button"
+		onclick={() => (cat = 'clubs')}
+		aria-pressed={cat === 'clubs'}
+		class="min-h-11 rounded-md px-3 py-1 font-medium {cat === 'clubs' ? 'bg-white dark:bg-slate-700 shadow-sm' : 'text-slate-500 dark:text-slate-400'}"
+		>Clubs</button>
 </div>
 
-{#if cat === 'opens' && seasons.length > 1}
+{#if (cat === 'opens' || cat === 'clubs') && seasons.length > 1}
 	<select
 		bind:value={season}
 		aria-label="Temporada"
@@ -438,6 +534,7 @@
 	</select>
 {/if}
 
+{#if cat !== 'clubs'}
 <input
 	bind:value={q}
 	inputmode="search"
@@ -445,11 +542,20 @@
 	aria-label={cat === 'opens' ? 'Cerca open' : 'Cerca jugador'}
 	class="mb-3 w-full rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 py-2.5 px-3 text-sm shadow-sm"
 />
+{/if}
 
 {#if error}
 	<AvisError missatge="No s'han pogut carregar els opens." detall={error} onretry={() => location.reload()} />
 {:else if loading}
 	<p class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Carregant…</p>
+{:else if cat === 'clubs'}
+	{#if clubsError}
+		<AvisError missatge="No s'ha pogut carregar la classificació de clubs." detall={clubsError} onretry={() => loadClubs(season)} />
+	{:else if clubsLoading && !clubsOpens.length}
+		<p class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Carregant…</p>
+	{:else}
+		<ClubsOpens opens={clubsOpens} temporada />
+	{/if}
 {:else if cat === 'ranking'}
 	{#if rondes.length === 0}
 		<p class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Sense rànquing d'opens.</p>
