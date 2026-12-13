@@ -49,6 +49,8 @@
 	import { theme } from '$lib/theme';
 	import { ADMIN_EMAIL, esAdminLocal, marcaAdmin } from '$lib/admin';
 	import AvisError from '$lib/components/AvisError.svelte';
+	import { esOpen3B } from '$lib/clubsOpens';
+	import { clubKey } from '$lib/search';
 	import RivalFilter from '$lib/components/RivalFilter.svelte';
 	import type { Rival } from '$lib/rivals';
 
@@ -123,6 +125,12 @@
 	let nom = $state('');
 	let club = $state<string | null>(null);
 	let clubId = $state<string | null>(null);
+	// Club amb què la federació l'inscriu als opens (el de l'últim open de 3 bandes).
+	// Pot no ser el de la lliga: Garriga juga la lliga amb Mataró i els opens amb Sant Adrià.
+	let clubOpens = $state<string | null>(null);
+	const clubOpensDiferent = $derived(
+		!!clubOpens && !!club && clubKey(clubOpens) !== clubKey(club)
+	);
 	let games = $state<GameRow[]>([]);
 	let modalitats = $state<{ codi: number; nom: string }[]>([]);
 	let selMod = $state<number | null>(null);
@@ -577,6 +585,23 @@
 				.eq('player_fcb_id', id)
 				.order('temporada', { ascending: false });
 			clubHist = pc ?? [];
+
+			const { data: ocs } = await db
+				.from('open_classifications')
+				.select('open_id, club')
+				.eq('player_fcb_id', id)
+				.not('club', 'is', null);
+			const ocIds = [...new Set((ocs ?? []).map((x) => x.open_id))];
+			const { data: ocOpens } = ocIds.length
+				? await db.from('opens').select('open_id, nom, temporada').in('open_id', ocIds)
+				: { data: [] };
+			const darrer = (ocOpens ?? [])
+				.filter((o) => esOpen3B(o.nom ?? ''))
+				.sort((a, b) => (a.temporada ?? '').localeCompare(b.temporada ?? '') || a.open_id - b.open_id)
+				.at(-1);
+			clubOpens = darrer
+				? ((ocs ?? []).find((x) => x.open_id === darrer.open_id && x.club?.trim())?.club ?? null)
+				: null;
 
 			const { data: podiums } = await db
 				.from('open_classifications')
@@ -1417,6 +1442,9 @@
 			{#if club}
 				{#if kiosk}<span class="text-sm text-slate-500 dark:text-slate-400">{club}</span>
 				{:else}<a href="/club/{clubId}" class="text-sm text-slate-500 dark:text-slate-400 active:underline">{club}</a>{/if}
+				{#if clubOpensDiferent}
+					<span class="text-sm text-slate-500 dark:text-slate-400">· als opens: {clubOpens}</span>
+				{/if}
 			{/if}
 		</div>
 		<div class="flex shrink-0 items-center gap-2 print:hidden">
