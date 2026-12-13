@@ -42,6 +42,14 @@
 
 	// Classificació provisional (jugadors ELIMINATS, per tram segons la fase on cauen),
 	// agrupada per ronda i ordenada pel millor lloc. Es va omplint a mesura que cauen.
+	// Un cop jugada alguna partida K.O., els trams del quadre (i els qui encara hi
+	// són) s'ordenen per la mitjana i la tacada de la ronda, no per les de l'open.
+	const RONDES_KO = new Set(['TRENTADOSENS', 'SETZENS', 'VUITENS', 'QUARTS', 'SEMIFINALS', 'FINAL']);
+	const koJugat = $derived(
+		(payload?.phases ?? []).some((ph) => ph.kind === 'ko' && (ph.ko_matches ?? []).some((m) => m.is_played))
+	);
+	const perRonda = (round: string) => RONDES_KO.has(round) || (round === 'EN JOC' && koJugat);
+
 	const classByRound = $derived.by(() => {
 		const m = new Map<string, OpenLiveClassRow[]>();
 		for (const r of payload?.classification ?? []) {
@@ -987,7 +995,11 @@
 	<div class="rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
 		<div class="mb-2">
 			<h2 class="text-sm font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-200">Classificació provisional</h2>
-			<p class="mt-0.5 text-2xs leading-tight text-slate-500 dark:text-slate-400">A dalt, els jugadors encara EN JOC: primer els caps de sèrie (reservats) pel rànquing d'opens, després els classificats de la prèvia per ordre de classificació. A sota, els ja eliminats per la ronda on cauen. Tot és provisional (*) fins a la classificació definitiva.</p>
+			{#if koJugat}
+				<p class="mt-0.5 text-2xs leading-tight text-slate-500 dark:text-slate-400">A dalt, els jugadors encara EN JOC; a sota, els eliminats per la ronda on cauen. Dins de cada ronda del quadre, ordenats per la mitjana feta en aquella ronda i, a igualtat, per la tacada (t). Tot és provisional (*) fins a la classificació definitiva.</p>
+			{:else}
+				<p class="mt-0.5 text-2xs leading-tight text-slate-500 dark:text-slate-400">A dalt, els jugadors encara EN JOC: primer els caps de sèrie (reservats) pel rànquing d'opens, després els classificats de la prèvia per ordre de classificació. A sota, els ja eliminats per la ronda on cauen. Tot és provisional (*) fins a la classificació definitiva.</p>
+			{/if}
 		</div>
 		{#if is3b && rankSeqs.length}
 			<div class="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
@@ -1019,6 +1031,7 @@
 					<ol class="space-y-0.5">
 						{#each tier.rows as r (r.player_name)}
 							{@const ec = effClass(r)}
+							{@const deRonda = perRonda(tier.round) && r.mitjana_ronda != null}
 							<li class="flex items-center gap-2 text-sm">
 								<span class="w-8 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400">{r.position}{#if r.is_provisional_position}<span class="text-amber-500 dark:text-amber-400" title="Posició provisional">*</span>{/if}</span>
 								<span class="flex min-w-0 flex-1 items-baseline gap-1 truncate">
@@ -1029,12 +1042,19 @@
 								</span>
 								{#if ec.prize}<span class="shrink-0 rounded bg-violet-100 dark:bg-violet-900/40 px-1 text-2xs font-semibold uppercase text-violet-700 dark:text-violet-300" title="Premi especial (opens 3 bandes): millor classificat de la seva banda del rànquing">{ec.prize}</span>{/if}
 								{#if !alive && r.position <= 8}<span class="shrink-0 rounded bg-yellow-100 dark:bg-yellow-900/40 px-1 text-2xs font-semibold uppercase text-yellow-700 dark:text-yellow-300" title="Premi: {r.position === 1 ? '1r' : r.position === 2 ? '2n' : r.position <= 4 ? '3r-4t' : '5è-8è'} classificat">premi</span>{/if}
+								{#if deRonda}
+								<span
+									class="shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400"
+									title="Mitjana i tacada a la ronda: són les que ordenen. Mitjana de l'open: {r.mitjana ? r.mitjana.toFixed(3) : '—'}"
+								>{r.mitjana_ronda ? r.mitjana_ronda.toFixed(3) : '—'}<span class="ml-1 text-2xs">t{r.serie_ronda ?? 0}</span></span>
+								{:else}
 								<span
 								class="w-12 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400 sm:w-14"
 								title={r.entrades
 									? `Mitjana de l'open: ${r.caramboles} caramboles en ${r.entrades} entrades · ${r.partides} ${r.partides === 1 ? 'partida' : 'partides'}`
 									: "Mitjana de l'open"}
 							>{r.mitjana ? r.mitjana.toFixed(3) : '—'}</span>
+								{/if}
 							{#if r.partides}
 								<span class="hidden w-7 shrink-0 text-right font-mono text-2xs text-slate-500 dark:text-slate-400 sm:inline" title="Partides jugades a l'open">{r.partides}pj</span>
 							{/if}

@@ -79,7 +79,12 @@ def test_vuitens_amb_12_de_16_classificats():
     # posició, no per comparació: dues partides buit–buit són iguals).
     horari = {
         16: [
-            {"date": "2026-12-12", "time": f"{10 + k}:00", "billar": k + 1, "seeds": [k + 1, 16 - k]}
+            {
+                "date": "2026-12-12",
+                "time": f"{10 + k}:00",
+                "billar": k + 1,
+                "seeds": [k + 1, 16 - k],
+            }
             for k in range(8)
         ]
     }

@@ -430,6 +430,10 @@ export interface OpenLiveClassRow {
   round_label: string;
   mitjana: number; // mitjana de TOT l'open (caramboles/entrades de totes les partides)
   serie_major: number; // millor sèrie de tot l'open
+  // Mitjana i tacada de la RONDA on ha caigut (o de l'última que ha guanyat, si
+  // encara hi és): són les que ordenen el tram. Només a la classificació calculada.
+  mitjana_ronda?: number | null;
+  serie_ronda?: number | null;
   partides?: number; // PJ · absents als snapshots anteriors al 2026-07-27
   caramboles?: number;
   entrades?: number;
