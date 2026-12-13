@@ -6,10 +6,14 @@
 	let { opens, temporada = false }: { opens: OpenClubs[]; temporada?: boolean } = $props();
 
 	let ordre = $state<'punts' | 'inscrit'>('punts');
+	// Quants jugadors de cada club sumen a cada open. Per defecte, MAX_PER_OPEN.
+	const OPCIONS = [MAX_PER_OPEN, 6, 8, 10, Infinity];
+	let maxim = $state(MAX_PER_OPEN);
+	const tots = $derived(maxim === Infinity);
 	let obert = $state<string | null>(null);
 
 	const files = $derived.by(() => {
-		const f = classificaClubs(opens);
+		const f = classificaClubs(opens, maxim);
 		if (ordre === 'inscrit') f.sort((a, b) => b.per_inscrit - a.per_inscrit || b.punts - a.punts);
 		return f;
 	});
@@ -21,10 +25,23 @@
 	<p class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Encara no hi ha punts de cap club.</p>
 {:else}
 	<p class="mb-2 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
-		A cada open, cada club suma els punts d'open (article XVII del reglament) dels seus {MAX_PER_OPEN} millors jugadors{temporada ? `, i la classificació general compta els ${opens.length} darrers opens de 3 bandes, com el rànquing de jugadors` : ''}.
+		A cada open, cada club suma els punts d'open (article XVII del reglament) {tots ? 'de tots els seus jugadors' : `dels seus ${maxim} millors jugadors`}{temporada ? `, i la classificació general compta els ${opens.length} darrers opens de 3 bandes, com el rànquing de jugadors` : ''}.
 		<em>Per inscrit</em> divideix els punts de tots els inscrits, també els que no sumen, pel nombre d'inscripcions.
 		{#if enJoc}L'open en curs hi compta amb la classificació provisional: els punts dels jugadors encara en joc (<span class="text-amber-600 dark:text-amber-400">*</span>) canvien a cada ronda.{/if}
 	</p>
+	<div class="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
+		<span id="clubs-maxim" class="font-medium text-slate-600 dark:text-slate-300">Sumen per club:</span>
+		<div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5" role="group" aria-labelledby="clubs-maxim">
+			{#each OPCIONS as n (n)}
+				<button
+					type="button"
+					class="min-h-11 min-w-11 rounded-md px-2 text-xs font-medium {maxim === n ? 'bg-white dark:bg-slate-700 shadow-sm' : 'text-slate-500 dark:text-slate-400'}"
+					aria-pressed={maxim === n}
+					onclick={() => (maxim = n)}>{n === Infinity ? 'Tots' : n}</button
+				>
+			{/each}
+		</div>
+	</div>
 	<div class="overflow-hidden rounded-xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800">
 		<div class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 px-3 py-1.5 text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
 			<span class="w-6 text-center">#</span>
@@ -77,7 +94,7 @@
 									<li class="flex items-baseline gap-2">
 										<span class="min-w-0 flex-1 break-words">{j.nom}</span>
 										{#if temporada}<span class="shrink-0 text-2xs text-slate-500 dark:text-slate-400">{j.opens} {j.opens === 1 ? 'open' : 'opens'}</span>{/if}
-										{#if j.fora}<span class="shrink-0 text-2xs text-slate-500 dark:text-slate-400" title="Punts que no sumen: aquell open no era dels {MAX_PER_OPEN} millors del club">+{j.fora} no sumen</span>{/if}
+										{#if j.fora}<span class="shrink-0 text-2xs text-slate-500 dark:text-slate-400" title="Punts que no sumen: aquell open no era dels {maxim} millors del club">+{j.fora} no sumen</span>{/if}
 										<span class="w-12 shrink-0 text-right font-semibold tabular-nums">{j.punts}{#if j.viu}<span class="text-amber-600 dark:text-amber-400">*</span>{/if}</span>
 									</li>
 								{/each}
