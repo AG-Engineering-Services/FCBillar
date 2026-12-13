@@ -25,7 +25,7 @@
 	<p class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Encara no hi ha punts de cap club.</p>
 {:else}
 	<p class="mb-2 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
-		A cada open, cada club suma els punts d'open (article XVII del reglament) {tots ? 'de tots els seus jugadors' : `dels seus ${maxim} millors jugadors`}{temporada ? `, i la classificació general compta els ${opens.length} darrers opens de 3 bandes, com el rànquing de jugadors` : ''}.
+		A cada open, cada club suma els punts d'open (article XVII del reglament) {tots ? 'de tots els seus jugadors' : `dels seus ${maxim} millors jugadors`}{temporada ? `, i la classificació general compta els ${opens.length} opens de la ronda triada al selector, els mateixos que el rànquing de jugadors` : ''}.
 		<em>Per inscrit</em> divideix els punts de tots els inscrits, també els que no sumen, pel nombre d'inscripcions.
 		{#if enJoc}L'open en curs hi compta amb la classificació provisional: els punts dels jugadors encara en joc (<span class="text-amber-600 dark:text-amber-400">*</span>) canvien a cada ronda.{/if}
 	</p>
