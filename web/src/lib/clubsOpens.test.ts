@@ -57,6 +57,20 @@ describe('classificaClubs', () => {
 	});
 });
 
+describe('club de cada open', () => {
+	it('un jugador que canvia de club suma per al club amb qui va jugar cada open', () => {
+		const files = classificaClubs([
+			{ open_id: 1, nom: 'A', en_joc: false, inscrits: [{ nom: 'X', club: 'C.B. MOLLET', punts: 180, posicio: 1 }] },
+			{ open_id: 2, nom: 'B', en_joc: false, inscrits: [{ nom: 'X', club: 'C.B. BANYOLES', punts: 165, posicio: 2 }] }
+		]);
+		const per = Object.fromEntries(files.map((f) => [f.club, f]));
+		expect(per['C.B. MOLLET'].punts).toBe(180);
+		expect(per['C.B. MOLLET'].per_open).toEqual([180, null]);
+		expect(per['C.B. BANYOLES'].punts).toBe(165);
+		expect(per['C.B. BANYOLES'].jugadors).toEqual([{ nom: 'X', punts: 165, opens: 1, viu: false }]);
+	});
+});
+
 describe('inscritsDelDirecte', () => {
 	it('club del rànquing inicial i inscrits encara sense lloc', () => {
 		const ins = inscritsDelDirecte({
