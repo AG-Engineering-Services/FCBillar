@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classificaClubs, esOpen3B, inscritsDelDirecte, puntsOpen } from './clubsOpens';
+import { classificaClubs, esOpen3B, inscritsDelDirecte, mateixOpen, puntsOpen } from './clubsOpens';
 
 describe('puntsOpen', () => {
 	it('segueix la taula de l\'article XVII', () => {
@@ -67,7 +67,24 @@ describe('club de cada open', () => {
 		expect(per['C.B. MOLLET'].punts).toBe(180);
 		expect(per['C.B. MOLLET'].per_open).toEqual([180, null]);
 		expect(per['C.B. BANYOLES'].punts).toBe(165);
-		expect(per['C.B. BANYOLES'].jugadors).toEqual([{ nom: 'X', punts: 165, opens: 1, viu: false }]);
+		expect(per['C.B. BANYOLES'].jugadors).toEqual([{ nom: 'X', punts: 165, fora: 0, opens: 1, viu: false }]);
+	});
+});
+
+describe('només els 5 millors de cada club a cada open', () => {
+	it('els altres no sumen però compten com a inscrits', () => {
+		const inscrits = [180, 165, 155, 146, 144, 142, 140].map((punts, k) => ({
+			nom: `J${k}`,
+			club: 'C.B. SANT ADRIA',
+			punts,
+			posicio: k + 1
+		}));
+		const [f] = classificaClubs([{ open_id: 1, nom: 'A', en_joc: false, inscrits }]);
+		expect(f.punts).toBe(180 + 165 + 155 + 146 + 144);
+		expect(f.punts_tots).toBe(1072);
+		expect(f.inscripcions).toBe(7);
+		expect(f.per_inscrit).toBeCloseTo(1072 / 7);
+		expect(f.jugadors.find((j) => j.nom === 'J6')).toEqual({ nom: 'J6', punts: 0, fora: 140, opens: 1, viu: false });
 	});
 });
 
@@ -93,7 +110,17 @@ describe('inscritsDelDirecte', () => {
 describe('esOpen3B', () => {
 	it('només opens de 3 bandes no femenins', () => {
 		expect(esOpen3B('OPEN TRES BANDES LLINARS - ÚNICA')).toBe(true);
+		expect(esOpen3B('VI OPEN MATARÓ "LES SANTES"')).toBe(true);
+		expect(esOpen3B('OPEN LLIURE PUNT D\'ATAC')).toBe(false);
 		expect(esOpen3B("OPEN QUADRE 71/2 PUNT D'ATAC")).toBe(false);
 		expect(esOpen3B('OPEN TRES BANDES FEMENÍ')).toBe(false);
+	});
+});
+
+describe('mateixOpen', () => {
+	it('casa el nom de la taula amb el del rànquing', () => {
+		expect(mateixOpen('OPEN TRES BANDES SANT ADRIÀ', 'OPEN TRES BANDES SANT ADRIA')).toBe(true);
+		expect(mateixOpen('VI OPEN MATARÓ "LES SANTES"', 'VI OPEN MATARÓ "LES SANTES" - OPEN MATARÓ')).toBe(true);
+		expect(mateixOpen('OPEN TRES BANDES SANTS', 'OPEN TRES BANDES SANT ADRIA')).toBe(false);
 	});
 });
