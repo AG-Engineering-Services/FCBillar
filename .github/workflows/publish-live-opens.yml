@@ -1,13 +1,15 @@
 name: Publish live opens
 
-# Bolca l'estat EN VIU dels Opens en curs (totes les modalitats) a Supabase
+# Bolca l'estat EN VIU dels Opens en curs (totes les modalitats) a Neon
 # (taula fcbillar.open_live), perquè l'app web en mostri el seguiment en temps
 # real. Només llegeix pàgines públiques de la federació (sense login) i escriu a
-# Supabase amb la service_role.
+# Neon (Data API) amb el token de servei.
 #
 # REQUISIT: secrets al repo (Settings → Secrets and variables → Actions):
 #   - NEON_DATA_API_URL
+#   - NEON_C3B_DATA_API_URL
 #   - NEON_SERVICE_ROLE_TOKEN
+#   - VAPID_PRIVATE_KEY (avisos push de la campana)
 #
 # CADÈNCIA: cada execució fa un BUCLE INTERN que refresca cada ~2 min; el bucle
 # és llarg (~5 h) a posta: si GitHub deixa caure trets, l'últim que SÍ va arrencar
