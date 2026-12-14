@@ -4,7 +4,7 @@ name: Reingesta no-logada (núvol)
 # rànquings de mitjana, lliga, copa i opens/individuals. L'estat (les dues BD
 # SQLite) es guarda GRATIS com a assets d'un GitHub Release (tag 'fcb-state'),
 # no a cap servei extern.
-# Incorpora les novetats de fcbillar.cat i publica a Supabase, d'on l'app web
+# Incorpora les novetats de fcbillar.cat i publica a Neon (Data API), d'on l'app web
 # (Vercel) llegeix en temps d'execució.
 #
 # Per què cal persistir la BD encara que sigui "no-logat":
@@ -43,15 +43,17 @@ name: Reingesta no-logada (núvol)
 #   algun no es pot determinar, el pas que el necessita falla i ho diu.
 #
 # Disparadors:
-#   - schedule:          cada dia 21:00 UTC (≈22:00 Barcelona a l'hivern, 23:00 a
+#   - schedule:          cada dia 21:17 UTC (≈22:17 Barcelona a l'hivern, 23:17 a
 #                        l'estiu; GH cron és UTC sense canvi d'hora — l'1h de drift
 #                        és irrellevant perquè caça el dia sencer de competició)
+#                        i, els caps de setmana, cada hora al minut 26 (07-20 UTC)
 #   - workflow_dispatch: manual (inputs force / copa_edicio, aquest només per
 #                        forçar una edició; buit vol dir «la del llistat»)
 #
 # REQUISITS:
 #   - Secrets (Settings → Secrets and variables → Actions):
-#       NEON_DATA_API_URL, NEON_SERVICE_ROLE_TOKEN
+#       NEON_DATA_API_URL, NEON_C3B_DATA_API_URL, NEON_SERVICE_ROLE_TOKEN,
+#       VAPID_PRIVATE_KEY (els avisos push de la campana)
 #     (GITHUB_TOKEN ja el proporciona Actions; amb permissions: contents: write
 #      pot escriure els assets del release.)
 #   - SEED inicial des del PC (una vegada):
@@ -132,15 +134,20 @@ jobs:
           # 24/10, dues en una nit). `10#` evita l'error d'octal.
           H=$((10#$(date -u +%H)))
           if [ "$EVENT" = "schedule" ] && [ "$CRON" = "26 7-20 * * 6,0" ]; then
+            # La base es normalitza com al pas «Tanca les peticions»: el secret pot
+            # dur o no el `/rest/v1`, i amb el doble `/rest/v1/rest/v1` la porta
+            # rebia un 404 JSON (`{...}`) que no és `[]` i es llegia com «hi ha
+            # opens en directe». Per això també es descarta tot el que comenci per `{`.
+            BASE="${NEON_DATA_API_URL%/}"; [[ "$BASE" == */rest/v1 ]] || BASE="$BASE/rest/v1"
             LIVE=$(curl -s \
               -H "apikey: $NEON_SERVICE_ROLE_TOKEN" \
               -H "Authorization: Bearer $NEON_SERVICE_ROLE_TOKEN" \
               -H "Accept-Profile: fcbillar" \
-              "$NEON_DATA_API_URL/rest/v1/open_live?select=fcb_division_id&fcb_division_id=gt.0&limit=1")
+              "$BASE/open_live?select=fcb_division_id&fcb_division_id=gt.0&limit=1")
             # Un tret horari que segueix publica en lleuger: vegeu el pas
             # `publish-cloud`.
             echo "lleuger=--lleuger" >> "$GITHUB_OUTPUT"
-            if [ -n "$LIVE" ] && [ "$LIVE" != "[]" ]; then
+            if [ -n "$LIVE" ] && [ "$LIVE" != "[]" ] && [ "${LIVE#\{}" = "$LIVE" ]; then
               echo "Opens en directe detectats → segueixo."
               echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0
             fi
@@ -156,7 +163,7 @@ jobs:
                 -H "apikey: $NEON_SERVICE_ROLE_TOKEN" \
                 -H "Authorization: Bearer $NEON_SERVICE_ROLE_TOKEN" \
                 -H "Accept-Profile: fcbillar" \
-                "$NEON_DATA_API_URL/rest/v1/lliga_encontres?select=encontre_id&data=eq.$AVUI&gols_local=is.null&limit=1")
+                "$BASE/lliga_encontres?select=encontre_id&data=eq.$AVUI&gols_local=is.null&limit=1")
               if [ -n "$LLIGA" ] && [ "$LLIGA" != "[]" ] && [ "${LLIGA#\{}" = "$LLIGA" ]; then
                 echo "Encontres de lliga d'avui sense resultat → segueixo."
                 echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0

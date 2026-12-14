@@ -2,7 +2,8 @@ name: "Avisos: prova d'enviament"
 
 # Envia un avís de prova a cada dispositiu subscrit a la campana de la PWA i
 # escriu al registre què ha respost el servei de push de cadascun (201 = acceptat).
-# Només a mà. Els mateixos secrets que publish-live-opens.
+# Només a mà. Els mateixos secrets que publish-live-opens
+# (NEON_DATA_API_URL, NEON_SERVICE_ROLE_TOKEN, VAPID_PRIVATE_KEY).
 
 on:
   workflow_dispatch: {}
