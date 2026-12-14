@@ -241,3 +241,42 @@ def test_com_escriu_la_federacio_el_nom_de_cada_ronda() -> None:
     assert PR.ronda_seguent("PRÈVIA") == "FINAL"
     assert PR.ronda_seguent("FASE FINAL") is None
     assert PR.ronda_seguent("QUALIFICACIÓ") is None
+
+
+def _grups(files: list[PR.Projectat]) -> list[tuple[int, ...]]:
+    per_grup: dict[str, list[int]] = {}
+    for f in files:
+        per_grup.setdefault(f.grup_projectat, []).append(f.posicio)
+    return sorted(tuple(sorted(v)) for v in per_grup.values())
+
+
+def test_la_final_de_8_es_projecta_com_el_sorteig_real_del_3164() -> None:
+    """Open 3164 (Honor 26/27), sense convidat: la final real és A {1,4,5,8}, B {2,3,6,7}.
+
+    És la serpentina que va i torna (A B B A A B B A). Amb «tots els bombos tornen»
+    sortia A {1,4,6,8}, B {2,3,5,7}: el 5 i el 6, canviats.
+    """
+    files = PR.projecta([f"J{i}" for i in range(1, 9)], ronda="FINAL")
+    assert _grups(files) == [(1, 4, 5, 8), (2, 3, 6, 7)]
+    assert {f.grup_projectat for f in files if f.posicio == 1} == {"Grup A"}
+
+
+def test_les_finals_son_de_quatre_i_no_de_tres() -> None:
+    """Les 12 finals de 2026-27 amb grups són 2x4 (10) o un grup de 5 o de 3+4.
+
+    Amb 7 classificats (3162, 3163, 3197, 3449) la final real és 4+4 perquè hi
+    entra un convidat: amb `len // 3` en sortien dos grups per casualitat, però
+    amb 12 en sortirien quatre. La mida de la final és 4, i amb 7 en surten dos.
+    """
+    assert PR.mida_de_ronda("FINAL") == 4
+    assert PR.mida_de_ronda("PRÈVIA") == PR.MIDA_GRUP == 3
+    assert PR.mida_de_ronda(None) == 3
+    assert len(_grups(PR.projecta([f"J{i}" for i in range(1, 8)], ronda="FINAL"))) == 2
+    assert len(_grups(PR.projecta([f"J{i}" for i in range(1, 7)], ronda="FINAL"))) == 2
+    assert len(_grups(PR.projecta([f"J{i}" for i in range(1, 5)], ronda="FINAL"))) == 1
+
+
+def test_les_previes_de_3_bombos_no_canvien() -> None:
+    """3162, 3197 i 3449 reprodueixen el sorteig real amb «tots els bombos tornen»."""
+    files = PR.projecta([f"J{i:02}" for i in range(1, 19)], ronda="PRÈVIA")
+    assert _grups(files)[0] == (1, 12, 18)

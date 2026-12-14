@@ -923,7 +923,7 @@ def projecta_ronda_seguent(conn: sqlite3.Connection, torneig_id: int) -> dict:
         if not places:
             return {"ronda": ronda, "estat": "sense regla", "retirades": retirades}
 
-        files = PR.projecta([m[0] for m in membres[:places]])
+        files = PR.projecta([m[0] for m in membres[:places]], ronda=ronda)
         n = PR.desa(conn, torneig_id, fase_id, ronda, files)
         return {
             "ronda": ronda,

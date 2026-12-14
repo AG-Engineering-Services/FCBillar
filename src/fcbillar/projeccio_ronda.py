@@ -51,6 +51,11 @@ log = logging.getLogger(__name__)
 #: tres o a quatre; amb 18 places, tres dona sis grups exactes.
 MIDA_GRUP = 3
 
+#: La mida de grup de la final. A les 12 fases finals amb grups que hi ha al núvol,
+#: 10 són dos grups de quatre; amb 7 classificats (3162, 3163, 3197, 3449) també, per
+#: un convidat. La resta de rondes són de tres.
+MIDA_GRUP_FINAL = 4
+
 #: Els noms de les rondes, de la primera a l'última. Serveix per saber quina ve
 #: després d'una pre-prèvia.
 ORDRE_RONDES = ("PRE-PRE-PRÈVIA", "PRE-PRÈVIA", "PRÈVIA", "FINAL")
@@ -108,7 +113,14 @@ class Projectat:
     grup_projectat: str
 
 
-def projecta(classificats: list[str], mida_grup: int = MIDA_GRUP) -> list[Projectat]:
+def mida_de_ronda(ronda: str | None) -> int:
+    """La mida de grup de la ronda: 4 a la final, 3 a la resta i quan no se sap."""
+    return MIDA_GRUP_FINAL if ronda == "FINAL" else MIDA_GRUP
+
+
+def projecta(
+    classificats: list[str], mida_grup: int | None = None, ronda: str | None = None
+) -> list[Projectat]:
     """Reparteix els classificats en grups, un de cada bombo per grup.
 
     `classificats` ve ordenat pel rànquing de la ronda (posició al grup, punts,
@@ -134,10 +146,26 @@ def projecta(classificats: list[str], mida_grup: int = MIDA_GRUP) -> list[Projec
     El nombre de bombos, doncs, és el del grup més gran i no `mida_grup`: en un grup
     de quatre hi ha quatre bombos. Anar-hi amb el `mida_grup` posava dos jugadors al
     mateix bombo del mateix grup, que no vol dir res.
+
+    ## La final
+
+    Les finals no segueixen cap de les dues regles d'amunt. La mida és 4 (`mida_de_ronda`)
+    i, com que sovint hi entra un convidat que no és als classificats, el nombre de
+    grups és el de dalt: 7 classificats són dos grups de quatre i no un de tres. I amb
+    dos grups el sorteig real és la serpentina que va i torna (A B B A A B B A): a
+    l'open 3164, sense convidat, la final és A {1,4,5,8}, B {2,3,6,7}; amb «tots els
+    bombos tornen» en sortia A {1,4,6,8}. A les altres cinc finals l'única diferència
+    és on cau el convidat. Amb tres o més grups de final no hi ha dades: es deixa la
+    regla de sempre.
     """
+    mida_grup = mida_grup or mida_de_ronda(ronda)
     if not classificats or mida_grup < 2:
         return []
-    n_grups = max(1, len(classificats) // mida_grup)
+    if ronda == "FINAL":
+        n_grups = max(1, -(-len(classificats) // mida_grup))
+    else:
+        n_grups = max(1, len(classificats) // mida_grup)
+    va_i_torna = ronda == "FINAL" and n_grups == 2
     lletres = [chr(ord("A") + i) for i in range(n_grups)]
 
     out: list[Projectat] = []
@@ -145,7 +173,11 @@ def projecta(classificats: list[str], mida_grup: int = MIDA_GRUP) -> list[Projec
         bombo = i // n_grups + 1
         dins = i % n_grups
         # El primer bombo va A→F i tots els altres tornen F→A.
-        k = dins if i // n_grups == 0 else n_grups - 1 - dins
+        fila = i // n_grups
+        if va_i_torna:
+            k = dins if fila % 2 == 0 else n_grups - 1 - dins
+        else:
+            k = dins if fila == 0 else n_grups - 1 - dins
         out.append(
             Projectat(
                 jugador=jugador,
@@ -253,9 +285,18 @@ def desa(
     fase_origen_id: int,
     nom_ronda: str,
     files: list[Projectat],
-    mida_grup: int = MIDA_GRUP,
+    mida_grup: int | None = None,
 ) -> int:
-    """Desa la projecció d'una ronda. Reemplaça la que hi hagués."""
+    """Desa la projecció d'una ronda. Reemplaça la que hi hagués.
+
+    `mida_grup` és la del grup més gran projectat, i no la constant: és el que el web
+    escriu a «N places en G grups de M».
+    """
+    if mida_grup is None:
+        per_grup: dict[str, int] = {}
+        for p in files:
+            per_grup[p.grup_projectat] = per_grup.get(p.grup_projectat, 0) + 1
+        mida_grup = max(per_grup.values(), default=MIDA_GRUP)
     conn.execute(
         "DELETE FROM torneig_ronda_projectada WHERE torneig_id = ? AND ronda = ?",
         (torneig_id, nom_ronda),
