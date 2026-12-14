@@ -909,9 +909,7 @@ def projecta_ronda_seguent(conn: sqlite3.Connection, torneig_id: int) -> dict:
         ordre = next((o for n, o, _t in totes if n == nom_fase), None)
         if ordre is None:
             return ronda
-        posteriors = sorted(
-            (o, n, t) for n, o, t in totes if o is not None and o > ordre
-        )
+        posteriors = sorted((o, n, t) for n, o, t in totes if o is not None and o > ordre)
         if not posteriors:
             return ronda
         _o, nom_seguent, tipus_seguent = posteriors[0]
