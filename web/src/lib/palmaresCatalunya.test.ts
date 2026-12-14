@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deLaModalitat, palmaresCatalunya, recomptePerMena, type MedallaQH, type PodiWeb } from './palmaresCatalunya';
+import { deLaModalitat, rutaDeLaProva, palmaresCatalunya, recomptePerMena, type MedallaQH, type PodiWeb } from './palmaresCatalunya';
 
 const web = (p: Partial<PodiWeb>): PodiWeb => ({
 	openId: 1,
@@ -26,7 +26,7 @@ describe('palmaresCatalunya', () => {
 		const r = palmaresCatalunya([web({})], [qh({})]);
 		expect(r).toHaveLength(1);
 		expect(r[0].entries).toEqual([
-			{ tipus: 'campionat', nom: 'Tres bandes', modalitat: 1, categoria: 'honor', posicio: 1, club: 'C.B.VIC', openId: 1 }
+			{ tipus: 'campionat', nom: 'Tres bandes', modalitat: 1, categoria: 'honor', posicio: 1, club: 'C.B.VIC', openId: 1, ruta: '/opens/1' }
 		]);
 	});
 
@@ -80,5 +80,25 @@ describe('deLaModalitat', () => {
 		);
 		const r = deLaModalitat(g, 1, new Set([1, 2]));
 		expect(r[0].entries.map((e) => e.nom)).toEqual(['Chapó', 'Quadre 47/2', 'Tres bandes']);
+	});
+});
+
+describe('rutaDeLaProva', () => {
+	it('els opens sense la paraula OPEN (237, 358) enllacen a /opens/', () => {
+		expect(rutaDeLaProva(237, 'open')).toBe('/opens/237');
+		expect(rutaDeLaProva(358, 'open')).toBe('/opens/358');
+	});
+	it('els campionats (10, 11, 19, 246) enllacen a /campionats/', () => {
+		for (const id of [10, 11, 19, 246]) expect(rutaDeLaProva(id, 'campionat')).toBe(`/campionats/${id}`);
+	});
+	it('sense podi web no hi ha enllaç', () => {
+		expect(rutaDeLaProva(null, 'campionat')).toBeNull();
+	});
+	it('el podi porta la ruta segons el tipus de la prova', () => {
+		const r = palmaresCatalunya(
+			[web({ openId: 246, tipus: 'torneig', modalitat: null, tipusProva: 'campionat' }), web({ openId: 237, tipus: 'open', tipusProva: 'open' })],
+			[]
+		);
+		expect(r[0].entries.map((e) => e.ruta).sort()).toEqual(['/campionats/246', '/opens/237']);
 	});
 });

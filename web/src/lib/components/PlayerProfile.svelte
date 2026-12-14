@@ -12,7 +12,8 @@
 		rfebPartidesDelJugador,
 		palmaresDelJugador,
 		type PalmaresRow,
-		umbDelJugador
+		umbDelJugador,
+		tipusOf
 	} from '$lib/db';
 	import { agrupaUmb, resultatUmb, type UmbProva } from '$lib/internacional';
 	import {
@@ -137,6 +138,7 @@
 			categoria: string | null;
 			modalitat: number | null;
 			tipus: MenaDePalmares;
+			tipusProva: 'open' | 'campionat';
 			temporada: string;
 			posicio: number;
 			club: string | null;
@@ -586,14 +588,17 @@
 				.lte('posicio', 3);
 			const openIds = [...new Set((podiums ?? []).map((x) => x.open_id))];
 			const { data: podiumOpens } = openIds.length
-				? await db.from('opens').select('open_id, nom, temporada').in('open_id', openIds)
+				? await db.from('opens').select('open_id, nom, temporada, tipus').in('open_id', openIds)
 				: { data: [] };
 			const openById = new Map((podiumOpens ?? []).map((x) => [x.open_id, x]));
 			palmares = (podiums ?? [])
 				.map((p) => {
 					const o = openById.get(p.open_id);
 					const rawNom = o?.nom.trim() ?? '';
-					const isOpen = rawNom.toUpperCase().includes('OPEN');
+					// Mana el tipus publicat (o el que en dedueix tipusOf), no la paraula OPEN del nom:
+					// «MEMORIAL MIQUEL ESPONA» (358) és un open i no la porta.
+					const tipusProva = o ? tipusOf({ ...o, tipus: o.tipus ?? null, temporada_id: null }) : 'campionat';
+					const isOpen = tipusProva === 'open';
 					const parts = rawNom.split(/\s+-\s+/);
 					const upperNom = rawNom.toUpperCase();
 					const modalitat = upperNom.includes('QUADRE 71/2')
@@ -646,6 +651,7 @@
 								categoria,
 								modalitat,
 								tipus,
+								tipusProva,
 								temporada: o.temporada ?? '',
 								posicio: p.posicio,
 								club: p.club
@@ -1760,8 +1766,8 @@
 										<div class="min-w-0 flex-1">
 											<div class="mb-0.5 flex items-center gap-1.5">
 												<span class="shrink-0 rounded px-1 py-0.5 text-2xs font-bold uppercase tracking-wide {p.tipus === 'campionat' ? 'bg-blue-600 text-white' : p.tipus === 'open' ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'}">{p.tipus === 'campionat' ? 'Camp. Catalunya' : p.tipus === 'open' ? 'Open' : 'Torneig oficial'}</span>
-												{#if kiosk || p.openId == null}<span class="min-w-0 truncate font-medium">{titolPalmares(p)}</span>
-												{:else}<a href="/opens/{p.openId}" class="min-w-0 truncate font-medium active:underline">{titolPalmares(p)}</a>{/if}
+												{#if kiosk || p.ruta == null}<span class="min-w-0 truncate font-medium">{titolPalmares(p)}</span>
+												{:else}<a href={p.ruta} class="min-w-0 truncate font-medium active:underline">{titolPalmares(p)}</a>{/if}
 											</div>
 											{#if p.categoria}<div class="truncate text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Categoria · {p.categoria}</div>{/if}
 										</div>

@@ -18,6 +18,8 @@ export interface PodiWeb {
 	temporada: string;
 	posicio: number;
 	club: string | null;
+	/** El `tipus` publicat de la prova (o el que en dedueix `tipusOf`), que no és la mena del palmarès. */
+	tipusProva?: 'open' | 'campionat';
 }
 
 /** Una medalla del Quadre d'Honor. */
@@ -42,7 +44,17 @@ export interface EntradaPalmares {
 	club: string | null;
 	/** Només els podis de la web porten enllaç a la prova. */
 	openId: number | null;
+	/** A `/campionats/{id}` si la prova és un campionat, a `/opens/{id}` si és un open; null sense podi web. */
+	ruta: string | null;
 }
+
+/**
+ * Els campionats i els opens tenen pàgina pròpia. Un campionat (SNOOKER, JUNIOR Tres Bandes
+ * MOLLET...) a `/opens/` no hi troba la classificació de grups, i un open sense la paraula
+ * OPEN (MEMORIAL MIQUEL ESPONA) és un open igualment: mana el tipus de la prova, no el nom.
+ */
+export const rutaDeLaProva = (openId: number | null, tipus: 'open' | 'campionat' | undefined): string | null =>
+	openId == null ? null : `${tipus === 'campionat' ? '/campionats' : '/opens'}/${openId}`;
 
 export const NOM_MODALITAT: Record<number, string> = {
 	1: 'Tres bandes',
@@ -106,7 +118,8 @@ export function palmaresCatalunya(
 			categoria: categoriaPlana(p.categoria) ? minuscules(p.categoria!) : '',
 			posicio: p.posicio,
 			club: p.club,
-			openId: p.openId
+			openId: p.openId,
+			ruta: rutaDeLaProva(p.openId, p.tipusProva)
 		});
 	}
 	for (const m of qh) {
@@ -121,7 +134,8 @@ export function palmaresCatalunya(
 			categoria: cat ? m.categoria : '',
 			posicio: m.posicio,
 			club: m.lloc,
-			openId: null
+			openId: null,
+			ruta: null
 		});
 	}
 	const ordre: Record<MenaDePalmares, number> = { campionat: 0, open: 1, torneig: 2 };
