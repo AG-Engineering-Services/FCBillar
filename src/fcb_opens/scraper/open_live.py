@@ -83,9 +83,9 @@ class EstructuraInesperada(RuntimeError):
 class PhaseRef:
     """Reference to a group-phase (grups) or a KO round (partides-eliminatories)."""
 
-    label: str                       # e.g. "PRÈVIA", "SETZENS"
-    kind: str                        # "group" | "ko"
-    url: str                         # absolute URL of the phase page
+    label: str  # e.g. "PRÈVIA", "SETZENS"
+    kind: str  # "group" | "ko"
+    url: str  # absolute URL of the phase page
     group_ids: tuple[int, ...] = ()  # populated for kind="group" after fetch_phase_detail
     # Dia de la fase (ISO), de la columna «Data» de la pàgina de fases. Per a
     # una eliminatòria és l'única data que publica el portal.
@@ -104,10 +104,10 @@ class DocEntry:
     i no comparant títols a mà.
     """
 
-    doc_id: int     # estable per a un mateix slug (crc32); el web nou no en dona cap
-    title: str      # slug amb espais i en majúscules
-    date: str       # "DD/MM/YYYY" (darrera modificació segons el sitemap)
-    view_url: str   # pàgina del document; a dins hi ha l'enllaç al PDF
+    doc_id: int  # estable per a un mateix slug (crc32); el web nou no en dona cap
+    title: str  # slug amb espais i en majúscules
+    date: str  # "DD/MM/YYYY" (darrera modificació segons el sitemap)
+    view_url: str  # pàgina del document; a dins hi ha l'enllaç al PDF
     slug: str = ""
 
 
@@ -143,13 +143,15 @@ def parse_opens_docs(xml: str) -> tuple[DocEntry, ...]:
             continue
         vistos.add(slug)
         data = f"{m.group(5)}/{m.group(4)}/{m.group(3)}" if m.group(3) else ""
-        out.append(DocEntry(
-            doc_id=zlib.crc32(slug.encode("utf-8")),
-            title=slug.replace("-", " ").upper(),
-            date=data,
-            view_url=url,
-            slug=slug,
-        ))
+        out.append(
+            DocEntry(
+                doc_id=zlib.crc32(slug.encode("utf-8")),
+                title=slug.replace("-", " ").upper(),
+                date=data,
+                view_url=url,
+                slug=slug,
+            )
+        )
     return tuple(out)
 
 
@@ -166,8 +168,9 @@ def parse_doc_pdf_url(html: str, slug: str | None = None) -> str | None:
     capçalera, que hi és a totes. El bo es diu com la pàgina (`{slug}.pdf`); si
     cap no s'hi diu, el primer que no sigui de la categoria `calendari`.
     """
-    candidats = [(m.group(0), m.group(1).lower(), m.group(2).lower()) for m in
-                 _DOC_PDF_RE.finditer(html)]
+    candidats = [
+        (m.group(0), m.group(1).lower(), m.group(2).lower()) for m in _DOC_PDF_RE.finditer(html)
+    ]
     if not candidats:
         return None
     if slug:
@@ -233,10 +236,21 @@ OPEN_TITLE_ALIASES: dict[int, tuple[str, ...]] = {
 }
 
 # Paraules del nom d'un open que no diuen QUIN open és.
-_PARAULES_GENERIQUES = frozenset({
-    "OPEN", "TRES", "BANDES", "BANDA", "LLIURE", "QUADRE", "FEMENI", "MEMORIAL",
-    "CLUB", "BILLAR", "TROFEU",
-})
+_PARAULES_GENERIQUES = frozenset(
+    {
+        "OPEN",
+        "TRES",
+        "BANDES",
+        "BANDA",
+        "LLIURE",
+        "QUADRE",
+        "FEMENI",
+        "MEMORIAL",
+        "CLUB",
+        "BILLAR",
+        "TROFEU",
+    }
+)
 
 
 def _modalitat_del_text(aixafat: str) -> str:
@@ -256,10 +270,7 @@ def _paraules_de_l_open(nom: str) -> list[str]:
     """Les paraules que identifiquen un open: «OPEN LLIURE PUNT D'ATAC» → PUNT, ATAC."""
     s = unicodedata.normalize("NFD", nom or "")
     s = "".join(c for c in s if unicodedata.category(c) != "Mn").upper()
-    return [
-        p for p in re.split(r"[^A-Z0-9]+", s)
-        if len(p) >= 4 and p not in _PARAULES_GENERIQUES
-    ]
+    return [p for p in re.split(r"[^A-Z0-9]+", s) if len(p) >= 4 and p not in _PARAULES_GENERIQUES]
 
 
 def doc_parla_de(doc: DocEntry, *paraules: str) -> bool:
@@ -348,12 +359,14 @@ def parse_individuals_llistat(html: str) -> tuple[CompetitionIndexEntry, ...]:
             continue
         seen.add(div_id)
         name = link.get_text(strip=True)
-        out.append(CompetitionIndexEntry(
-            division_id=div_id,
-            name=name,
-            index=len(out),
-            estat=estats.get(div_id, ""),
-        ))
+        out.append(
+            CompetitionIndexEntry(
+                division_id=div_id,
+                name=name,
+                index=len(out),
+                estat=estats.get(div_id, ""),
+            )
+        )
     return tuple(out)
 
 
@@ -374,7 +387,7 @@ class OpenStructure:
 
     division_id: int
     name: str
-    phase_id: int | None     # e.g. 443 for Sants — the "fases" id, if any
+    phase_id: int | None  # e.g. 443 for Sants — the "fases" id, if any
     phases: tuple[PhaseRef, ...]
 
 
@@ -384,8 +397,8 @@ class GroupStanding:
 
     player_name: str
     club: str
-    punts: int       # match points (2 per win)
-    mitjana: float   # group-level average
+    punts: int  # match points (2 per win)
+    mitjana: float  # group-level average
 
 
 @dataclass(frozen=True)
@@ -396,12 +409,12 @@ class ProvisionalQualifier:
     """
 
     group_label: str
-    position_in_group: int   # 1 = group winner, 2 = runner-up, ...
+    position_in_group: int  # 1 = group winner, 2 = runner-up, ...
     player_name: str
     club: str
     punts: int
     mitjana: float
-    serie_major: int = 0     # max SM across the player's group matches
+    serie_major: int = 0  # max SM across the player's group matches
     # Sèrie major de cada partida jugada, de més gran a més petita: a igualtat de
     # punts, mitjana i sèrie major, desempata la 2a sèrie major, i així.
     series: tuple[int, ...] = ()
@@ -451,7 +464,7 @@ class MatchResult:
 class Group:
     """One group: standings + matches."""
 
-    label: str                               # e.g. "Grup A"
+    label: str  # e.g. "Grup A"
     url: str
     venue: str | None = None
     standings: tuple[GroupStanding, ...] = ()
@@ -484,7 +497,7 @@ class PhaseDetail:
     """A phase with its resolved content."""
 
     ref: PhaseRef
-    groups: tuple[Group, ...] = ()     # for kind="group"
+    groups: tuple[Group, ...] = ()  # for kind="group"
     ko_matches: tuple[MatchResult, ...] = ()  # for kind="ko"
     provisional_qualifiers: tuple[ProvisionalQualifier, ...] = ()  # computed
     provisional_matches: tuple[MatchResult, ...] = ()  # computed KO pairings
@@ -530,7 +543,7 @@ def _abs(path: str) -> str:
     if path.startswith("ca/"):
         return f"https://www.fcbillar.cat/{path}"
     if path.startswith("frontend/"):
-        return f"{BASE}/{path[len('frontend/'):]}"
+        return f"{BASE}/{path[len('frontend/') :]}"
     return f"{BASE}/{path}"
 
 
@@ -543,8 +556,13 @@ def _abs(path: str) -> str:
 
 
 _KO_LABELS = {
-    "SETZENS", "VUITENS", "QUARTS", "SEMIFINALS", "FINAL",
-    "32ENS", "16ENS",
+    "SETZENS",
+    "VUITENS",
+    "QUARTS",
+    "SEMIFINALS",
+    "FINAL",
+    "32ENS",
+    "16ENS",
 }
 
 
@@ -556,15 +574,12 @@ def _enllacos_desconeguts(taula: Taula, regex: re.Pattern[str]) -> list[str]:
     nom d'una ruta, que és exactament el que va trencar aquest mòdul.
     """
     return [
-        h for fila in taula for h in fila.enllacos()
-        if "/individuals/" in h and not regex.search(h)
+        h for fila in taula for h in fila.enllacos() if "/individuals/" in h and not regex.search(h)
     ]
 
 
 _FINAL_CLF_RE = re.compile(r"individuals/divisio-classificacio-final/(\d+)/(\d+)")
-_DIVISIO_LINK_OK_RE = re.compile(
-    r"individuals/(?:fases|divisio-classificacio-final)/\d+/\d+"
-)
+_DIVISIO_LINK_OK_RE = re.compile(r"individuals/(?:fases|divisio-classificacio-final)/\d+/\d+")
 
 
 def parse_division_page(html: str, division_id: int) -> OpenStructure:
@@ -578,9 +593,7 @@ def parse_division_page(html: str, division_id: int) -> OpenStructure:
     """
     taula = taula_amb(html, "Divisió")
     if taula is None:
-        raise EstructuraInesperada(
-            f"divisions/{division_id}: no hi ha la taula de divisions"
-        )
+        raise EstructuraInesperada(f"divisions/{division_id}: no hi ha la taula de divisions")
     name = (taula.titol or "").strip()
     if not name:
         raise EstructuraInesperada(
@@ -627,9 +640,7 @@ def parse_has_final_classification(html: str) -> bool:
     """
     taula = taula_amb(html, "Posició", "Jugador")
     if taula is None:
-        raise EstructuraInesperada(
-            "classificació final: no hi ha la taula de posicions"
-        )
+        raise EstructuraInesperada("classificació final: no hi ha la taula de posicions")
     # Les files les llegeix el mateix lector que desa la classificació oficial
     # a la ingesta nocturna: «tancat» aquí i «té classificació» allà són el mateix.
     return bool(_portal.parse_individuals_classificacio_final(html))
@@ -657,9 +668,7 @@ def fetch_has_final_classification(division_id: int, *, force: bool = False) -> 
     return parse_has_final_classification(fetch(url, force=force, cache_ttl_s=LIVE_TTL_S))
 
 
-def fetch_final_classification_id(
-    division_id: int, *, force: bool = False
-) -> int | None:
+def fetch_final_classification_id(division_id: int, *, force: bool = False) -> int | None:
     html = fetch(division_url(division_id), force=force)
     return parse_final_classification_id(html)
 
@@ -677,17 +686,14 @@ def parse_fases_page(html: str) -> tuple[PhaseRef, ...]:
     una fila enllaça a una ruta que no es reconeix, el web ha canviat.
     """
     de_fases = [
-        t for t in taules(html)
-        if {"fase", "eliminatoria"} & {normalitza(c) for c in t.capcaleres}
+        t for t in taules(html) if {"fase", "eliminatoria"} & {normalitza(c) for c in t.capcaleres}
     ]
     if not de_fases:
         raise EstructuraInesperada("fases: no hi ha ni la taula de fases ni la d'eliminatòries")
     for t in de_fases:
         desconeguts = _enllacos_desconeguts(t, _FASE_LINK_OK_RE)
         if desconeguts:
-            raise EstructuraInesperada(
-                f"fases: enllaç de fase que no reconec ({desconeguts[0]})"
-            )
+            raise EstructuraInesperada(f"fases: enllaç de fase que no reconec ({desconeguts[0]})")
 
     return tuple(
         PhaseRef(
@@ -732,9 +738,7 @@ def parse_grups_page(html: str) -> tuple[Group, ...]:
         raise EstructuraInesperada("grups: no hi ha la taula de grups de la fase")
     desconeguts = _enllacos_desconeguts(taula, _GROUP_LINK_OK_RE)
     if desconeguts:
-        raise EstructuraInesperada(
-            f"grups: enllaç de grup que no reconec ({desconeguts[0]})"
-        )
+        raise EstructuraInesperada(f"grups: enllaç de grup que no reconec ({desconeguts[0]})")
 
     membres: dict[str, list[GroupStanding]] = {}
     for m in _portal.parse_individuals_grups_membership(html):
@@ -744,18 +748,22 @@ def parse_grups_page(html: str) -> tuple[Group, ...]:
 
     href_per_id = {
         int(h.rstrip("/").rsplit("/", 1)[-1]): h
-        for fila in taula for h in fila.enllacos() if _GROUP_LINK_OK_RE.search(h)
+        for fila in taula
+        for h in fila.enllacos()
+        if _GROUP_LINK_OK_RE.search(h)
     }
     groups: list[Group] = []
     for g in _portal.parse_individuals_grups(html):
         label = _etiqueta_de_grup(g.nom)
-        groups.append(Group(
-            label=label,
-            url=_abs(href_per_id[g.grup_id_extern]),
-            venue=g.club_organitzador,
-            standings=tuple(membres.get(label, ())),
-            date=g.data.isoformat() if g.data else None,
-        ))
+        groups.append(
+            Group(
+                label=label,
+                url=_abs(href_per_id[g.grup_id_extern]),
+                venue=g.club_organitzador,
+                standings=tuple(membres.get(label, ())),
+                date=g.data.isoformat() if g.data else None,
+            )
+        )
     return tuple(groups)
 
 
@@ -780,16 +788,19 @@ def parse_group_page(
             f"{label}: la pàgina del grup no té ni classificació ni partides"
         )
 
-    standings = tuple(
-        GroupStanding(
-            player_name=r.jugador_nom,
-            # El web nou no escriu el club del jugador a cap pàgina del torneig.
-            club="",
-            punts=r.punts or 0,
-            mitjana=r.mitjana or 0.0,
+    standings = (
+        tuple(
+            GroupStanding(
+                player_name=r.jugador_nom,
+                # El web nou no escriu el club del jugador a cap pàgina del torneig.
+                club="",
+                punts=r.punts or 0,
+                mitjana=r.mitjana or 0.0,
+            )
+            for r in _portal.parse_individuals_grup_classificacio(html)
         )
-        for r in _portal.parse_individuals_grup_classificacio(html)
-    ) or membres
+        or membres
+    )
     matches = _resultats(_portal.parse_individuals_partides(html))
     matches = _reparteix_incompareixences(matches, standings)
 
@@ -822,6 +833,7 @@ def _resultats(
         entrades = p.entrades or None
         car_a, car_b = p.local_caramboles or 0, p.visitant_caramboles or 0
         sm_a, sm_b = p.local_serie_major or 0, p.visitant_serie_major or 0
+
         # La sèrie major no pot passar de les caramboles de la partida. Quan passa,
         # la sala ha posat cada xifra a la columna de l'altra: Brizzi 30 - Ruiz 3 amb
         # sèrie major de 12 per a Ruiz (pre-pre-prèvia de Sant Adrià, 2026-11): Ruiz
@@ -860,20 +872,22 @@ def _resultats(
             ob = punts_oficials.get(_norm_name(p.visitant_nom))
             if oa is not None and ob is not None and (oa or ob):
                 punts_a, punts_b = oa, ob
-        out.append(MatchResult(
-            player_a=p.local_nom,
-            player_b=p.visitant_nom,
-            punts_a=punts_a,
-            punts_b=punts_b,
-            caramboles_a=car_a,
-            caramboles_b=car_b,
-            serie_major_a=sm_a,
-            serie_major_b=sm_b,
-            entrades=entrades,
-            arbitre=p.arbitre,
-            estat=estat,
-            pendent_amb_resultat=pendent,
-        ))
+        out.append(
+            MatchResult(
+                player_a=p.local_nom,
+                player_b=p.visitant_nom,
+                punts_a=punts_a,
+                punts_b=punts_b,
+                caramboles_a=car_a,
+                caramboles_b=car_b,
+                serie_major_a=sm_a,
+                serie_major_b=sm_b,
+                entrades=entrades,
+                arbitre=p.arbitre,
+                estat=estat,
+                pendent_amb_resultat=pendent,
+            )
+        )
     return tuple(out)
 
 
@@ -891,7 +905,8 @@ def _reparteix_incompareixences(
     absents, o tots dos amb punts pendents), la partida es queda 0-0.
     """
     pendents = [
-        i for i, m in enumerate(matches)
+        i
+        for i, m in enumerate(matches)
         if m.tancada and not m.is_played and m.punts_a == m.punts_b == 0
     ]
     if not pendents:
@@ -1055,7 +1070,10 @@ def _classificacio_de_les_partides(group: Group, rank_by_name: dict[str, int]) -
     for m in group.matches:
         if not (m.is_played or m.punts_a or m.punts_b):
             continue
-        for nom, p, c in ((m.player_a, m.punts_a, m.caramboles_a), (m.player_b, m.punts_b, m.caramboles_b)):
+        for nom, p, c in (
+            (m.player_a, m.punts_a, m.caramboles_a),
+            (m.player_b, m.punts_b, m.caramboles_b),
+        ):
             punts[nom] = punts.get(nom, 0) + p
             car[nom] = car.get(nom, 0) + c
             entr[nom] = entr.get(nom, 0) + (m.entrades or 0)
@@ -1097,6 +1115,7 @@ def _seed_unplayed_groups(
     Sense `rank_by_name` mantenim l'ordre de la federació i només recol·loquem
     els advancers al final (comportament anterior). Els grups ja començats es
     deixen tal qual: l'ordre ja reflecteix els resultats."""
+
     def cal_refer(g: Group) -> bool:
         # Partides «Pendent» que el portal encara no compta, o bé (mentre la ronda
         # següent no sigui sortejada) una taula que no quadra amb els marcadors.
@@ -1172,6 +1191,7 @@ def _is_regular_group(label: str) -> bool:
     letters. RESERVATS and lowercase ad-hoc groups (like 'Grup ww') are not
     counted for qualifier arithmetic."""
     import re as _re
+
     return bool(_re.fullmatch(r"Grup [A-Z]+", label.strip()))
 
 
@@ -1216,9 +1236,7 @@ def compute_provisional_qualifiers(
         ser = _group_series_by_player(group)
         for idx, s in enumerate(group.standings):
             is_winner = idx == 0
-            advanced = bool(next_phase_names) and (
-                _norm_name(s.player_name) in next_phase_names
-            )
+            advanced = bool(next_phase_names) and (_norm_name(s.player_name) in next_phase_names)
             if not (is_winner or advanced):
                 continue
             out.append(
@@ -1291,14 +1309,10 @@ def _collect_player_stats_in_phase(phase: "PhaseDetail") -> dict[str, _PlayerSta
 
 
 def _strip_diacritics(s: str) -> str:
-    return "".join(
-        c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn"
-    )
+    return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
 
 
-def _winner_from_observations(
-    obs: str | None, name_a: str, name_b: str
-) -> str | None:
+def _winner_from_observations(obs: str | None, name_a: str, name_b: str) -> str | None:
     """When a KO match ends 1-1, FCB writes the tie-break winner in the
     Observacions cell (e.g. 'GANA JIMÉNEZ POR 1-0…'). Heuristic: count how
     many tokens of each player's normalized name appear in the (also
@@ -1391,9 +1405,7 @@ def _winners_of(matches: tuple["MatchResult", ...]) -> list[str] | None:
     return winners
 
 
-def compute_next_ko_round(
-    phases: list["PhaseDetail"], idx: int
-) -> tuple["MatchResult", ...]:
+def compute_next_ko_round(phases: list["PhaseDetail"], idx: int) -> tuple["MatchResult", ...]:
     """Provisional bracket for KO phase `phases[idx]` derived from the
     immediately preceding KO phase's winners.
 
@@ -1451,13 +1463,15 @@ def compute_advancing_players(
         for q in last_group.provisional_qualifiers:
             if q.position_in_group != 1:
                 continue
-            out.append(AdvancingPlayer(
-                name=q.player_name,
-                club=q.club,
-                mitjana=q.mitjana,
-                serie_major=q.serie_major,
-                source="winner",
-            ))
+            out.append(
+                AdvancingPlayer(
+                    name=q.player_name,
+                    club=q.club,
+                    mitjana=q.mitjana,
+                    serie_major=q.serie_major,
+                    source="winner",
+                )
+            )
         # Reservats: pull their mitjana from the RESERVATS standings, and
         # their sèrie major from any RESERVATS-group matches if available.
         reservats_group = next(
@@ -1468,21 +1482,19 @@ def compute_advancing_players(
             sm_by_player: dict[str, int] = {}
             for m in reservats_group.matches:
                 if m.player_a:
-                    sm_by_player[m.player_a] = max(
-                        sm_by_player.get(m.player_a, 0), m.serie_major_a
-                    )
+                    sm_by_player[m.player_a] = max(sm_by_player.get(m.player_a, 0), m.serie_major_a)
                 if m.player_b:
-                    sm_by_player[m.player_b] = max(
-                        sm_by_player.get(m.player_b, 0), m.serie_major_b
-                    )
+                    sm_by_player[m.player_b] = max(sm_by_player.get(m.player_b, 0), m.serie_major_b)
             for s in reservats_group.standings:
-                out.append(AdvancingPlayer(
-                    name=s.player_name,
-                    club=s.club,
-                    mitjana=s.mitjana,
-                    serie_major=sm_by_player.get(s.player_name, 0),
-                    source="reservat",
-                ))
+                out.append(
+                    AdvancingPlayer(
+                        name=s.player_name,
+                        club=s.club,
+                        mitjana=s.mitjana,
+                        serie_major=sm_by_player.get(s.player_name, 0),
+                        source="reservat",
+                    )
+                )
         out.sort(key=lambda p: (-p.mitjana, -p.serie_major, p.name))
         return tuple(out)
 
@@ -1592,10 +1604,15 @@ def _seeded_first_ko_pool(
         if not s.player_name or k in seen:
             continue
         seen.add(k)
-        out.append(AdvancingPlayer(
-            name=s.player_name, club=s.club, mitjana=s.mitjana,
-            serie_major=0, source="reservat",
-        ))
+        out.append(
+            AdvancingPlayer(
+                name=s.player_name,
+                club=s.club,
+                mitjana=s.mitjana,
+                serie_major=0,
+                source="reservat",
+            )
+        )
     for q in sorted(
         last_group_phase.provisional_qualifiers,
         key=lambda q: (q.position_in_group, -q.punts, -q.mitjana, q.player_name),
@@ -1604,10 +1621,15 @@ def _seeded_first_ko_pool(
         if not q.player_name or k in seen:
             continue
         seen.add(k)
-        out.append(AdvancingPlayer(
-            name=q.player_name, club=q.club, mitjana=q.mitjana,
-            serie_major=q.serie_major, source="winner",
-        ))
+        out.append(
+            AdvancingPlayer(
+                name=q.player_name,
+                club=q.club,
+                mitjana=q.mitjana,
+                serie_major=q.serie_major,
+                source="winner",
+            )
+        )
     return tuple(out)
 
 
@@ -1622,10 +1644,14 @@ def _pair_pyramid(names: list[str]) -> tuple[MatchResult, ...]:
         MatchResult(
             player_a=names[i],
             player_b=names[n - 1 - i],
-            punts_a=0, punts_b=0,
-            caramboles_a=0, caramboles_b=0,
-            serie_major_a=0, serie_major_b=0,
-            entrades=None, arbitre=None,
+            punts_a=0,
+            punts_b=0,
+            caramboles_a=0,
+            caramboles_b=0,
+            serie_major_a=0,
+            serie_major_b=0,
+            entrades=None,
+            arbitre=None,
         )
         for i in range(pairs)
     )
@@ -1655,19 +1681,17 @@ def compute_provisional_ko_matches(
         sm_by_player: dict[str, int] = {}
         for m in reservats_group.matches:
             if m.player_a:
-                sm_by_player[m.player_a] = max(
-                    sm_by_player.get(m.player_a, 0), m.serie_major_a
-                )
+                sm_by_player[m.player_a] = max(sm_by_player.get(m.player_a, 0), m.serie_major_a)
             if m.player_b:
-                sm_by_player[m.player_b] = max(
-                    sm_by_player.get(m.player_b, 0), m.serie_major_b
-                )
+                sm_by_player[m.player_b] = max(sm_by_player.get(m.player_b, 0), m.serie_major_b)
         for s in reservats_group.standings:
-            pool.append((
-                s.mitjana,
-                sm_by_player.get(s.player_name, 0),
-                s.player_name,
-            ))
+            pool.append(
+                (
+                    s.mitjana,
+                    sm_by_player.get(s.player_name, 0),
+                    s.player_name,
+                )
+            )
 
     if len(pool) < 2:
         return ()
@@ -1743,13 +1767,9 @@ def _phase_player_stats(
             sm_by_name: dict[str, int] = {}
             for m in g.matches:
                 if m.player_a:
-                    sm_by_name[m.player_a] = max(
-                        sm_by_name.get(m.player_a, 0), m.serie_major_a
-                    )
+                    sm_by_name[m.player_a] = max(sm_by_name.get(m.player_a, 0), m.serie_major_a)
                 if m.player_b:
-                    sm_by_name[m.player_b] = max(
-                        sm_by_name.get(m.player_b, 0), m.serie_major_b
-                    )
+                    sm_by_name[m.player_b] = max(sm_by_name.get(m.player_b, 0), m.serie_major_b)
             for s in g.standings:
                 out[s.player_name] = (
                     s.mitjana,
@@ -1870,10 +1890,15 @@ _GROUP_ROUND_BAND_START: dict[str, int] = {
 
 
 def _group_band_start(label: str) -> int | None:
-    key = "".join(
-        c for c in unicodedata.normalize("NFD", label.upper())
-        if unicodedata.category(c) != "Mn"
-    ).replace("-", "").replace(" ", "")
+    key = (
+        "".join(
+            c
+            for c in unicodedata.normalize("NFD", label.upper())
+            if unicodedata.category(c) != "Mn"
+        )
+        .replace("-", "")
+        .replace(" ", "")
+    )
     return _GROUP_ROUND_BAND_START.get(key)
 
 
@@ -1932,9 +1957,7 @@ def compute_open_classification(
     if not phases:
         return ()
 
-    phase_stats: list[dict[str, tuple[float, int, str]]] = [
-        _phase_player_stats(p) for p in phases
-    ]
+    phase_stats: list[dict[str, tuple[float, int, str]]] = [_phase_player_stats(p) for p in phases]
 
     # Cross-phase club lookup: for KO players we don't have a club in the
     # match data, so reach back to the deepest group phase where the
@@ -1978,15 +2001,18 @@ def compute_open_classification(
                     for nm in (m.player_a, m.player_b):
                         if nm:
                             played_count[nm] = played_count.get(nm, 0) + 1
+
             # No-presentat: jugador d'un grup tancat que no ha jugat cap partida.
             def _noshow(n: str) -> bool:
                 return n in closed_players and played_count.get(n, 0) == 0
+
             position_lookup = _phase_position_in_group_lookup(phase)
             if later_known:
                 # La ronda següent ja està sortejada → els avançats són definitius.
                 # Eliminats = jugadors de grups tancats que no avancen ni hi apareixen.
                 elim = [
-                    n for n in phase_stats[i]
+                    n
+                    for n in phase_stats[i]
                     if n in closed_players and n not in advancers and n not in later_known
                 ]
             elif _hi_passen_segons(phase.ref.label, state):
@@ -1995,7 +2021,8 @@ def compute_open_classification(
                 # quants no se sap fins al sorteig. Només els 3rs i següents són fora
                 # segur. De les fases de dalt només passen els 1rs.
                 elim = [
-                    n for n in phase_stats[i]
+                    n
+                    for n in phase_stats[i]
                     if n in closed_players
                     and n not in advancers
                     and position_lookup.get(n, 999) >= 3
@@ -2005,10 +2032,7 @@ def compute_open_classification(
                 # grup TANCAT estan eliminats. A la darrera fase de grups només
                 # avancen els 1rs (els altres llocs del KO els ocupen reservats), de
                 # manera que 2ns i 3rs queden tots fora. `advancers` aquí són els 1rs.
-                elim = [
-                    n for n in phase_stats[i]
-                    if n in closed_players and n not in advancers
-                ]
+                elim = [n for n in phase_stats[i] if n in closed_players and n not in advancers]
             punts_lookup = _phase_punts_lookup(phase)
             # Ordena: els NO-PRESENTATS van SEMPRE al final del seu tram (0 punts,
             # mantenen plaça però darrers); després per posició al grup, punts i
@@ -2027,13 +2051,8 @@ def compute_open_classification(
         else:
             # No-presentats del KO: mateixa regla que als grups —mantenen la
             # plaça però es queden sense punts d'open— i sempre al final del tram.
-            ko_noshow = {
-                a for a in (_walkover_absentee(m) for m in phase.ko_matches) if a
-            }
-            elim = [
-                n for n in phase_stats[i]
-                if n not in advancers and n not in later_known
-            ]
+            ko_noshow = {a for a in (_walkover_absentee(m) for m in phase.ko_matches) if a}
+            elim = [n for n in phase_stats[i] if n not in advancers and n not in later_known]
             elim.sort(
                 key=lambda n: (
                     1 if n in ko_noshow else 0,
@@ -2085,7 +2104,7 @@ def compute_open_classification(
     ko_idxs = [k for k, p in enumerate(phases) if p.ref.kind == "ko"]
     deepest_group = max(group_idxs) if group_idxs else None
     if ko_idxs:
-        ko_size = _phase_capacity(phases[min(ko_idxs)])   # capacitat del primer KO
+        ko_size = _phase_capacity(phases[min(ko_idxs)])  # capacitat del primer KO
     elif deepest_group is not None:
         # Frontera (KO no sortejat): 1rs de cada grup + igual nombre de reservats.
         ko_size = 2 * len(phases[deepest_group].groups)
@@ -2310,9 +2329,7 @@ def _alive_classification_rows(
     for gi in reversed(group_idxs):
         if phases[gi].provisional_qualifiers:
             for q in phases[gi].provisional_qualifiers:
-                qual_key[_norm_name(q.player_name)] = (
-                    q.position_in_group, -q.punts, -q.mitjana
-                )
+                qual_key[_norm_name(q.player_name)] = (q.position_in_group, -q.punts, -q.mitjana)
             break
 
     # Pool del quadre KO: reservats + classificats de grups + noms a una ronda KO.
@@ -2439,7 +2456,9 @@ def _desdobla(linia: str) -> str:
     paraules = linia.split()
 
     def doble(w: str) -> bool:
-        return len(w) >= 2 and len(w) % 2 == 0 and all(w[i] == w[i + 1] for i in range(0, len(w), 2))
+        return (
+            len(w) >= 2 and len(w) % 2 == 0 and all(w[i] == w[i + 1] for i in range(0, len(w), 2))
+        )
 
     if not paraules or not doble(paraules[0]):
         return linia
@@ -2666,16 +2685,10 @@ def _attach_ko_provisional_players(
         # already-qualified players) but skip pairing.
         expected_n_matches = _KO_LABEL_TO_MATCHES.get(d.ref.label.upper())
         expected_pool_size = expected_n_matches * 2 if expected_n_matches else None
-        pool_complete = (
-            expected_pool_size is None or len(advancing) >= expected_pool_size
-        )
+        pool_complete = expected_pool_size is None or len(advancing) >= expected_pool_size
         if advancing and pool_complete:
             names = [p.name for p in advancing]
-            prov = tuple(
-                m
-                for m in _pair_pyramid(names)
-                if _free(m.player_a) and _free(m.player_b)
-            )
+            prov = tuple(m for m in _pair_pyramid(names) if _free(m.player_a) and _free(m.player_b))
             covered = {n for m in prov for n in (m.player_a, m.player_b)}
             orphans = [n for n in names if _free(n) and n not in covered]
             prov = prov + _pair_pyramid(orphans)
@@ -2694,9 +2707,7 @@ def _attach_ko_provisional_players(
     return final
 
 
-def augment_state_reservats(
-    state: "OpenLiveState", extra: list[GroupStanding]
-) -> None:
+def augment_state_reservats(state: "OpenLiveState", extra: list[GroupStanding]) -> None:
     """Afegeix caps de sèrie RESERVATS extres a l'estat en viu i recalcula el pool
     del primer KO, in-place. Pensat per COMPLETAR els reservats que la federació
     encara no ha llistat al grup "RESERVATS" en viu (sovint en falta algun fins que
@@ -2805,9 +2816,7 @@ def fetch_live_state(
                     except Exception:  # noqa: BLE001
                         ko_docs_cache = ()
                 # Els documents d'AQUEST open, i d'entre ells el de la ronda.
-                open_docs = filter_docs_for_division(
-                    ko_docs_cache, division_id, structure.name
-                )
+                open_docs = filter_docs_for_division(ko_docs_cache, division_id, structure.name)
                 doc_id = _find_ko_doc_for_round(open_docs, None, ref.label)
                 if doc_id is not None:
                     try:
@@ -2847,9 +2856,7 @@ def fetch_live_state(
         # The next round's published draw tells us who advanced from this
         # phase: all group winners + the best 2nds the federation placed
         # there to fill the next round's groups.
-        next_names = (
-            _phase_player_names(details[i + 1]) if i + 1 < len(details) else None
-        )
+        next_names = _phase_player_names(details[i + 1]) if i + 1 < len(details) else None
         # Ordre de sorteig dels grups encara no jugats: per rànquing d'Opens
         # (si el tenim) i amb els advancers de fase anterior sempre al final (3r
         # en grups de 3). Els classificats surten de la taula ja refeta: la del
@@ -2873,9 +2880,7 @@ def fetch_live_state(
     # 5) Third pass: derive provisional KO brackets when the FCB hasn't
     #    published them yet — including PARTIAL publication (some pairings
     #    listed, others missing).  See `_attach_ko_provisional_players`.
-    final = _attach_ko_provisional_players(
-        enriched, reservats_standings, rank_by_name or {}
-    )
+    final = _attach_ko_provisional_players(enriched, reservats_standings, rank_by_name or {})
 
     return OpenLiveState(
         structure=structure_full,
