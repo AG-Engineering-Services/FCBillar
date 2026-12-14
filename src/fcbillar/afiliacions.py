@@ -45,6 +45,7 @@ import logging
 import re
 import sqlite3
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass
 
 log = logging.getLogger(__name__)
@@ -196,6 +197,34 @@ def del_sorteig(repo, sorteig, temporada: str, modalitat: str) -> tuple[list[Afi
             )
         )
     return out, avisos
+
+
+def club_individual_per_nom(conn: sqlite3.Connection, clau: Callable[[str], str]) -> dict[str, str]:
+    """El club amb què cadascú juga un torneig individual, per `clau(jugador)`.
+
+    Primer el del sorteig del campionat (`afiliacions` INDIVIDUAL), de la
+    temporada més nova. Qui no l'ha jugat —a un open, la majoria— pren el club
+    propi de la lliga: la fila de `lliga_inscrits` SENSE marca de fitxatge, que
+    per a un cedit és el club d'on és i no el que se l'endú. Tres bandes abans
+    que 4 Modalitats, com a `_PRIORITAT`.
+
+    Una BD sense aquestes taules dona un diccionari buit: el club queda en blanc.
+    """
+    out: dict[str, str] = {}
+    consultes = (
+        "SELECT jugador, club FROM afiliacions WHERE competicio = 'INDIVIDUAL' "
+        "ORDER BY temporada DESC",
+        "SELECT jugador, club FROM lliga_inscrits WHERE fitxatge = 0 "
+        "ORDER BY temporada DESC, modalitat = 'Tres bandes' DESC, lliga_id",
+    )
+    for sql in consultes:
+        try:
+            for jugador, club in conn.execute(sql):
+                if club:
+                    out.setdefault(clau(jugador), club)
+        except sqlite3.OperationalError:
+            pass
+    return out
 
 
 def desa(conn: sqlite3.Connection, files: list[Afiliacio]) -> int:
