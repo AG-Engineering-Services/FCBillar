@@ -590,11 +590,6 @@ _RE_MILLORS = re.compile(
 _RE_EL_MILLOR = re.compile(r"\bel\s+millor\s+(primer|segon|tercer|quart)\b", re.IGNORECASE)
 
 
-#: «i Albert Gómez Ametller», «i Melchor Martín del club»: sense IGNORECASE, perquè
-#: «i els quatre millors» no és cap nom.
-_RE_CONVIDAT = re.compile(r"\bi\s+[A-ZÀ-ÝÇ][a-zà-ÿç]+")
-
-
 @dataclass(frozen=True)
 class Classificats:
     """Quants passen de ronda, segons la regla escrita al PDF.
@@ -611,9 +606,6 @@ class Classificats:
     per_grup: int
     millors: int = 0
     posicio_millors: int | None = None
-    #: Jugadors anomenats a la regla («i Manuel Bonaluque»): entren a la ronda
-    #: sense passar pels grups, però són places de la ronda igualment.
-    convidats: int = 0
 
     def places(self, n_grups: int) -> int:
         """Quantes places hi ha, amb aquest nombre de grups.
@@ -622,11 +614,14 @@ class Classificats:
         cada grup i els set millors segons»: 11 + 7 = 18. La de 2a té 14 grups i
         «el primer de cada grup i els quatre millors segons»: 14 + 4 = 18. La
         prèvia d'Honor té 4 grups i «els dos primers»: 8. Les tres xifres quadren
-        amb el que diu la federació. Els jugadors nominals de la regla («el millor
-        segon i Manuel Bonaluque») compten: la final de 8 en té 7 dels grups i 1
-        d'anomenat.
+        amb el que diu la federació.
+
+        Els jugadors que la regla anomena («el millor segon i Manuel Bonaluque»)
+        no hi compten, encara que la final en tingui 8: són places de la ronda
+        següent, no d'aquesta fase, i la projecció talla la llista de la fase per
+        aquest número. Sumant-los-hi, hi entrava un segon que no passa.
         """
-        return self.per_grup * n_grups + self.millors + self.convidats
+        return self.per_grup * n_grups + self.millors
 
 
 def classificats(regla: str | None) -> Classificats | None:
@@ -654,11 +649,7 @@ def classificats(regla: str | None) -> Classificats | None:
     elif un is not None:
         millors = 1
         posicio = _POSICIONS.get(un.group(1).lower())
-    # Un nom propi després de «i» (en majúscula, a diferència de «i els…»).
-    convidats = len(_RE_CONVIDAT.findall(regla))
-    return Classificats(
-        per_grup=per_grup, millors=millors, posicio_millors=posicio, convidats=convidats
-    )
+    return Classificats(per_grup=per_grup, millors=millors, posicio_millors=posicio)
 
 
 def _norm_titol(s: str) -> str:

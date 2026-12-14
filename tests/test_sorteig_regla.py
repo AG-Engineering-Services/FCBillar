@@ -46,21 +46,16 @@ def test_amb_tres_rondes_cada_pdf_va_a_la_seva() -> None:
     ("regla", "grups", "places"),
     [
         # La prèvia de 1a de 2026-27, tal com és al PDF, amb l'errada i tot. El
-        # jugador del club organitzador entra a la final sense passar pels grups,
-        # però és la vuitena plaça de la ronda (2 grups de 4).
+        # jugador del club organitzador entra a la final sense passar pels grups
+        # i no és cap plaça d'aquesta fase: la projecció talla per aquest número.
         (
             "Es classificaran per a la prèvia, e primer de cada grup, el millor segon "
             "i Melchor Martín del club organitzador .",
             6,
-            8,
-        ),
-        ("el primer de cada grup, el millor segon i Melchor Martín del club.", 6, 8),
-        ("el primer de cada grup, els dos millors segons i Manuel Bonaluque", 5, 8),
-        (
-            "el primer de cada grup i el millor segon i Albert Gómez Ametller",
-            5,
             7,
         ),
+        ("el primer de cada grup, els dos millors segons i Manuel Bonaluque", 5, 7),
+        ("el primer de cada grup i el millor segon i Albert Gómez Ametller", 5, 6),
         ("el primer de cada grup i els quatre millors segons.", 14, 18),
         ("els primers de cada grup i els set millors segons", 11, 18),
         ("els dos primers de cada grup", 4, 8),
@@ -83,4 +78,6 @@ def test_el_pdf_de_tres_bandes_no_casa_amb_el_quadre_de_la_mateixa_divisio() -> 
     assert not casa_amb_fase(titol, "2A DIVISIÓ", "PRE-PRÈVIA", "QUADRE 47/2 - 2A DIVISIÓ")
     quadre = "Pre-Prèvia Q 47/2 2a Divisió"
     assert casa_amb_fase(quadre, "2A DIVISIÓ", "PRE-PRÈVIA", "QUADRE 47/2 - 2A DIVISIÓ")
-    assert not casa_amb_fase(quadre, "2A DIVISIÓ", "PRE-PRÈVIA", "TRES BANDES INDIVIDUAL - 2A DIVISIÓ")
+    assert not casa_amb_fase(
+        quadre, "2A DIVISIÓ", "PRE-PRÈVIA", "TRES BANDES INDIVIDUAL - 2A DIVISIÓ"
+    )
