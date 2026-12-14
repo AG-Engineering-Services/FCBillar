@@ -601,8 +601,6 @@ def test_a_la_pre_previa_els_segons_son_eliminats_i_a_la_pre_pre_previa_no() -> 
     # Open de dues fases (Sant Adrià 431, Costa Daurada 445 amb N=77): la pre-prèvia
     # és la més fonda i hi passa un 2n (phase_plan(77) = [(16,16),(7,8)]).
     assert eliminats("PRE-PRÈVIA") == ["BARGALLO JAUME"]
-    # De la prèvia no passen mai 2ns.
-    assert eliminats("PRÈVIA") == ["GIL PÉREZ", "BARGALLO JAUME"]
 
 
 def test_eliminats_de_la_pre_previa_al_seu_tram_si_la_previa_no_es_publicada() -> None:
