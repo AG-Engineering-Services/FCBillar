@@ -91,11 +91,11 @@ def conn(tmp_path) -> sqlite3.Connection:
     return c
 
 
-def _fase(c, fase_id, nom, ordre, regla=None, places=None):
+def _fase(c, fase_id, nom, ordre, regla=None, places=None, tipus="grups"):
     c.execute(
         "INSERT INTO torneig_fases (id, torneig_id, fase_id_extern, nom, tipus, ordre, regla, places) "
-        "VALUES (?, 1, ?, ?, 'grups', ?, ?, ?)",
-        (fase_id, 800 + fase_id, nom, ordre, regla, places),
+        "VALUES (?, 1, ?, ?, ?, ?, ?, ?)",
+        (fase_id, 800 + fase_id, nom, tipus, ordre, regla, places),
     )
 
 
@@ -319,3 +319,25 @@ def test_no_es_projecta_una_final_si_la_seguent_real_es_una_altra(conn) -> None:
 def test_semifinals_no_es_la_final() -> None:
     assert PR.ronda_de_fase("SEMIFINALS") is None
     assert PR.ronda_de_fase("FASE VUITENS") is None
+
+
+def test_una_fase_final_ja_llistada_no_impedeix_projectar_la_previa(conn) -> None:
+    """El portal llista les fases per endavant: la FASE FINAL hi és abans que la PRÈVIA."""
+    _fase(conn, 1, "PRE-PRÈVIA", 1, regla="els primers de cada grup", places=6)
+    _membres(conn, 1, 18)
+    _fase(conn, 3, "FASE FINAL", 3)
+    assert projecta_ronda_seguent(conn, 1)["estat"] == "projectada"
+
+
+def test_els_quarts_buits_del_portal_no_impedeixen_retirar_la_projeccio(conn) -> None:
+    """Al 3159 hi ha QUARTS, SEMIFINALS i FINAL sense jugadors des del principi."""
+    _fase(conn, 1, "PRE-PRÈVIA", 1, regla="els primers de cada grup", places=6)
+    _membres(conn, 1, 18)
+    _fase(conn, 4, "QUARTS", 4, tipus="ko")
+    _fase(conn, 5, "SEMIFINALS", 5, tipus="ko")
+    assert projecta_ronda_seguent(conn, 1)["estat"] == "projectada"
+
+    _fase(conn, 2, "PRÈVIA", 2)
+    _membres(conn, 2, 6)
+    assert projecta_ronda_seguent(conn, 1)["retirades"] == 6
+    assert conn.execute("SELECT COUNT(*) FROM torneig_ronda_projectada").fetchone()[0] == 0

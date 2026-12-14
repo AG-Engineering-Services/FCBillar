@@ -890,22 +890,32 @@ def projecta_ronda_seguent(conn: sqlite3.Connection, torneig_id: int) -> dict:
     ).fetchall()
 
     # La seqüència de noms és fixa (PRE-PRÈVIA, PRÈVIA, FINAL) però la real no ho
-    # és: moltes PRÈVIA no acaben a la FINAL sinó a QUALIFICACIÓ o a VUITENS. Si
-    # el portal ja té una fase posterior amb un altre nom, la ronda següent és
-    # aquella i no la que diria la llista: no es projecta res que no se sap.
+    # és: moltes PRÈVIA no acaben a la FINAL sinó a QUALIFICACIÓ. Si la fase de
+    # grups IMMEDIATAMENT posterior no és cap ronda de la llista, la ronda següent
+    # és aquella i no es projecta res que no se sap.
+    #
+    # Només la immediata, i només de grups. El portal llista les fases per
+    # endavant: al 3159 hi havia QUARTS, SEMIFINALS i FINAL buides des del
+    # principi, i mirant qualsevol fase posterior ni es projectava la PRÈVIA ni
+    # se'n retirava la projecció quan sortia el sorteig.
     totes = conn.execute(
-        "SELECT nom, ordre FROM torneig_fases WHERE torneig_id = ?", (torneig_id,)
+        "SELECT nom, ordre, tipus FROM torneig_fases WHERE torneig_id = ?", (torneig_id,)
     ).fetchall()
 
     def _seguent(nom_fase: str | None) -> str | None:
         ronda = PR.ronda_seguent(nom_fase or "")
         if ronda is None:
             return None
-        ordre = next((o for n, o in totes if n == nom_fase), None)
-        if ordre is not None and any(
-            o is not None and o > ordre and not PR.mateixa_ronda(n or "", ronda)
-            for n, o in totes
-        ):
+        ordre = next((o for n, o, _t in totes if n == nom_fase), None)
+        if ordre is None:
+            return ronda
+        posteriors = sorted(
+            (o, n, t) for n, o, t in totes if o is not None and o > ordre
+        )
+        if not posteriors:
+            return ronda
+        _o, nom_seguent, tipus_seguent = posteriors[0]
+        if tipus_seguent == "grups" and PR.ronda_de_fase(nom_seguent or "") is None:
             return None
         return ronda
 
