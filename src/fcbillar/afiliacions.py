@@ -199,9 +199,7 @@ def del_sorteig(repo, sorteig, temporada: str, modalitat: str) -> tuple[list[Afi
     return out, avisos
 
 
-def club_individual_per_nom(
-    conn: sqlite3.Connection, clau: Callable[[str], str]
-) -> dict[str, str]:
+def club_individual_per_nom(conn: sqlite3.Connection, clau: Callable[[str], str]) -> dict[str, str]:
     """El club amb què cadascú juga un torneig individual, per `clau(jugador)`.
 
     Primer el del sorteig del campionat (`afiliacions` INDIVIDUAL), de la
