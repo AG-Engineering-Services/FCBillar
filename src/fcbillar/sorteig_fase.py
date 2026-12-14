@@ -590,6 +590,11 @@ _RE_MILLORS = re.compile(
 _RE_EL_MILLOR = re.compile(r"\bel\s+millor\s+(primer|segon|tercer|quart)\b", re.IGNORECASE)
 
 
+#: «i Albert Gómez Ametller», «i Melchor Martín del club»: sense IGNORECASE, perquè
+#: «i els quatre millors» no és cap nom.
+_RE_CONVIDAT = re.compile(r"\bi\s+[A-ZÀ-ÝÇ][a-zà-ÿç]+")
+
+
 @dataclass(frozen=True)
 class Classificats:
     """Quants passen de ronda, segons la regla escrita al PDF.
@@ -606,6 +611,9 @@ class Classificats:
     per_grup: int
     millors: int = 0
     posicio_millors: int | None = None
+    #: Jugadors anomenats a la regla («i Manuel Bonaluque»): entren a la ronda
+    #: sense passar pels grups, però són places de la ronda igualment.
+    convidats: int = 0
 
     def places(self, n_grups: int) -> int:
         """Quantes places hi ha, amb aquest nombre de grups.
@@ -614,9 +622,11 @@ class Classificats:
         cada grup i els set millors segons»: 11 + 7 = 18. La de 2a té 14 grups i
         «el primer de cada grup i els quatre millors segons»: 14 + 4 = 18. La
         prèvia d'Honor té 4 grups i «els dos primers»: 8. Les tres xifres quadren
-        amb el que diu la federació.
+        amb el que diu la federació. Els jugadors nominals de la regla («el millor
+        segon i Manuel Bonaluque») compten: la final de 8 en té 7 dels grups i 1
+        d'anomenat.
         """
-        return self.per_grup * n_grups + self.millors
+        return self.per_grup * n_grups + self.millors + self.convidats
 
 
 def classificats(regla: str | None) -> Classificats | None:
@@ -644,7 +654,11 @@ def classificats(regla: str | None) -> Classificats | None:
     elif un is not None:
         millors = 1
         posicio = _POSICIONS.get(un.group(1).lower())
-    return Classificats(per_grup=per_grup, millors=millors, posicio_millors=posicio)
+    # Un nom propi després de «i» (en majúscula, a diferència de «i els…»).
+    convidats = len(_RE_CONVIDAT.findall(regla))
+    return Classificats(
+        per_grup=per_grup, millors=millors, posicio_millors=posicio, convidats=convidats
+    )
 
 
 def _norm_titol(s: str) -> str:
@@ -662,7 +676,17 @@ def _norm_titol(s: str) -> str:
     return f" {t.strip()} "
 
 
-def casa_amb_fase(titol: str, divisio_nom: str, fase_nom: str) -> bool:
+def _modalitat(s: str) -> str | None:
+    """«Tres bandes» o «Quadre 47/2», si el text en parla (el PDF diu «Q 47/2»)."""
+    t = _norm_titol(s)
+    if " Q 47 2 " in t or " QUADRE 47 2 " in t:
+        return "Q47"
+    if " 3 BANDES " in t or " TRES BANDES " in t:
+        return "3B"
+    return None
+
+
+def casa_amb_fase(titol: str, divisio_nom: str, fase_nom: str, torneig_nom: str = "") -> bool:
     """El títol d'un PDF de sorteig parla d'aquesta divisió i d'aquesta fase?
 
     Es demana que el títol contingui les dues coses. «Pre-Prèvies 3 bandes 1a
@@ -675,7 +699,15 @@ def casa_amb_fase(titol: str, divisio_nom: str, fase_nom: str) -> bool:
     prèvia, amb les places calculades amb els grups d'aquella: a la 1a de 2026-27
     hi van quedar 13 places on n'hi ha 7. Per això el nom de la fase no pot venir
     precedit d'un «PRE».
+
+    Si es dona `torneig_nom`, també ha de coincidir la modalitat: «2a Divisió» hi
+    és a Tres Bandes i a Quadre 47/2, i el PDF de Tres Bandes 2a s'havia desat a
+    l'open 3239 (Quadre 47/2 2a). Si el títol o el torneig no diuen la modalitat,
+    no es fa servir per descartar.
     """
+    mt, mf = _modalitat(titol), _modalitat(torneig_nom)
+    if mt and mf and mt != mf:
+        return False
     t = _norm_titol(titol)
     div = _norm_titol(divisio_nom).strip()
     fase = _norm_titol(fase_nom).strip()
@@ -822,7 +854,12 @@ def desa_regles(conn, client=None, temporada: str | None = None) -> tuple[int, l
             casades = [
                 f
                 for f in fases
-                if casa_amb_fase(sorteig.titol, _divisio(f["torneig"] or ""), f["nom"] or "")
+                if casa_amb_fase(
+                    sorteig.titol,
+                    _divisio(f["torneig"] or ""),
+                    f["nom"] or "",
+                    f["torneig"] or "",
+                )
             ]
             if not casades:
                 avisos.append(f"{sorteig.titol}: no sé a quina fase correspon")
