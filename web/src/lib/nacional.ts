@@ -53,17 +53,6 @@ export function divisioNacional(divisio: string): string {
 	return DIVISIONS[divisio] ?? divisio;
 }
 
-/** '2025-2026' -> '2025/26' */
-export function temporadaCurta(temporada: string): string {
-	const m = /^(\d{4})-(\d{4})$/.exec(temporada);
-	return m ? `${m[1]}/${m[2].slice(2)}` : temporada;
-}
-
-/** Tres decimals amb coma, com als PDF de la federació. */
-export function mitjanaNacional(mitjana: number | null): string {
-	return mitjana == null ? '—' : mitjana.toFixed(3).replace('.', ',');
-}
-
 export function resultatPartida(caramboles: number, rival: number): 'G' | 'E' | 'P' {
 	return caramboles > rival ? 'G' : caramboles < rival ? 'P' : 'E';
 }
