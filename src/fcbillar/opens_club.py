@@ -20,14 +20,16 @@ from __future__ import annotations
 
 import sqlite3
 
-# Valors de la FCB que volen dir "sense club" (no són noms de club).
-_NO_CLUB = {"CAP"}
+# Valors de la FCB que volen dir "sense club" (no són noms de club). El buit hi
+# entra per això mateix: no dir res tampoc és un club. «Independent» no hi és: la
+# classificació d'un open el mostra tal com el publica la federació.
+NO_CLUB = {"CAP", ""}
 
 
 def real_club(value: str | None) -> str | None:
     """El club tal com el publica la FCB, o None si allà no n'hi consta cap."""
     s = (value or "").strip()
-    return None if not s or s.upper() in _NO_CLUB else s
+    return None if not s or s.upper() in NO_CLUB else s
 
 
 def club_master(conn: sqlite3.Connection) -> dict[str, str]:

@@ -12,6 +12,8 @@ qui només juga la copa el té a `copa_encontres`.
 
 from __future__ import annotations
 
+import sqlite3
+
 import pytest
 
 from fcbillar import cloud_sync
@@ -115,3 +117,16 @@ def test_un_jugador_sense_fitxa_no_es_publica(entorn) -> None:
 
 def test_qui_nomes_juga_la_copa_te_el_club_de_l_encontre(entorn) -> None:
     assert _publicat(entorn)[("200", "2025-2026")] == "C.B.MOLLET"
+
+
+def test_independent_a_un_open_no_pren_el_club_de_la_lliga(entorn) -> None:
+    """NOGUÉS BLANCO: «Independent» als opens i 7 partides de lliga amb el C.B.LLINARS.
+
+    Els opens manen sobre la lliga, i «Independent» guanyava la temporada sencera.
+    """
+    db, _ = entorn
+    conn = sqlite3.connect(db)
+    conn.execute("UPDATE torneig_participants SET club_text = 'Independent' WHERE player_id = 1")
+    conn.commit()
+    conn.close()
+    assert _publicat(entorn)[("591", "2025-2026")] == "C.B.BANYOLES"

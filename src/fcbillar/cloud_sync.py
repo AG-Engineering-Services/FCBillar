@@ -23,7 +23,7 @@ from typing import NamedTuple
 from postgrest import ReturnMethod
 
 from fcbillar.config import PROJECT_ROOT, get_settings
-from fcbillar.opens_club import club_master, real_club
+from fcbillar.opens_club import NO_CLUB, club_master, real_club
 
 SCHEMA = "fcbillar"
 Progress = Callable[[str, str], None]
@@ -2552,7 +2552,7 @@ def publish_opens(
                 "posicio": r["posicio"],
                 "player_fcb_id": r["player_fcb_id"],
                 "jugador": _disp(r["jugador"]),
-                "club": r["club"],
+                "club": real_club(r["club"]),
                 "partides": r["partides"],
                 "punts": r["punts"],
                 "caramboles": r["caramboles"],
@@ -5624,12 +5624,14 @@ def publish_player_clubs(
     conn.row_factory = sqlite3.Row
     sb = get_client()
 
-    # «Cap» i «Independent» no són cap club: la classificació d'un individual els
-    # escriu a qui s'hi inscriu sense, i al final es descarten. Si entressin a la
-    # tria hi guanyarien i s'endurien la fila sencera, encara que el jugador hagi
-    # jugat tota la lliga amb un equip: 14 partides en tenia GUTIÉRREZ CONTRERAS,
-    # ARNOLD la 2025-2026 i no sortia de cap club.
-    _noclub = {"CAP", "INDEPENDENT", "INDEPENDIENT", ""}
+    # «Cap» i «Independent» no compten per triar el club de la temporada: la
+    # classificació d'un individual els escriu a qui s'hi inscriu sense, i com que
+    # els opens manen sobre la lliga, s'endurien la fila sencera encara que el
+    # jugador hagi jugat tota la lliga amb un equip: 14 partides en tenia
+    # GUTIÉRREZ CONTRERAS, ARNOLD la 2025-2026 i no sortia de cap club, i NOGUÉS
+    # BLANCO hauria perdut el C.B.LLINARS tres temporades. «Cap» és `NO_CLUB`, el
+    # mateix conjunt que fan servir les classificacions d'opens.
+    _noclub = NO_CLUB | {"INDEPENDENT", "INDEPENDIENT"}
 
     best: dict = {}  # (fcb, temp) -> (club, n)
     for r in conn.execute(
