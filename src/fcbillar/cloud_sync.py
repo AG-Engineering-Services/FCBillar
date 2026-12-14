@@ -23,7 +23,7 @@ from typing import NamedTuple
 from postgrest import ReturnMethod
 
 from fcbillar.config import PROJECT_ROOT, get_settings
-from fcbillar.opens_club import club_master, real_club
+from fcbillar.opens_club import NO_CLUB, club_master, real_club
 
 SCHEMA = "fcbillar"
 Progress = Callable[[str, str], None]
@@ -2551,7 +2551,7 @@ def publish_opens(
                 "posicio": r["posicio"],
                 "player_fcb_id": r["player_fcb_id"],
                 "jugador": _disp(r["jugador"]),
-                "club": r["club"],
+                "club": real_club(r["club"]),
                 "partides": r["partides"],
                 "punts": r["punts"],
                 "caramboles": r["caramboles"],
@@ -5588,12 +5588,13 @@ def publish_player_clubs(
     conn.row_factory = sqlite3.Row
     sb = get_client()
 
-    # «Cap» i «Independent» no són cap club: la classificació d'un individual els
-    # escriu a qui s'hi inscriu sense, i al final es descarten. Si entressin a la
+    # «Cap» no és cap club: la classificació d'un individual l'escriu a qui s'hi
+    # inscriu sense, i al final es descarta (és el mateix criteri que als rànquings
+    # d'opens: `opens_club.NO_CLUB`; «Independent» sí que compta com a club). Si entressin a la
     # tria hi guanyarien i s'endurien la fila sencera, encara que el jugador hagi
     # jugat tota la lliga amb un equip: 14 partides en tenia GUTIÉRREZ CONTRERAS,
     # ARNOLD la 2025-2026 i no sortia de cap club.
-    _noclub = {"CAP", "INDEPENDENT", "INDEPENDIENT", ""}
+    _noclub = NO_CLUB
 
     best: dict = {}  # (fcb, temp) -> (club, n)
     for r in conn.execute(
@@ -5861,7 +5862,7 @@ def publish_player_clubs(
         mc = canon.get(_club_key(r["club"]), _clean_club(r["club"]))
         r["club"] = final.get(mc, _resolve(mc))
 
-    # Filtra els "no club" (Cap / Independent / buit) que vinguin de les altres fonts.
+    # Filtra els "no club" (Cap / buit) que vinguin de les altres fonts.
     rows = [r for r in rows if (r["club"] or "").strip().upper() not in _noclub]
 
     n = _upsert(sb, "player_clubs", rows, "player_fcb_id,temporada", prog)
