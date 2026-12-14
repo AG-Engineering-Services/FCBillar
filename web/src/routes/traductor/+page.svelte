@@ -138,7 +138,7 @@
 </script>
 
 <div class="mb-4">
-	<h1 class="text-xl font-bold md:text-2xl">Traductor de vídeos</h1>
+	<h1 class="fcb-titol text-2xl font-bold leading-tight">Traductor de vídeos</h1>
 	<p class="text-sm text-slate-500 dark:text-slate-400">
 		Enganxa un vídeo de billar en coreà, vietnamita o turc i en tindràs la transcripció traduïda al
 		català i una veu en off catalana sobre el vídeo original. Els vídeos traduïts queden per a tothom.
@@ -213,7 +213,7 @@
 
 {#if cua.length}
 	<section class="mb-6">
-		<h2 class="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+		<h2 class="mb-2 text-lg font-bold">
 			Cua <span class="font-normal">· {cua.length}</span>
 		</h2>
 		<ul class="divide-y divide-slate-100 text-sm dark:divide-slate-800">

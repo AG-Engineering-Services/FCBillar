@@ -1,0 +1,39 @@
+/* Aspecte de Resultats Billar (DESIGN.md): el de les apps de resultats
+   esportius. Capçalera de drap, llistes i grups en targetes blanques, xifres
+   grans i gruixudes.
+
+   Els selectors porten `html` al davant i la classe repetida perquè guanyin
+   les utilitats de Tailwind, també les `dark:`, sense !important. */
+
+html .fcb-titol.fcb-titol {
+	font-size: 1.75rem;
+}
+
+html ul.fcb-llista.fcb-llista,
+html section.fcb-grup.fcb-grup {
+	background: #ffffff;
+	border: 1px solid var(--ag-rule);
+	border-radius: 8px;
+}
+html ul.fcb-llista.fcb-llista {
+	overflow: hidden;
+}
+html section.fcb-grup.fcb-grup {
+	padding: 0.25rem 0.75rem 0.5rem;
+}
+html.dark ul.fcb-llista.fcb-llista,
+html.dark section.fcb-grup.fcb-grup {
+	background: #1a1f1c;
+}
+html section.fcb-viu.fcb-viu {
+	border-color: var(--fcb-vermella);
+}
+
+html .fcb-fila .fcb-xifra {
+	font-size: 1rem;
+	font-weight: 700;
+}
+html .fcb-marcador.fcb-marcador {
+	font-size: 1.5rem;
+	font-weight: 800;
+}

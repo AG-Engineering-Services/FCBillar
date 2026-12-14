@@ -24,18 +24,18 @@
 {#if !files.length}
 	<p class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Encara no hi ha punts de cap club.</p>
 {:else}
-	<p class="mb-2 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+	<p class="mb-2 text-xs leading-snug text-slate-500 dark:text-slate-400">
 		A cada open, cada club suma els punts d'open (article XVII del reglament) {tots ? 'de tots els seus jugadors' : `dels seus ${maxim} millors jugadors`}{temporada ? `, i la classificació general compta els ${opens.length} opens de la ronda triada al selector, els mateixos que el rànquing de jugadors` : ''}.
 		<em>Per inscrit</em> divideix els punts de tots els inscrits, també els que no sumen, pel nombre d'inscripcions.
 		{#if enJoc}L'open en curs hi compta amb la classificació provisional: els punts dels jugadors encara en joc (<span class="text-amber-600 dark:text-amber-400">*</span>) canvien a cada ronda.{/if}
 	</p>
-	<div class="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
+	<div class="mb-2 flex flex-wrap items-center gap-2 text-xs">
 		<span id="clubs-maxim" class="font-medium text-slate-600 dark:text-slate-300">Sumen per club:</span>
-		<div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5" role="group" aria-labelledby="clubs-maxim">
+		<div class="flex border-b border-slate-300 dark:border-slate-700" role="group" aria-labelledby="clubs-maxim">
 			{#each OPCIONS as n (n)}
 				<button
 					type="button"
-					class="min-h-11 min-w-11 rounded-md px-2 text-xs font-medium {maxim === n ? 'bg-white dark:bg-slate-700 shadow-sm' : 'text-slate-500 dark:text-slate-400'}"
+					class="-mb-px min-h-11 min-w-11 border-b-2 px-2 text-sm {maxim === n ? 'border-sky-600 font-semibold text-slate-900 dark:border-sky-400 dark:text-slate-100' : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'}"
 					aria-pressed={maxim === n}
 					onclick={() => (maxim = n)}>{n === Infinity ? 'Tots' : n}</button
 				>
@@ -43,19 +43,19 @@
 		</div>
 	</div>
 	<div class="overflow-hidden rounded-xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800">
-		<div class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 px-3 py-1.5 text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+		<div class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
 			<span class="w-6 text-center">#</span>
 			<span class="flex-1">Club</span>
 			<span class="w-8 text-right" title="Inscripcions">Ins.</span>
 			<button
 				type="button"
-				class="min-h-11 w-14 text-right uppercase {ordre === 'inscrit' ? 'font-semibold text-sky-700 dark:text-sky-300' : ''}"
+				class="min-h-11 w-14 text-right {ordre === 'inscrit' ? 'font-semibold text-sky-700 dark:text-sky-300' : ''}"
 				aria-pressed={ordre === 'inscrit'}
 				onclick={() => (ordre = 'inscrit')}>Per ins.</button
 			>
 			<button
 				type="button"
-				class="min-h-11 w-14 text-right uppercase {ordre === 'punts' ? 'font-semibold text-sky-700 dark:text-sky-300' : ''}"
+				class="min-h-11 w-14 text-right {ordre === 'punts' ? 'font-semibold text-sky-700 dark:text-sky-300' : ''}"
 				aria-pressed={ordre === 'punts'}
 				onclick={() => (ordre = 'punts')}>Punts</button
 			>
@@ -93,8 +93,8 @@
 								{#each f.jugadors as j (j.nom)}
 									<li class="flex items-baseline gap-2">
 										<span class="min-w-0 flex-1 break-words">{j.nom}</span>
-										{#if temporada}<span class="shrink-0 text-2xs text-slate-500 dark:text-slate-400">{j.opens} {j.opens === 1 ? 'open' : 'opens'}</span>{/if}
-										{#if j.fora}<span class="shrink-0 text-2xs text-slate-500 dark:text-slate-400" title="Punts que no sumen: aquell open no era dels {maxim} millors del club">+{j.fora} no sumen</span>{/if}
+										{#if temporada}<span class="shrink-0 text-xs text-slate-500 dark:text-slate-400">{j.opens} {j.opens === 1 ? 'open' : 'opens'}</span>{/if}
+										{#if j.fora}<span class="shrink-0 text-xs text-slate-500 dark:text-slate-400" title="Punts que no sumen: aquell open no era dels {maxim} millors del club">+{j.fora} no sumen</span>{/if}
 										<span class="w-12 shrink-0 text-right font-semibold tabular-nums">{j.punts}{#if j.viu}<span class="text-amber-600 dark:text-amber-400">*</span>{/if}</span>
 									</li>
 								{/each}

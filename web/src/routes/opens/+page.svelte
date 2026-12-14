@@ -336,6 +336,14 @@
 		return `${active.label} · ${done}/${active.ko_matches.length}`;
 	}
 
+	// Pestanya subratllada, com a la resta de la web. Res de píndoles.
+	const pestanya = (actiu: boolean) =>
+		`-mb-px min-h-11 shrink-0 whitespace-nowrap border-b-2 px-2.5 text-sm ${
+			actiu
+				? 'border-sky-600 font-semibold text-slate-900 dark:border-sky-400 dark:text-slate-100'
+				: 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
+		}`;
+
 	onMount(async () => {
 		// Opens en directe (no bloqueja la resta si falla).
 		db
@@ -503,15 +511,12 @@
 	);
 </script>
 
-<!-- Opens EN DIRECTE: targetes destacades quan n'hi ha en curs -->
+<!-- Opens en directe: targetes destacades quan n'hi ha en curs -->
 {#if liveOpens.length}
 	<section class="mb-4">
 		<div class="mb-1.5 flex items-center gap-1.5">
-			<span class="relative flex h-2 w-2" aria-hidden="true">
-				<span class="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 motion-safe:animate-ping"></span>
-				<span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
-			</span>
-			<h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">En directe</h2>
+			<span class="h-2 w-2 rounded-full bg-red-600 dark:bg-red-400" aria-hidden="true"></span>
+			<h2 class="text-lg font-bold">En directe</h2>
 		</div>
 		<div class="grid gap-2 sm:grid-cols-2">
 			{#each liveOpens as r (r.fcb_division_id)}
@@ -523,39 +528,24 @@
 						<div class="min-w-0 text-sm font-semibold leading-tight">{r.name}</div>
 						<div class="flex shrink-0 items-center gap-1">
 							{#if r.payload_json?.projected}
-								<span class="rounded bg-amber-100 dark:bg-amber-900/40 px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">projecció</span>
+								<span class="text-xs font-semibold text-amber-700 dark:text-amber-300">projecció</span>
 							{/if}
 							{#if r.modality}
-								<span class="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{r.modality}</span>
+								<span class="text-xs text-slate-500 dark:text-slate-400">{r.modality}</span>
 							{/if}
 						</div>
 					</div>
-					<div class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{liveSummary(r)}</div>
+					<div class="mt-1 text-xs text-slate-500 dark:text-slate-400">{liveSummary(r)}</div>
 				</a>
 			{/each}
 		</div>
 	</section>
 {/if}
 
-<div class="mb-3 inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-sm">
-	<button
-		type="button"
-		onclick={() => (cat = 'opens')}
-		aria-pressed={cat === 'opens'}
-		class="min-h-11 rounded-md px-3 py-1 font-medium {cat === 'opens' ? 'bg-white dark:bg-slate-700 shadow-sm' : 'text-slate-500 dark:text-slate-400'}"
-		>Opens</button>
-	<button
-		type="button"
-		onclick={() => (cat = 'ranking')}
-		aria-pressed={cat === 'ranking'}
-		class="min-h-11 rounded-md px-3 py-1 font-medium {cat === 'ranking' ? 'bg-white dark:bg-slate-700 shadow-sm' : 'text-slate-500 dark:text-slate-400'}"
-		>Rànquing</button>
-	<button
-		type="button"
-		onclick={() => (cat = 'clubs')}
-		aria-pressed={cat === 'clubs'}
-		class="min-h-11 rounded-md px-3 py-1 font-medium {cat === 'clubs' ? 'bg-white dark:bg-slate-700 shadow-sm' : 'text-slate-500 dark:text-slate-400'}"
-		>Clubs</button>
+<div class="mb-3 flex overflow-x-auto overflow-y-hidden border-b border-slate-300 dark:border-slate-700">
+	<button type="button" onclick={() => (cat = 'opens')} aria-pressed={cat === 'opens'} class={pestanya(cat === 'opens')}>Opens</button>
+	<button type="button" onclick={() => (cat = 'ranking')} aria-pressed={cat === 'ranking'} class={pestanya(cat === 'ranking')}>Rànquing</button>
+	<button type="button" onclick={() => (cat = 'clubs')} aria-pressed={cat === 'clubs'} class={pestanya(cat === 'clubs')}>Clubs</button>
 </div>
 
 {#if cat === 'opens' && seasons.length > 1}
@@ -596,23 +586,17 @@
 		<p class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Sense rànquing d'opens.</p>
 	{:else}
 		{#if isCalc}
-				<div class="mb-3 flex items-start gap-2 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-[11px] leading-snug text-amber-800 dark:text-amber-300">
-					<span class="mt-0.5 shrink-0" aria-hidden="true">⚠</span>
-					<span>
-						Rànquing <strong>calculat</strong>, <strong>no oficial</strong>: inclou <strong>{liveCD?.name}</strong> en directe amb els punts de la classificació provisional (els qui encara juguen, segons l'ordre de la darrera fase acabada). Els qui no el disputen hi tenen 0. Pot contenir errors fins que l'open sigui definitiu.
-					</span>
-				</div>
+				<p class="mb-3 max-w-prose text-xs leading-snug text-slate-600 dark:text-slate-300">
+					<strong class="text-amber-700 dark:text-amber-300">Rànquing calculat, no oficial.</strong> Inclou <strong>{liveCD?.name}</strong> en directe amb els punts de la classificació provisional (els qui encara juguen, segons l'ordre de la darrera fase acabada). Els qui no el disputen hi tenen 0. Pot contenir errors fins que l'open sigui definitiu.
+				</p>
 			{:else if rondaProvisional}
-				<div class="mb-3 flex items-start gap-2 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-[11px] leading-snug text-amber-800 dark:text-amber-300">
-					<span class="mt-0.5 shrink-0" aria-hidden="true">⚠</span>
-					<span>
-						Rànquing <strong>provisional</strong>: inclou <strong>{rondaInfo?.ronda_nom}</strong> amb els punts de la seva <strong>classificació final</strong>. La federació encara no n'ha actualitzat el rànquing oficial; subjecte a canvis (penalitzacions per incompareixença, desempats) quan es publiqui.
-					</span>
-				</div>
+				<p class="mb-3 max-w-prose text-xs leading-snug text-slate-600 dark:text-slate-300">
+					<strong class="text-amber-700 dark:text-amber-300">Rànquing provisional.</strong> Inclou <strong>{rondaInfo?.ronda_nom}</strong> amb els punts de la seva <strong>classificació final</strong>. La federació encara no n'ha actualitzat el rànquing oficial; subjecte a canvis (penalitzacions per incompareixença, desempats) quan es publiqui.
+				</p>
 			{/if}
 			{@render selectorRonda()}
 		<div class="overflow-hidden rounded-xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800">
-			<div class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 px-3 py-1.5 text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+			<div class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 px-3 py-1.5 text-xs text-slate-500 dark:text-slate-400">
 				<span class="w-6 text-center">#</span>
 				<span class="flex-1">Jugador</span>
 				<span class="w-7 text-center">Op.</span>
@@ -626,8 +610,8 @@
 							<span class="w-6 shrink-0 text-center text-sm font-semibold tabular-nums {r.posicio === 1 ? 'text-slate-900 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400'}">{r.posicio}</span>
 							<div class="min-w-0 flex-1">
 								<a href="/jugador/{r.player_fcb_id}" class="block truncate text-sm font-medium leading-tight active:underline">{r.jugador}</a>
-								{#if r.club}<div class="truncate text-[11px] text-slate-500 dark:text-slate-400">{r.club}</div>{/if}
-								{#if r._proj}<div class="truncate text-[11px] font-medium text-amber-700 dark:text-amber-400">En joc · punts projectats</div>{/if}
+								{#if r.club}<div class="truncate text-xs text-slate-500 dark:text-slate-400">{r.club}</div>{/if}
+								{#if r._proj}<div class="truncate text-xs font-medium text-amber-700 dark:text-amber-400">En joc · punts projectats</div>{/if}
 							</div>
 							<span class="w-7 shrink-0 text-center text-xs tabular-nums text-slate-500 dark:text-slate-400">{r.opens_jugats}</span>
 							<div
@@ -636,7 +620,7 @@
 							>
 								<div class="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">{mitjanaOf(r.player_fcb_id)}</div>
 								{#if posicio3bOf(r.player_fcb_id)}
-									<div class="font-mono text-2xs tabular-nums text-slate-500 dark:text-slate-400">{posicio3bOf(r.player_fcb_id)}</div>
+									<div class="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">{posicio3bOf(r.player_fcb_id)}</div>
 								{/if}
 							</div>
 							<button
@@ -647,13 +631,13 @@
 								class="flex min-h-11 w-12 shrink-0 items-center justify-end gap-0.5 font-mono text-sm font-bold tabular-nums"
 							>
 								{r.punts}
-								<span aria-hidden="true" class="text-2xs text-slate-500 dark:text-slate-400">{expandedPlayer === r.player_fcb_id ? '▴' : '▾'}</span>
+								<span aria-hidden="true" class="text-xs text-slate-500 dark:text-slate-400">{expandedPlayer === r.player_fcb_id ? '▴' : '▾'}</span>
 							</button>
 						</div>
 						{#if expandedPlayer === r.player_fcb_id && r.detall?.length}
 							<div class="space-y-0.5 bg-slate-50 dark:bg-slate-800/50 px-3 pb-2 pl-11 pt-1">
 								{#each r.detall as d}
-									<div class="flex items-center justify-between gap-2 text-[11px] {d.pos || d.penal || d.absent || d.punts ? '' : 'opacity-50'}">
+									<div class="flex items-center justify-between gap-2 text-xs {d.pos || d.penal || d.absent || d.punts ? '' : 'opacity-50'}">
 										<span class="min-w-0 truncate {d.penal ? 'font-medium text-red-500 dark:text-red-400' : d.prov ? 'font-medium text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}">
 											{d.open}{d.temp ? ` ${d.temp}` : ''} · {d.penal
 												? 'no presentat'
@@ -674,7 +658,7 @@
 				{/each}
 			</ul>
 		</div>
-		<p class="px-1 py-2 text-center text-2xs text-slate-500 dark:text-slate-400">Rànquing Català d'Opens 3 Bandes · suma dels 5 darrers opens (Art. XVIII). <strong>Op.</strong> = opens jugats. <strong>3B</strong> = mitjana general i posició al rànquing vigent de 3 bandes{rank3bLabel ? ` (${rank3bLabel})` : ''}.{isCalc ? ' Ronda CALCULADA: els 4 darrers opens acabats + l’open en curs amb punts provisionals en directe. Punts projectats: qui encara és al quadre hi té els punts del lloc que li dona l’ordre de sembra; canvien a cada ronda.' : rondaProvisional ? ' Ronda PROVISIONAL: punts de la classificació final del darrer open, pendent que la federació actualitzi el rànquing oficial.' : ''}</p>
+		<p class="px-1 py-2 text-center text-xs text-slate-500 dark:text-slate-400">Rànquing Català d'Opens 3 Bandes · suma dels 5 darrers opens (Art. XVIII). <strong>Op.</strong> = opens jugats. <strong>3B</strong> = mitjana general i posició al rànquing vigent de 3 bandes{rank3bLabel ? ` (${rank3bLabel})` : ''}.{isCalc ? ' Ronda CALCULADA: els 4 darrers opens acabats + l’open en curs amb punts provisionals en directe. Punts projectats: qui encara és al quadre hi té els punts del lloc que li dona l’ordre de sembra; canvien a cada ronda.' : rondaProvisional ? ' Ronda PROVISIONAL: punts de la classificació final del darrer open, pendent que la federació actualitzi el rànquing oficial.' : ''}</p>
 	{/if}
 {:else if filtered.length === 0}
 	<p class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Cap open.</p>
@@ -689,7 +673,7 @@
 			</li>
 		{/each}
 	</ul>
-	<p class="px-1 py-3 text-center text-[11px] text-slate-500 dark:text-slate-400">
+	<p class="px-1 py-3 text-center text-xs text-slate-500 dark:text-slate-400">
 		{filtered.length} opens
 	</p>
 {/if}
@@ -700,7 +684,7 @@
 		type="button"
 		onclick={() => (showAdmin = !showAdmin)}
 		aria-expanded={showAdmin}
-		class="min-h-11 text-[11px] text-slate-500 dark:text-slate-400 active:underline"
+		class="min-h-11 text-xs text-slate-500 dark:text-slate-400 active:underline"
 	>
 		<span aria-hidden="true">{showAdmin ? '▾' : '▸'}</span> Admin · generar open des del rànquing inicial
 	</button>
@@ -709,7 +693,7 @@
 			onsubmit={submitProjection}
 			class="mt-2 space-y-3 rounded-xl bg-slate-50 dark:bg-slate-900 p-3 text-sm ring-1 ring-slate-200 dark:ring-slate-800"
 		>
-			<p class="text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+			<p class="text-xs leading-snug text-slate-500 dark:text-slate-400">
 				Puja el PDF <strong>«RÀNQUING INICIAL»</strong> d'un open. Es generaran
 				automàticament els grups de totes les fases i apareixerà a
 				<strong>«En directe»</strong> com a <em>projecció</em> (no oficial) fins que
@@ -751,7 +735,7 @@
 				{uploadState === 'sending' ? 'Enviant…' : 'Genera la projecció'}
 			</button>
 			{#if uploadMsg}
-				<p role="status" class="text-[11px] {uploadState === 'ok' ? 'text-emerald-600 dark:text-emerald-400' : uploadState === 'sending' ? 'text-slate-500 dark:text-slate-400' : 'text-red-600 dark:text-red-400'}">
+				<p role="status" class="text-xs {uploadState === 'ok' ? 'text-emerald-600 dark:text-emerald-400' : uploadState === 'sending' ? 'text-slate-500 dark:text-slate-400' : 'text-red-600 dark:text-red-400'}">
 					{uploadMsg}
 				</p>
 			{/if}
@@ -767,9 +751,9 @@
 			<div class="min-w-0 text-center">
 				<div class="flex items-center justify-center gap-1.5 text-xs font-semibold">
 						<span class="truncate">Fins a {isCalc ? (liveCD?.name ?? '') : (rondaInfo?.ronda_nom ?? '')}</span>
-						{#if isCalc}<span class="shrink-0 rounded bg-white/25 px-1 py-0.5 text-2xs font-bold uppercase tracking-wider">calculat</span>{:else if rondaProvisional}<span class="shrink-0 rounded bg-white/25 px-1 py-0.5 text-2xs font-bold uppercase tracking-wider">provisional</span>{/if}
+						{#if isCalc}<span class="shrink-0 text-xs font-semibold opacity-90">calculat</span>{:else if rondaProvisional}<span class="shrink-0 text-xs font-semibold opacity-90">provisional</span>{/if}
 					</div>
-				<div class="text-2xs {amber ? 'text-amber-100' : 'text-slate-300'}">{isCalc ? 'en directe · calculat' : `${rondaInfo?.ronda_temp ?? ''} · ronda ${ronda}/${rondes.length}${rondaProvisional ? ' · provisional' : ''}`}</div>
+				<div class="text-xs {amber ? 'text-amber-100' : 'text-slate-300'}">{isCalc ? 'en directe · calculat' : `${rondaInfo?.ronda_temp ?? ''} · ronda ${ronda}/${rondes.length}${rondaProvisional ? ' · provisional' : ''}`}</div>
 			</div>
 			<button type="button" onclick={() => stepRonda(1)} class="min-h-11 min-w-11 rounded px-3 py-1 text-lg active:bg-slate-700" aria-label="Ronda següent">›</button>
 		</div>

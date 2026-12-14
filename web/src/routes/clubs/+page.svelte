@@ -119,12 +119,20 @@
 	function short(name: string): string {
 		return name.replace(/^(C\.?B\.?|B\.?C\.?|S\.?B\.?)\s*/i, '').trim() || name;
 	}
+
+	// Pestanya subratllada, com a la resta de la web. Res de píndoles.
+	const pestanya = (actiu: boolean) =>
+		`-mb-px min-h-11 shrink-0 whitespace-nowrap border-b-2 px-2.5 text-sm ${
+			actiu
+				? 'border-sky-600 font-semibold text-slate-900 dark:border-sky-400 dark:text-slate-100'
+				: 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
+		}`;
 </script>
 
-<svelte:head><title>Anàlisi de Clubs · FCBillar</title></svelte:head>
+<svelte:head><title>Anàlisi de Clubs · Resultats Billar</title></svelte:head>
 
 <div class="mb-3">
-	<h1 class="text-lg font-bold leading-tight md:text-xl">Anàlisi de Clubs</h1>
+	<h1 class="fcb-titol text-2xl font-bold leading-tight">Anàlisi de Clubs</h1>
 	<p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
 		Índex de qualitat a partir del <strong>nivell</strong> dels jugadors (percentil de la seva
 		posició al rànquing, comparable entre modalitats). Cada club té dos eixos: <strong>Potència</strong>
@@ -134,24 +142,10 @@
 </div>
 
 <div class="mb-4 space-y-3 rounded-xl bg-white p-3 ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
-	<div class="flex flex-wrap gap-1.5">
-		<button
-			type="button"
-			onclick={() => pickMod('global')}
-			aria-pressed={selMod === 'global'}
-			class="min-h-11 rounded-sm px-3 py-1 text-sm font-medium {selMod === 'global'
-				? 'bg-sky-600 text-white dark:bg-sky-500 dark:text-slate-900'
-				: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}">Global</button
-		>
+	<div class="flex overflow-x-auto overflow-y-hidden border-b border-slate-300 dark:border-slate-700">
+		<button type="button" onclick={() => pickMod('global')} aria-pressed={selMod === 'global'} class={pestanya(selMod === 'global')}>Global</button>
 		{#each modalitats as m}
-			<button
-				type="button"
-				onclick={() => pickMod(m.codi_fcb)}
-				aria-pressed={selMod === m.codi_fcb}
-				class="min-h-11 rounded-sm px-3 py-1 text-sm font-medium {selMod === m.codi_fcb
-					? 'bg-sky-600 text-white dark:bg-sky-500 dark:text-slate-900'
-					: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}">{m.nom}</button
-			>
+			<button type="button" onclick={() => pickMod(m.codi_fcb)} aria-pressed={selMod === m.codi_fcb} class={pestanya(selMod === m.codi_fcb)}>{m.nom}</button>
 		{/each}
 	</div>
 	<div class="grid gap-3 sm:grid-cols-2">
@@ -178,12 +172,12 @@
 {:else if !clubs.length}
 	<p class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Sense dades per a aquesta modalitat.</p>
 {:else}
-	<div class="mb-1 px-0.5 text-2xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+	<div class="mb-1 px-0.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
 		{modLabel} · {clubs.length} clubs · {fieldSize} jugadors al camp
 	</div>
 	<div class="mb-4 rounded-xl bg-white p-2 ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
 		<ClubScatter {clubs} selected={selectedClub} onselect={(c) => (selectedClub = c)} />
-		<p class="px-1 pb-1 text-center text-[11px] text-slate-500 dark:text-slate-400">
+		<p class="px-1 pb-1 text-center text-xs text-slate-500 dark:text-slate-400">
 			Cada bombolla és un club (mida = jugadors rankejats). Toca'n una per veure'n la plantilla.
 		</p>
 	</div>
@@ -204,49 +198,49 @@
 						<div class="truncate text-sm font-semibold leading-tight">{short(c.club)}</div>
 						<div class="mt-1 flex items-center gap-2">
 							<div class="flex flex-1 items-center gap-1">
-								<span class="w-8 shrink-0 text-2xs font-medium text-emerald-600 dark:text-emerald-400">POT</span>
+								<span class="w-9 shrink-0 text-xs font-medium text-emerald-700 dark:text-emerald-400">Pot.</span>
 								<span class="h-1.5 flex-1 overflow-hidden rounded bg-slate-100 dark:bg-slate-800">
 									<span class="block h-full rounded bg-emerald-500" style="width:{c.potencia}%"></span>
 								</span>
-								<span class="w-7 shrink-0 text-right font-mono text-2xs tabular-nums text-slate-500 dark:text-slate-400">{c.potencia.toFixed(0)}</span>
+								<span class="w-7 shrink-0 text-right font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">{c.potencia.toFixed(0)}</span>
 							</div>
 							<div class="flex flex-1 items-center gap-1">
-								<span class="w-8 shrink-0 text-2xs font-medium text-sky-600 dark:text-sky-400">PROF</span>
+								<span class="w-9 shrink-0 text-xs font-medium text-sky-700 dark:text-sky-400">Prof.</span>
 								<span class="h-1.5 flex-1 overflow-hidden rounded bg-slate-100 dark:bg-slate-800">
 									<span class="block h-full rounded bg-sky-500" style="width:{c.depthScore}%"></span>
 								</span>
-								<span class="w-7 shrink-0 text-right font-mono text-2xs tabular-nums text-slate-500 dark:text-slate-400">{c.depthCount}</span>
+								<span class="w-7 shrink-0 text-right font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">{c.depthCount}</span>
 							</div>
 						</div>
 					</div>
 					<div class="shrink-0 text-right">
 						<div class="font-mono text-base font-bold tabular-nums leading-none">{c.cqi.toFixed(1)}</div>
-						<div class="text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">CQI · {c.n}j</div>
+						<div class="text-xs text-slate-500 dark:text-slate-400">CQI · {c.n}j</div>
 					</div>
 				</button>
 
 				{#if selectedClub === c.club}
 					<div class="border-t border-slate-100 bg-slate-50/60 px-3 py-2 dark:border-slate-800 dark:bg-slate-950/30">
 						<div class="mb-1.5 flex items-center justify-between">
-							<span class="text-2xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Plantilla · per nivell</span>
+							<span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Plantilla · per nivell</span>
 							{#if clubFcb.get(c.club)}
-								<a href="/club/{clubFcb.get(c.club)}" class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">Fitxa del club ↗</a>
+								<a href="/club/{clubFcb.get(c.club)}" class="text-xs font-medium text-emerald-600 dark:text-emerald-400">Fitxa del club ↗</a>
 							{/if}
 						</div>
 						<ul class="space-y-0.5">
 							{#each c.players.slice(0, 12) as p, pi (p.fcb_id)}
 								<li class="flex items-center gap-2 text-sm">
-									<span class="w-4 shrink-0 text-center text-2xs tabular-nums text-slate-500 dark:text-slate-400">{pi + 1}</span>
-									{#if pi < K}<span class="shrink-0 rounded bg-emerald-100 px-1 text-2xs font-bold text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">TOP{K}</span>{/if}
+									<span class="w-4 shrink-0 text-center text-xs tabular-nums text-slate-500 dark:text-slate-400">{pi + 1}</span>
+									{#if pi < K}<span class="shrink-0 text-xs font-semibold text-slate-500 dark:text-slate-400">Top {K}</span>{/if}
 									<a href="/jugador/{p.fcb_id}" class="min-w-0 flex-1 truncate active:underline">{p.nom}</a>
 									{#if selMod !== 'global' && p.mitjana != null}
-										<span class="shrink-0 font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{p.mitjana.toFixed(3)}</span>
+										<span class="shrink-0 font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">{p.mitjana.toFixed(3)}</span>
 									{/if}
 									<span class="w-8 shrink-0 text-right font-mono text-xs font-semibold tabular-nums">{p.nivell.toFixed(0)}</span>
 								</li>
 							{/each}
 							{#if c.players.length > 12}
-								<li class="pl-6 pt-0.5 text-[11px] text-slate-500 dark:text-slate-400">+{c.players.length - 12} més</li>
+								<li class="pl-6 pt-0.5 text-xs text-slate-500 dark:text-slate-400">+{c.players.length - 12} més</li>
 							{/if}
 						</ul>
 					</div>
@@ -255,7 +249,7 @@
 		{/each}
 	</ul>
 
-	<p class="mt-3 px-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+	<p class="mt-3 px-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
 		<strong>Nivell</strong> = percentil de la posició al rànquing (100 = primer). <strong>Potència</strong>
 		= mitjana dels {K} millors nivells. <strong>Profunditat</strong> = jugadors per damunt de la mediana
 		del camp (la barra n'és la massa relativa). <strong>CQI</strong> = {Math.round(w * 100)}%·Potència +

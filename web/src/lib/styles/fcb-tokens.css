@@ -1,0 +1,85 @@
+/* Identitat pròpia de Resultats Billar (DESIGN.md). Va després d'ag-tokens.css i en
+   sobreescriu només el que canvia, perquè la còpia sincronitzada dels estàndards
+   es pugui continuar refrescant sense perdre res.
+
+   Els colors són els de les tres boles de carambola: el drap és l'accent, la
+   groga marca el club i els seguits, i la vermella és només estat. */
+
+:root {
+	--ag-surface: #ffffff;
+	--ag-ground: #f2f3f0;
+	--ag-raised: #e7e9e5;
+	--ag-rule: #d5d9d3;
+	--ag-rule-strong: #b8beb9;
+	--ag-ink: #1b1f1c;
+	--ag-ink-soft: #3f443f;
+	--ag-ink-muted: #5e645f;
+
+	--ag-accent: #0f5c3a;
+	--ag-accent-hover: #0a4229;
+	--ag-accent-soft: #dcebe1;
+	--ag-accent-ink: #ffffff;
+	--ag-focus: #0f5c3a;
+
+	--fcb-groga: #f6ebc4;
+	--fcb-vermella: #b3261e;
+
+	--ag-font: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+	--ag-size-base: 15px;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) {
+		--ag-surface: #1b1f1c;
+		--ag-ground: #141715;
+		--ag-raised: #1f2420;
+		--ag-rule: #2e342f;
+		--ag-rule-strong: #4a514b;
+		--ag-ink: #e6e8e4;
+		--ag-ink-soft: #c3c8c2;
+		--ag-ink-muted: #9aa29c;
+		--ag-accent: #5fbf8f;
+		--ag-accent-hover: #7fd0a6;
+		--ag-accent-soft: #1d3a2b;
+		--ag-accent-ink: #0b1512;
+		--ag-focus: #5fbf8f;
+		--fcb-groga: #3a3220;
+		--fcb-vermella: #f0857d;
+	}
+}
+
+:root[data-theme='dark'] {
+	--ag-surface: #1b1f1c;
+	--ag-ground: #141715;
+	--ag-raised: #1f2420;
+	--ag-rule: #2e342f;
+	--ag-rule-strong: #4a514b;
+	--ag-ink: #e6e8e4;
+	--ag-ink-soft: #c3c8c2;
+	--ag-ink-muted: #9aa29c;
+	--ag-accent: #5fbf8f;
+	--ag-accent-hover: #7fd0a6;
+	--ag-accent-soft: #1d3a2b;
+	--ag-accent-ink: #0b1512;
+	--ag-focus: #5fbf8f;
+	--fcb-groga: #3a3220;
+	--fcb-vermella: #f0857d;
+}
+
+/* ag-tokens.css posa les xifres i les píndoles en monoespaiada, i no va dins de
+   cap capa: s'ha de corregir aquí, també fora de capa. La mono queda per a codis. */
+.ag-num,
+td.ag-num,
+.ag-data,
+.ag-pill {
+	font-family: var(--ag-font);
+}
+
+/* Etiqueta: majúscula inicial i pes, sense versaletes monoespaiades. */
+.ag-et {
+	font-family: var(--ag-font);
+	font-size: 0.8rem;
+	font-weight: 600;
+	text-transform: none;
+	letter-spacing: 0;
+}

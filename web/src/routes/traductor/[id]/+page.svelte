@@ -242,7 +242,7 @@
 	</p>
 {:else if v}
 	<header class="mb-3">
-		<h1 class="text-xl font-bold leading-tight md:text-2xl">{v.titol ?? v.video_id}</h1>
+		<h1 class="fcb-titol text-2xl font-bold leading-tight">{v.titol ?? v.video_id}</h1>
 		<p class="text-sm text-slate-500 dark:text-slate-400">
 			{v.canal ?? ''}{v.canal ? ' · ' : ''}Traduït del {nomIdioma.toLowerCase()} ·
 			<a href={v.url} target="_blank" rel="noopener" class="hover:underline">vídeo original ↗</a>
@@ -354,7 +354,7 @@
 
 		<section class="mt-6 lg:mt-0">
 			<div class="mb-2 flex items-center justify-between">
-				<h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+				<h2 class="text-lg font-bold">
 					Transcripció
 				</h2>
 				<label class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">

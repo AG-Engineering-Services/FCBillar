@@ -126,6 +126,13 @@
 		}
 		partidesCache = { ...partidesCache, [encId]: data ?? [] };
 	}
+	// Pestanya subratllada, com a la resta de la web: res de píndoles.
+	const pestanya = (actiu: boolean) =>
+		`-mb-px min-h-11 shrink-0 whitespace-nowrap border-b-2 px-2.5 text-sm ${
+			actiu
+				? 'border-sky-600 font-semibold text-slate-900 dark:border-sky-400 dark:text-slate-100'
+				: 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
+		}`;
 </script>
 
 {#if error}
@@ -139,19 +146,9 @@
 {:else if phases.length === 0}
 	<p class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Sense classificacions de copa.</p>
 {:else}
-	<div class="mb-3 inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-sm">
-		<button
-			type="button"
-			onclick={() => (mode = 'equips')}
-			aria-pressed={mode === 'equips'}
-			class="min-h-11 rounded-md px-3 py-1 font-medium {mode === 'equips' ? 'bg-white dark:bg-slate-700 shadow-sm' : 'text-slate-500 dark:text-slate-400'}"
-			>Equips</button>
-		<button
-			type="button"
-			onclick={() => (mode = 'jugadors')}
-			aria-pressed={mode === 'jugadors'}
-			class="min-h-11 rounded-md px-3 py-1 font-medium {mode === 'jugadors' ? 'bg-white dark:bg-slate-700 shadow-sm' : 'text-slate-500 dark:text-slate-400'}"
-			>Jugadors</button>
+	<div class="mb-3 flex overflow-x-auto overflow-y-hidden border-b border-slate-300 dark:border-slate-700">
+		<button type="button" onclick={() => (mode = 'equips')} aria-pressed={mode === 'equips'} class={pestanya(mode === 'equips')}>Equips</button>
+		<button type="button" onclick={() => (mode = 'jugadors')} aria-pressed={mode === 'jugadors'} class={pestanya(mode === 'jugadors')}>Jugadors</button>
 	</div>
 
 	<input
@@ -165,10 +162,10 @@
 	{#if mode === 'jugadors'}
 		<!-- Rànquing de tota la competició -->
 		<section class="mb-4 overflow-hidden rounded-xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800">
-			<header class="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+			<header class="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
 				Rànquing de la Copa · {compPlayers.length} jugadors
 			</header>
-			<div class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 px-3 py-1.5 text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+			<div class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 px-3 py-1.5 text-xs text-slate-500 dark:text-slate-400">
 				<span class="w-6 text-center">#</span>
 				<span class="flex-1">Jugador</span>
 				<span class="w-6 text-center">PJ</span>
@@ -188,15 +185,13 @@
 			</ul>
 		</section>
 	{:else}
-		<div class="-mx-3 mb-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">
+		<div class="mb-3 flex overflow-x-auto overflow-y-hidden border-b border-slate-300 dark:border-slate-700">
 			{#each phases as f}
 				<button
 					type="button"
 					onclick={() => (selJornada = f.jornada)}
 					aria-pressed={f.jornada === selJornada}
-					class="min-h-11 shrink-0 rounded-sm px-3.5 py-1.5 text-sm font-medium {f.jornada === selJornada
-						? 'bg-sky-600 text-white dark:bg-sky-500 dark:text-slate-900'
-						: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-slate-800'}">{f.nom}</button>
+					class={pestanya(f.jornada === selJornada)}>{f.nom}</button>
 			{/each}
 		</div>
 
@@ -206,15 +201,15 @@
 				type="button"
 				onclick={() => toggle(g.grup_id)}
 				aria-expanded={!collapsed.has(g.grup_id)}
-				class="flex min-h-11 w-full items-center gap-2 bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"
+				class="flex min-h-11 w-full items-center gap-2 bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-left text-xs font-semibold text-slate-500 dark:text-slate-400"
 			>
 				<span class="flex-1">{g.grup_nom ?? 'Grup'}</span>
-				<span class="font-normal normal-case text-slate-500 dark:text-slate-400">{count(g.grup_id)} {mode}</span>
+				<span class="font-normal text-slate-500 dark:text-slate-400">{count(g.grup_id)} {mode}</span>
 				<span aria-hidden="true" class="text-slate-500 dark:text-slate-400 transition-transform {collapsed.has(g.grup_id) ? '' : 'rotate-90'}">›</span>
 			</button>
 			{#if !collapsed.has(g.grup_id)}
 				{#if mode === 'equips'}
-					<div class="flex items-center gap-2 border-y border-slate-100 dark:border-slate-800 px-3 py-1.5 text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+					<div class="flex items-center gap-2 border-y border-slate-100 dark:border-slate-800 px-3 py-1.5 text-xs text-slate-500 dark:text-slate-400">
 						<span class="w-5 text-center">#</span>
 						<span class="flex-1">Equip</span>
 						<span class="w-12 text-right">Mitj.</span>
@@ -231,7 +226,7 @@
 						{/each}
 					</ul>
 				{:else}
-					<div class="flex items-center gap-2 border-y border-slate-100 dark:border-slate-800 px-3 py-1.5 text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+					<div class="flex items-center gap-2 border-y border-slate-100 dark:border-slate-800 px-3 py-1.5 text-xs text-slate-500 dark:text-slate-400">
 						<span class="w-5 text-center">#</span>
 						<span class="flex-1">Jugador</span>
 						<span class="w-12 text-right">Mitj.</span>
@@ -263,17 +258,17 @@
 									{#if expandedEnc.has(e.encontre_id)}
 										<div class="border-t border-slate-100 dark:border-slate-800 px-2 py-1">
 											{#if partidesError[e.encontre_id]}
-												<p class="py-1 text-[11px] text-red-800 dark:text-red-300">
+												<p class="py-1 text-xs text-red-800 dark:text-red-300">
 													No s'han pogut carregar les partides.
 													<button type="button" onclick={() => carregaPartides(e.encontre_id)} class="min-h-11 font-semibold underline">Torna-ho a provar</button>
 												</p>
 											{:else if !partidesCache[e.encontre_id]}
-												<p class="py-1 text-[11px] text-slate-500 dark:text-slate-400">Carregant partides…</p>
+												<p class="py-1 text-xs text-slate-500 dark:text-slate-400">Carregant partides…</p>
 											{:else if partidesCache[e.encontre_id].length === 0}
-												<p class="py-1 text-[11px] text-slate-500 dark:text-slate-400">La federació encara no ha publicat el detall d'aquest encontre.</p>
+												<p class="py-1 text-xs text-slate-500 dark:text-slate-400">La federació encara no ha publicat el detall d'aquest encontre.</p>
 											{/if}
 											{#each partidesCache[e.encontre_id] ?? [] as p}
-												<div class="flex items-center gap-2 py-0.5 text-[11px]">
+												<div class="flex items-center gap-2 py-0.5 text-xs">
 													<span class="flex-1 truncate text-left">{p.jugador_local}</span>
 													<span class="shrink-0 font-mono tabular-nums">{p.caramboles_local}–{p.caramboles_visitant}</span>
 													<span class="flex-1 truncate text-right">{p.jugador_visitant}</span>

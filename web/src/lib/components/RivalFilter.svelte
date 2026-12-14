@@ -60,7 +60,7 @@
 </script>
 
 <div class="relative print:hidden">
-	<label for="{uid}-q" class="mb-1 block text-2xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</label>
+	<label for="{uid}-q" class="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</label>
 	<div class="relative">
 		<input
 			bind:this={input}
@@ -91,7 +91,7 @@
 				>×</button>
 		{/if}
 	</div>
-	<p id="{uid}-ajuda" class="mt-1 min-h-4 text-[11px] text-slate-500 dark:text-slate-400" aria-live="polite">
+	<p id="{uid}-ajuda" class="mt-1 min-h-4 text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
 		{#if pocs}Escriu almenys {MIN_LLETRES} lletres.{:else if capNom}Cap rival amb aquest nom a les seves partides.{/if}
 	</p>
 	{#if obert && suggeriments.length}
@@ -116,7 +116,7 @@
 						: ''}"
 				>
 					<span class="min-w-0 truncate">{r.nom}</span>
-					<span class="shrink-0 text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{r.partides} {r.partides === 1 ? 'partida' : 'partides'}</span>
+					<span class="shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400">{r.partides} {r.partides === 1 ? 'partida' : 'partides'}</span>
 				</li>
 			{/each}
 		</ul>

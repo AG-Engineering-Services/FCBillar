@@ -239,7 +239,7 @@
 			{:else if estat === 'cal-instal·lar'}
 				<p class="mt-2 text-slate-600 dark:text-slate-300">
 					A l'iPhone, els avisos només funcionen des de l'app instal·lada. A Safari, toca
-					<strong>Comparteix</strong> → <strong>Afegeix a la pantalla d'inici</strong>, obre FCBillar
+					<strong>Comparteix</strong> → <strong>Afegeix a la pantalla d'inici</strong>, obre Resultats Billar
 					des d'allà i torna a prémer la campana.
 				</p>
 			{:else if estat === 'no-suportat'}
@@ -248,7 +248,7 @@
 				</p>
 			{:else if estat === 'bloquejat'}
 				<p class="mt-2 text-slate-600 dark:text-slate-300">
-					Els avisos de FCBillar estan bloquejats en aquest dispositiu. Activa'ls a la configuració
+					Els avisos de Resultats Billar estan bloquejats en aquest dispositiu. Activa'ls a la configuració
 					de notificacions del telèfon (o del navegador) i torna-ho a provar.
 				</p>
 			{:else}

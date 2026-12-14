@@ -1,4 +1,6 @@
-/* Vesteix Tailwind amb els tokens d'AGenginyeria.
+/* Vesteix Tailwind amb els tokens d'AGenginyeria, amb la identitat pròpia de
+ * Resultats Billar a sobre (DESIGN.md i `src/lib/styles/fcb-tokens.css`): drap,
+ * bola groga i bola vermella.
  *
  * El marcatge de l'aplicació fa servir les rampes de Tailwind de la manera
  * habitual —`text-emerald-700 dark:text-emerald-400`—, o sigui que la manera de
@@ -10,10 +12,10 @@
  *   500-700   tinta i acció del mode clar
  *   800-950   fons del mode fosc i tintes pregones
  *
- * Els valors surten de `src/lib/styles/ag-tokens.css`, que es copia dels
- * estàndards amb `scripts/sync_tokens_ag.py`. Aquí es repeteixen perquè
- * Tailwind compila a hex i no pot llegir una variable CSS en temps de build;
- * si en canvies cap, canvia'l primer als estàndards.
+ * Els valors surten de `src/lib/styles/ag-tokens.css` (còpia dels estàndards,
+ * `scripts/sync_tokens_ag.py`) i, on FCBillar en té de propis, de
+ * `fcb-tokens.css`. Aquí es repeteixen perquè Tailwind compila a hex i no pot
+ * llegir una variable CSS en temps de build.
  *
  * La paleta és més curta que la de Tailwind a posta: quan un pas no existeix a
  * casa nostra s'apunta al més proper que sí que hi és, en comptes d'inventar-ne
@@ -23,9 +25,11 @@
 
 /** Neutres: betum. Cap gris pur — tots amb biaix verd-terrós. */
 const bitum = {
-	50: '#F4F6F3',
-	100: '#E8EBE8',
-	200: '#D6DAD6',
+	// 50-300: el fons gris clar de Resultats Billar (DESIGN.md), on les
+	// targetes blanques destaquen.
+	50: '#F2F3F0',
+	100: '#E7E9E5',
+	200: '#D5D9D3',
 	300: '#B8BEB9',
 	// 400 i 500 són més foscos/clars que als tokens: 400 és tinta del fosc i
 	// ha d'aguantar 4,5:1 sobre slate-700; 500 és la tinta secundària del clar i
@@ -39,21 +43,20 @@ const bitum = {
 	950: '#101211'
 };
 
-/** Accent d'acció: família `gestio`. L'únic color d'acció de l'aplicació. */
+/** Accent d'acció: el verd del drap (DESIGN.md). L'únic color d'acció. */
 const accent = {
-	50: '#EDF3F8',
-	100: '#DEEAF2',
-	200: '#AFCDE2',
-	300: '#6BA9D6',
-	400: '#4A90C4',
-	// El xip actiu del fosc és `dark:bg-sky-500 dark:text-slate-900`: amb el
-	// #2E7BB0 dels tokens feia 3,86:1, i amb aquest fa 5,13:1.
-	500: '#4A90C4',
-	600: '#1A5C8A',
-	700: '#123F61',
-	800: '#0D2E48',
-	900: '#0B2438',
-	950: '#172935'
+	50: '#EEF5F0',
+	100: '#DCEBE1',
+	200: '#A9CDB6',
+	300: '#7FD0A6',
+	400: '#5FBF8F',
+	// El xip actiu del fosc és `dark:bg-sky-500 dark:text-slate-900`.
+	500: '#5FBF8F',
+	600: '#0F5C3A',
+	700: '#0A4229',
+	800: '#08321F',
+	900: '#062818',
+	950: '#10241A'
 };
 
 /** Estat «bo». També és el verd de la sèrie 1 dels gràfics. */
@@ -75,8 +78,9 @@ const bo = {
 
 /** Estat «avís». */
 const avis = {
-	50: '#F7EDD9',
-	100: '#F7EDD9',
+	// 50-100 són la bola groga: el fons que marca el club i els seguits.
+	50: '#F8F0D2',
+	100: '#F6EBC4',
 	200: '#EBD5A6',
 	300: '#D2A050',
 	400: '#B8811F',
@@ -88,7 +92,7 @@ const avis = {
 	700: '#7A4F00',
 	800: '#7A5000',
 	900: '#7A5000',
-	950: '#2A2113'
+	950: '#3A3220'
 };
 
 /** Estats «greu» i «crític». El vermell de l'escut de la FCB viu a part: és
@@ -99,11 +103,12 @@ const greu = {
 	200: '#DFA08E',
 	// 300-400 són tinta del fosc: més clars que als tokens perquè aguantin
 	// 4,5:1 sobre slate-800.
-	300: '#E89580',
-	400: '#E0775A',
-	500: '#B0432A',
-	600: '#B0432A',
-	700: '#A81E12',
+	300: '#F3A39C',
+	400: '#F0857D',
+	// La bola vermella: només estat (en directe, error, derrota).
+	500: '#B3261E',
+	600: '#B3261E',
+	700: '#9A1F18',
 	800: '#7C1A10',
 	900: '#7C1A10',
 	950: '#2B1A15'
@@ -134,28 +139,34 @@ export default {
 	theme: {
 		extend: {
 			fontFamily: {
-				// Verdana és la més llegible en pantalla i la que té les xifres més
-				// clares. Consolas per a dades, codis i identificadors.
-				sans: ['Verdana', 'Tahoma', 'DejaVu Sans', 'Geneva', 'sans-serif'],
-				mono: ['Consolas', 'Cascadia Mono', 'DejaVu Sans Mono', 'monospace']
+				// La sans del sistema: més estreta que Verdana, i a una taula de deu
+				// columnes al mòbil això és el que compta. Els títols, la mateixa
+				// en pes 800.
+				sans: ['system-ui', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+				// `font-mono` és a 143 llocs i gairebé sempre marca una xifra: ara és
+				// la sans amb xifres tabulars (app.css). Per a un codi, `font-codi`.
+				mono: ['system-ui', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+				codi: ['Consolas', 'Cascadia Mono', 'DejaVu Sans Mono', 'monospace']
 			},
 			fontSize: {
-				// Verdana és ampla: la base va a 15px i no a 16.
+				// Base de 15px: és una eina de consulta densa.
 				base: ['0.9375rem', { lineHeight: '1.5' }],
 				// El pas més petit del web (11px amb la base de 15px): les etiquetes de
 				// 8 a 10px escrites a mà no es llegien.
 				'2xs': ['0.7334rem', { lineHeight: '1rem' }]
 			},
 			borderRadius: {
-				// Convencions de plànol: cantonades vives. 2px és el màxim.
+				// Targetes de 8px i controls de 4-6px: l'aspecte d'app de resultats.
+				// Tota la web ja fa servir `rounded-xl` a les targetes i `rounded-lg`
+				// als controls; aquí només es decideix quant.
 				none: '0',
-				sm: '2px',
-				DEFAULT: '2px',
-				md: '2px',
-				lg: '2px',
-				xl: '2px',
-				'2xl': '2px',
-				'3xl': '2px',
+				sm: '3px',
+				DEFAULT: '4px',
+				md: '6px',
+				lg: '6px',
+				xl: '8px',
+				'2xl': '8px',
+				'3xl': '8px',
 				full: '9999px' // només per a punts i pastilles rodones de debò
 			},
 			boxShadow: {

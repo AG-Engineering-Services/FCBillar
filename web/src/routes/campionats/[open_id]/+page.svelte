@@ -150,6 +150,13 @@
 	}
 	const jugada = (p: OpenPartida) =>
 		(p.caramboles_local ?? 0) > 0 || (p.caramboles_visitant ?? 0) > 0;
+	// Pestanya subratllada, com a la resta de la web. Res de píndoles.
+	const pestanya = (actiu: boolean) =>
+		`-mb-px min-h-11 shrink-0 whitespace-nowrap border-b-2 px-2.5 text-sm ${
+			actiu
+				? 'border-sky-600 font-semibold text-slate-900 dark:border-sky-400 dark:text-slate-100'
+				: 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
+		}`;
 </script>
 
 <a href="/campionats" class="mb-2 inline-flex items-center gap-1 text-sm text-slate-500 dark:text-slate-400">
@@ -159,9 +166,9 @@
 {#if error}
 	<AvisError missatge="No s'ha pogut carregar el campionat." detall={error} onretry={() => location.reload()} />
 {:else}
-	<h1 class="mb-0.5 text-base font-bold leading-tight">{nom || '…'}</h1>
+	<h1 class="fcb-titol mb-0.5 text-2xl font-bold leading-tight">{nom || '…'}</h1>
 	{#if open?.temporada}
-		<p class="mb-3 text-[11px] text-slate-500 dark:text-slate-400">Temporada {open.temporada}</p>
+		<p class="mb-3 text-xs text-slate-500 dark:text-slate-400">Temporada {open.temporada}</p>
 	{/if}
 
 	{#if loading}
@@ -171,13 +178,12 @@
 			Encara no s'ha publicat cap ronda d'aquest campionat.
 		</p>
 	{:else}
-		<div class="mb-3 flex flex-wrap gap-1">
+		<div class="mb-3 flex overflow-x-auto overflow-y-hidden border-b border-slate-300 dark:border-slate-700">
 			{#each fases as f (f.fase_id)}
 				<button
 					onclick={() => (faseSel = f.fase_id)}
-					class="rounded-full px-2.5 py-1 text-[11px] font-medium {faseSel === f.fase_id
-						? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-						: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}"
+					aria-pressed={faseSel === f.fase_id}
+					class={pestanya(faseSel === f.fase_id)}
 				>
 					{f.nom}
 				</button>
@@ -207,11 +213,11 @@
 									{:else}
 										<span class="block truncate text-sm leading-tight">{r.jugador}</span>
 									{/if}
-									{#if r.club}<span class="block truncate text-2xs text-slate-500 dark:text-slate-400">{r.club}</span>{/if}
+									{#if r.club}<span class="block truncate text-xs text-slate-500 dark:text-slate-400">{r.club}</span>{/if}
 								</div>
 								<span class="w-7 shrink-0 text-right font-mono text-sm font-bold tabular-nums">{r.punts ?? 0}</span>
-								<span class="w-14 shrink-0 text-right font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{mitj(r.mitjana)}</span>
-								<span class="w-8 shrink-0 text-right font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{r.serie_major ?? '—'}</span>
+								<span class="w-14 shrink-0 text-right font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">{mitj(r.mitjana)}</span>
+								<span class="w-8 shrink-0 text-right font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">{r.serie_major ?? '—'}</span>
 							</li>
 						{/each}
 					</ul>
@@ -219,12 +225,12 @@
 				{#if g.partides.length}
 					<div class="px-3 py-1.5">
 						{#each g.partides as p (p.ordre)}
-							<div class="flex items-center gap-2 py-0.5 text-[11px]">
+							<div class="flex items-center gap-2 py-0.5 text-xs">
 								<span class="flex-1 truncate text-right">{p.jugador_local}</span>
 								{#if jugada(p)}
 									<span class="shrink-0 rounded bg-slate-100 dark:bg-slate-800 px-1.5 font-mono font-bold tabular-nums">{p.caramboles_local}–{p.caramboles_visitant}</span>
 								{:else}
-									<span class="shrink-0 rounded bg-slate-100 dark:bg-slate-800 px-1.5 text-2xs text-slate-500 dark:text-slate-400">per jugar</span>
+									<span class="shrink-0 text-xs text-slate-500 dark:text-slate-400">per jugar</span>
 								{/if}
 								<span class="flex-1 truncate">{p.jugador_visitant}</span>
 								<span class="w-12 shrink-0 text-right text-slate-500 dark:text-slate-400">{p.entrades ?? '—'} ent</span>
@@ -242,7 +248,7 @@
 				</h2>
 				<div class="px-3 py-1.5">
 					{#each eliminatories as p (p.ordre)}
-						<div class="flex items-center gap-2 py-0.5 text-[11px]">
+						<div class="flex items-center gap-2 py-0.5 text-xs">
 							<span class="flex-1 truncate text-right">{p.jugador_local}</span>
 							<span class="shrink-0 rounded bg-slate-100 dark:bg-slate-800 px-1.5 font-mono font-bold tabular-nums">{p.caramboles_local}–{p.caramboles_visitant}</span>
 							<span class="flex-1 truncate">{p.jugador_visitant}</span>
@@ -256,43 +262,41 @@
 		<!-- La ronda que ve, projectada mentre la federació no la sortegi. -->
 		{#if grupsProjectats.length}
 			<section class="mb-4">
-				<h2 class="mb-1 text-sm font-semibold">
+				<h2 class="mb-1 text-lg font-bold">
 					{rondaProjectada}: com podria quedar
 				</h2>
-				<div
-					class="mb-2 rounded-lg border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-[11px] leading-snug text-amber-900 dark:text-amber-200"
-				>
-					<strong>Això és una projecció</strong>, no el sorteig. Qui passa i en quin
+				<p class="mb-2 max-w-prose text-xs leading-snug text-slate-600 dark:text-slate-300">
+					<strong class="text-amber-700 dark:text-amber-300">Això és una projecció</strong>, no el sorteig. Qui passa i en quin
 					<strong>bombo</strong> va són exactes: surten de la regla del PDF de la
 					federació («{placesText}») i de la classificació publicada. El <strong
 						>grup</strong
 					> no: el seu sorteig és geogràfic (la seu de cada grup hi posa jugadors de
 					casa i no separa clubs) i les seus no es publiquen fins que surt. Quan la
 					federació el publiqui, això desapareixerà i hi haurà els grups de debò.
-				</div>
+				</p>
 				<div class="grid gap-2 sm:grid-cols-2">
 					{#each grupsProjectats as g (g.nom)}
 						<div
 							class="overflow-hidden rounded-xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800"
 						>
 							<h3
-								class="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-3 py-1 text-[11px] font-semibold"
+								class="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-3 py-1 text-xs font-semibold"
 							>
 								{g.nom} <span class="font-normal text-slate-500 dark:text-slate-400">· projectat</span>
 							</h3>
 							<ul>
 								{#each g.files as r (r.jugador)}
 									<li class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 px-3 py-1.5 last:border-0">
-										<span class="w-11 shrink-0 rounded bg-slate-100 dark:bg-slate-800 px-1 text-center text-2xs text-slate-600 dark:text-slate-300">B{r.bombo}</span>
+										<span class="w-11 shrink-0 text-center text-xs text-slate-500 dark:text-slate-400">B{r.bombo}</span>
 										<div class="min-w-0 flex-1">
 											{#if r.player_fcb_id}
 												<a href="/jugador/{r.player_fcb_id}" class="block truncate text-sm leading-tight underline decoration-slate-300 dark:decoration-slate-600">{r.jugador}</a>
 											{:else}
 												<span class="block truncate text-sm leading-tight">{r.jugador}</span>
 											{/if}
-											{#if r.club}<span class="block truncate text-2xs text-slate-500 dark:text-slate-400">{r.club}</span>{/if}
+											{#if r.club}<span class="block truncate text-xs text-slate-500 dark:text-slate-400">{r.club}</span>{/if}
 										</div>
-										<span class="w-7 shrink-0 text-right font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">#{r.posicio}</span>
+										<span class="w-7 shrink-0 text-right font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">#{r.posicio}</span>
 									</li>
 								{/each}
 							</ul>
@@ -305,8 +309,8 @@
 		<!-- El rànquing de la ronda: l'ordre ENTRE grups, que la federació no publica. -->
 		{#if rankFase.length}
 			<section class="mb-4">
-				<h2 class="mb-1 text-sm font-semibold">Rànquing de la ronda</h2>
-				<p class="mb-2 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+				<h2 class="mb-1 text-lg font-bold">Rànquing de la ronda</h2>
+				<p class="mb-2 text-xs leading-snug text-slate-500 dark:text-slate-400">
 					Els grups es juguen per separat i la federació no publica cap ordre entre
 					ells. Aquí van com ella els ordena, amb quatre criteris: posició dins del
 					grup, punts de la ronda, mitjana i sèrie major. És el que fa falta quan
@@ -316,7 +320,7 @@
 					<ul>
 						{#each rankFase as r, i (r.jugador)}
 							{#if trenca(i)}
-								<li class="border-y border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-3 py-1 text-2xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+								<li class="border-y border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-3 py-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
 									{r.posicio_grup}a posició de grup
 								</li>
 							{/if}
@@ -331,17 +335,17 @@
 									<!-- El club de l'INDIVIDUAL, que no és sempre el de la lliga. No
 									     entra a l'ordre: la federació ordena per posició al grup,
 									     punts i mitjana. -->
-									{#if r.club}<span class="block truncate text-2xs text-slate-500 dark:text-slate-400">{r.club}</span>{/if}
+									{#if r.club}<span class="block truncate text-xs text-slate-500 dark:text-slate-400">{r.club}</span>{/if}
 								</div>
-								<span class="w-14 shrink-0 text-center text-[11px] text-slate-500 dark:text-slate-400">{r.grup_nom ?? '—'}</span>
+								<span class="w-14 shrink-0 text-center text-xs text-slate-500 dark:text-slate-400">{r.grup_nom ?? '—'}</span>
 								<span class="w-7 shrink-0 text-right font-mono text-sm font-bold tabular-nums">{r.punts ?? 0}</span>
-								<span class="w-14 shrink-0 text-right font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{mitj(r.mitjana)}</span>
-								<span class="w-8 shrink-0 text-right font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{r.serie_major ?? '—'}</span>
+								<span class="w-14 shrink-0 text-right font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">{mitj(r.mitjana)}</span>
+								<span class="w-8 shrink-0 text-right font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">{r.serie_major ?? '—'}</span>
 							</li>
 						{/each}
 					</ul>
 				</div>
-				<p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+				<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
 					{rankFase.length} jugadors en {grups.length} grups. Qui no ha jugat cap partida
 					hi surt sense mitjana.
 				</p>

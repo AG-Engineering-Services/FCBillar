@@ -8,7 +8,8 @@
 		type RankingRow,
 		type ProvisionalRow
 	} from '$lib/db';
-	import { clubMatches, playerMatches } from '$lib/search';
+	import { clubKey, clubMatches, playerMatches } from '$lib/search';
+	import { follows } from '$lib/follows';
 
 	type SearchScope = 'tot' | 'jugador' | 'club';
 	const SCOPES: { val: SearchScope; label: string }[] = [
@@ -105,6 +106,17 @@
 				(a.posicio ?? Infinity) - (b.posicio ?? Infinity)
 		);
 	});
+
+	// La bola groga (DESIGN.md): fons de fila per al club i per als seguits.
+	const marcada = (r: Row) => clubKey(r.club ?? '') === 'banyoles' || $follows.includes(r.player_fcb_id);
+
+	// Pestanya subratllada: la de les seccions, en petit. Res de píndoles.
+	const pestanya = (actiu: boolean) =>
+		`-mb-px min-h-11 shrink-0 border-b-2 px-2.5 text-sm ${
+			actiu
+				? 'border-sky-600 font-semibold text-slate-900 dark:border-sky-400 dark:text-slate-100'
+				: 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+		}`;
 
 	onMount(async () => {
 		try {
@@ -228,44 +240,32 @@
 	/>
 {/if}
 
-<div class="-mx-3 mb-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">
+<nav aria-label="Modalitat" class="-mx-3 mb-4 flex overflow-x-auto overflow-y-hidden border-b border-slate-300 px-3 [scrollbar-width:none] dark:border-slate-700">
 	{#each modalitats as m}
-		<button
-			type="button"
-			onclick={() => pickMod(m.codi_fcb)}
-			aria-pressed={m.codi_fcb === selMod}
-			class="min-h-11 shrink-0 rounded-sm px-3.5 py-1.5 text-sm font-medium transition-colors {m.codi_fcb ===
-			selMod
-				? 'bg-sky-600 text-white dark:bg-sky-500 dark:text-slate-900'
-				: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-slate-800'}"
-		>
+		<button type="button" onclick={() => pickMod(m.codi_fcb)} aria-pressed={m.codi_fcb === selMod} class={pestanya(m.codi_fcb === selMod)}>
 			{m.nom}
 		</button>
 	{/each}
-</div>
+</nav>
 
-<!-- Slider de rànquings: ‹ més antic · més recent / provisional › -->
+<!-- Quin rànquing es mira: ‹ més antic · més recent / provisional › -->
 {#if snapshots.length}
-	<div class="mb-3 flex items-center gap-2">
+	<div class="mb-3 flex items-center gap-3">
 		<button
 			type="button"
 			onclick={() => step(1)}
 			disabled={!hasOlder}
 			aria-label="Rànquing més antic"
-			class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-slate-800 active:bg-slate-50 dark:active:bg-slate-800 disabled:opacity-30"
+			class="grid h-11 w-11 shrink-0 place-items-center border border-slate-300 text-lg text-slate-700 hover:border-slate-500 disabled:opacity-30 dark:border-slate-700 dark:text-slate-300"
 		>‹</button>
-		<div
-			class="min-w-0 flex-1 rounded-xl px-3 py-1.5 text-center ring-1 {isProvView
-				? 'bg-amber-50 dark:bg-amber-950/40 ring-amber-300 dark:ring-amber-800'
-				: 'bg-white dark:bg-slate-900 ring-slate-200 dark:ring-slate-800'}"
-		>
+		<div class="min-w-0 flex-1">
 			{#if isProvView}
-				<p class="truncate text-sm font-semibold text-amber-800 dark:text-amber-300">Provisional calculat</p>
-				<p class="text-2xs uppercase tracking-wide text-amber-600 dark:text-amber-400">estimació · pot tenir errors</p>
+				<h1 class="fcb-titol truncate text-2xl font-bold leading-tight">Provisional calculat</h1>
+				<p class="text-xs text-amber-700 dark:text-amber-300">Estimació, no oficial: pot tenir errors</p>
 			{:else}
-				<p class="truncate text-sm font-semibold">{currentLabel}</p>
-				<p class="text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
-					{isLatestOfficial ? 'Oficial vigent' : `${snapshots.length - officialIndex} de ${snapshots.length} · oficial`}
+				<h1 class="fcb-titol truncate text-2xl font-bold leading-tight">{currentLabel}</h1>
+				<p class="text-xs text-slate-500 dark:text-slate-400">
+					{isLatestOfficial ? 'Rànquing oficial vigent' : `Oficial, ${snapshots.length - officialIndex} de ${snapshots.length}`}
 				</p>
 			{/if}
 		</div>
@@ -275,7 +275,7 @@
 			disabled={!hasNewer}
 			aria-label="Rànquing més recent"
 			title={hasNewer && positions[posIndex - 1] === 'prov' ? 'Projecció provisional' : 'Rànquing més recent'}
-			class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-slate-800 active:bg-slate-50 dark:active:bg-slate-800 disabled:opacity-30"
+			class="grid h-11 w-11 shrink-0 place-items-center border border-slate-300 text-lg text-slate-700 hover:border-slate-500 disabled:opacity-30 dark:border-slate-700 dark:text-slate-300"
 		>›</button>
 	</div>
 
@@ -284,148 +284,97 @@
 		inputmode="search"
 		placeholder="Cerca jugador o club…"
 		aria-label="Cerca jugador o club"
-		class="mb-3 w-full rounded-lg border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 py-2 px-3 text-sm shadow-sm"
+		class="mb-2 w-full border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700"
 	/>
 {/if}
 
-<!-- Àmbit de la cerca: evita que cognoms com «Manresa» o «Olesa» es barregin amb clubs -->
-{#if search.trim()}
-	<div class="-mt-1 mb-3 flex items-center gap-1.5 px-0.5 text-xs">
-		<span class="text-slate-500 dark:text-slate-400">Cerca a:</span>
-		{#each SCOPES as s (s.val)}
-			<button
-				type="button"
-				onclick={() => (scope = s.val)}
-				aria-pressed={scope === s.val}
-				class="min-h-11 rounded-sm px-2.5 py-1 font-medium transition-colors {scope === s.val
-					? 'bg-sky-600 text-white dark:bg-sky-500 dark:text-slate-900'
-					: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-slate-800'}"
-			>
-				{s.label}
-			</button>
-		{/each}
-	</div>
-{/if}
-
-{#if isProvView}
-	<div class="mb-2 flex items-start gap-2 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-[11px] leading-snug text-amber-800 dark:text-amber-300">
-		<span class="mt-0.5 shrink-0" aria-hidden="true">⚠</span>
-		<span>
-			Rànquing <strong>provisional</strong>, <strong>no oficial</strong>: el darrer oficial ({latestOfficialLabel})
-			recalculat amb les partides de competicions en curs. Són càlculs automàtics i poden contenir errors.
-		</span>
-	</div>
-{:else if provActive}
-	<p class="mb-2 px-1 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
-		A la dreta, <span class="font-semibold">projecció del proper rànquing</span> (mitjana i posició
-		amb les partides de competicions en curs): <span class="font-semibold text-emerald-600 dark:text-emerald-400">verd</span>
-		puja, <span class="font-semibold text-red-500 dark:text-red-400">vermell</span> baixa. Prem › fins a «Provisional calculat» per veure el rànquing sencer recalculat.
-	</p>
-{/if}
-
-<!-- Posició oficial i promig no sempre coincideixen -->
-<div class="mb-2 flex items-center gap-1.5 px-0.5 text-xs">
-	<span class="text-slate-500 dark:text-slate-400">Ordena per:</span>
-	<button
-		type="button"
-		onclick={() => (sortBy = 'posicio')}
-		aria-pressed={sortBy === 'posicio'}
-		class="min-h-11 rounded-sm px-2.5 py-1 font-medium transition-colors {sortBy === 'posicio'
-			? 'bg-sky-600 text-white dark:bg-sky-500 dark:text-slate-900'
-			: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-slate-800'}"
-	>Posició</button>
-	<button
-		type="button"
-		onclick={() => (sortBy = 'mitjana')}
-		aria-pressed={sortBy === 'mitjana'}
-		class="min-h-11 rounded-sm px-2.5 py-1 font-medium transition-colors {sortBy === 'mitjana'
-			? 'bg-sky-600 text-white dark:bg-sky-500 dark:text-slate-900'
-			: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-slate-800'}"
-	>Promig</button>
-	{#if sortBy === 'mitjana'}
-		<span class="text-slate-500 dark:text-slate-400">· el número segueix sent la posició oficial</span>
+<div class="mb-3 flex flex-wrap items-center gap-x-5 text-sm">
+	<!-- Àmbit de la cerca: evita que cognoms com «Manresa» o «Olesa» es barregin amb clubs -->
+	{#if search.trim()}
+		<div class="flex items-center gap-1">
+			<span class="text-slate-500 dark:text-slate-400">Cerca a</span>
+			{#each SCOPES as s (s.val)}
+				<button type="button" onclick={() => (scope = s.val)} aria-pressed={scope === s.val} class={pestanya(scope === s.val)}>
+					{s.label}
+				</button>
+			{/each}
+		</div>
 	{/if}
+	<!-- Posició oficial i promig no sempre coincideixen -->
+	<div class="flex items-center gap-1">
+		<span class="text-slate-500 dark:text-slate-400">Ordena per</span>
+		<button type="button" onclick={() => (sortBy = 'posicio')} aria-pressed={sortBy === 'posicio'} class={pestanya(sortBy === 'posicio')}>Posició</button>
+		<button type="button" onclick={() => (sortBy = 'mitjana')} aria-pressed={sortBy === 'mitjana'} class={pestanya(sortBy === 'mitjana')}>Promig</button>
+	</div>
 </div>
 
+{#if isProvView}
+	<p class="mb-3 max-w-prose text-xs leading-snug text-slate-600 dark:text-slate-300">
+		<strong class="text-amber-700 dark:text-amber-300">Provisional, no oficial.</strong> El darrer oficial ({latestOfficialLabel})
+		recalculat amb les partides de competicions en curs. Són càlculs automàtics i poden contenir errors.
+	</p>
+{:else if provActive}
+	<p class="mb-3 max-w-prose text-xs leading-snug text-slate-500 dark:text-slate-400">
+		A la dreta, la projecció del proper rànquing amb les partides de competicions en curs:
+		▲ puja, ▼ baixa. Amb › arribes al rànquing provisional sencer.
+	</p>
+{/if}
+{#if sortBy === 'mitjana'}
+	<p class="mb-3 text-xs text-slate-500 dark:text-slate-400">Ordenat per promig. El número de l'esquerra continua sent la posició oficial.</p>
+{/if}
+
 {#if loading}
-	<p class="px-1 py-6 text-center text-sm text-slate-500 dark:text-slate-400">Carregant…</p>
+	<p class="py-6 text-sm text-slate-500 dark:text-slate-400">Carregant el rànquing…</p>
 {:else if filtered.length === 0}
-	<p class="px-1 py-6 text-center text-sm text-slate-500 dark:text-slate-400">Sense resultats.</p>
+	<p class="py-6 text-sm text-slate-500 dark:text-slate-400">
+		{search.trim() ? `Cap jugador ni club coincideix amb «${search.trim()}».` : 'Aquest rànquing no té jugadors.'}
+	</p>
 {:else}
-	<ul class="overflow-hidden rounded-xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800 lg:columns-2 lg:gap-x-6">
+	<div class="flex items-baseline gap-3 border-b border-slate-400 px-2 pb-1 text-xs font-semibold text-slate-500 dark:border-slate-500 dark:text-slate-400 lg:hidden" aria-hidden="true">
+		<span class="w-7 text-right">Pos.</span>
+		<span class="flex-1">Jugador i club</span>
+		<span>Mitjana</span>
+		{#if isProvView || provActive}<span class="w-14 text-right">Canvi</span>{/if}
+	</div>
+	<ul class="fcb-llista border-b border-slate-300 dark:border-slate-700 lg:columns-2 lg:gap-x-8 lg:border-t lg:border-slate-400">
 		{#each filtered as r (r.player_fcb_id + '-' + r.posicio)}
 			{@const pv = provActive ? prov.get(r.player_fcb_id) : undefined}
-			<li class="break-inside-avoid border-b border-slate-100 dark:border-slate-800 last:border-0">
-				<a
-					href="/jugador/{r.player_fcb_id}"
-					class="flex items-center gap-3 px-3 py-1.5 active:bg-slate-50 dark:active:bg-slate-800/50"
-				>
-					<span
-						class="w-7 shrink-0 text-center text-sm font-semibold tabular-nums {isProvView
-							? 'text-amber-600 dark:text-amber-400'
-							: 'text-slate-500 dark:text-slate-400'}"
-					>{r.posicio ?? '—'}</span>
-					<div class="min-w-0 flex-1">
-						<div class="truncate text-sm font-medium leading-tight">{r.jugador}</div>
-						{#if r.club}<div class="truncate text-xs text-slate-500 dark:text-slate-400">{r.club}</div>{/if}
+			<li class="fcb-fila break-inside-avoid border-b border-slate-200 last:border-0 dark:border-slate-800 {marcada(r) ? 'bg-amber-100 dark:bg-amber-950' : ''}">
+				<a href="/jugador/{r.player_fcb_id}" class="flex items-baseline gap-3 px-2 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-800">
+					<span class="w-7 shrink-0 text-right text-sm tabular-nums {isProvView ? 'text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400'}">{r.posicio ?? '—'}</span>
+					<span class="min-w-0 flex-1">
+						<span class="block truncate text-sm font-semibold leading-tight">{r.jugador}</span>
+						{#if r.club}<span class="block truncate text-xs text-slate-500 dark:text-slate-400">{r.club}</span>{/if}
 						{#if isProvView && (r.partidesNoves ?? 0) > 0}
-							<div class="text-2xs font-medium text-amber-600 dark:text-amber-400">
+							<span class="block text-xs text-amber-700 dark:text-amber-300">
 								+{r.partidesNoves} {r.partidesNoves === 1 ? 'partida nova' : 'partides noves'}
-							</div>
+							</span>
 						{/if}
-					</div>
-					<span class="shrink-0 font-mono text-sm font-semibold tabular-nums">
+					</span>
+					<span class="fcb-xifra shrink-0 text-sm font-semibold tabular-nums">
 						{r.mitjana_general != null ? r.mitjana_general.toFixed(3) : '—'}
 					</span>
 					{#if isProvView}
-						{@const dp = (r.refPosicio ?? 0) - (r.posicio ?? 0)}
-						{@const dm = (r.mitjana_general ?? 0) - (r.refMitjana ?? 0)}
-						{@const mUp = dm > 0.0005}
-						{@const mDown = dm < -0.0005}
-						<span class="w-16 shrink-0 text-right leading-tight">
-							<span
-								class="block font-mono text-xs font-semibold tabular-nums {mUp
-									? 'text-emerald-600 dark:text-emerald-400'
-									: mDown
-										? 'text-red-500 dark:text-red-400'
-										: 'text-slate-500 dark:text-slate-400'}"
-								>{mUp ? `+${dm.toFixed(3)}` : mDown ? dm.toFixed(3) : '='}</span>
-							<span
-								class="block text-2xs font-bold tabular-nums {dp > 0
-									? 'text-emerald-600 dark:text-emerald-400'
-									: dp < 0
-										? 'text-red-500 dark:text-red-400'
-										: 'text-slate-500 dark:text-slate-400'}"
-								>{dp > 0 ? `▲${dp}` : dp < 0 ? `▼${-dp}` : '–'}</span>
-						</span>
+						{@render canvi((r.mitjana_general ?? 0) - (r.refMitjana ?? 0), (r.refPosicio ?? 0) - (r.posicio ?? 0))}
 					{:else if pv && pv.partides_post > 0}
-						{@const dp = (pv.posicio_oficial ?? 0) - (pv.posicio_provisional ?? 0)}
-						{@const dm = (pv.mitjana_provisional ?? 0) - (pv.mitjana_oficial ?? 0)}
-						{@const mUp = dm > 0.0005}
-						{@const mDown = dm < -0.0005}
-						<span class="w-16 shrink-0 text-right leading-tight">
-							<span
-								class="block font-mono text-xs font-semibold tabular-nums {mUp
-									? 'text-emerald-600 dark:text-emerald-400'
-									: mDown
-										? 'text-red-500 dark:text-red-400'
-										: 'text-slate-500 dark:text-slate-400'}"
-								>{mUp ? `+${dm.toFixed(3)}` : mDown ? dm.toFixed(3) : '='}</span>
-							<span
-								class="block text-2xs font-bold tabular-nums {dp > 0
-									? 'text-emerald-600 dark:text-emerald-400'
-									: dp < 0
-										? 'text-red-500 dark:text-red-400'
-										: 'text-slate-500 dark:text-slate-400'}"
-								>{dp > 0 ? `▲${dp}` : dp < 0 ? `▼${-dp}` : '–'}</span>
-						</span>
+						{@render canvi((pv.mitjana_provisional ?? 0) - (pv.mitjana_oficial ?? 0), (pv.posicio_oficial ?? 0) - (pv.posicio_provisional ?? 0))}
 					{:else if provActive}
-						<span class="w-16 shrink-0"></span>
+						<span class="w-14 shrink-0"></span>
 					{/if}
-					<span class="shrink-0 text-slate-300 dark:text-slate-600" aria-hidden="true">›</span>
 				</a>
 			</li>
 		{/each}
 	</ul>
-	<p class="px-1 py-3 text-center text-[11px] text-slate-500 dark:text-slate-400">{filtered.length} jugadors</p>
+	<p class="py-3 text-xs text-slate-500 dark:text-slate-400">{filtered.length} jugadors</p>
 {/if}
+
+{#snippet canvi(dm: number, dp: number)}
+	{@const mUp = dm > 0.0005}
+	{@const mDown = dm < -0.0005}
+	<span class="w-14 shrink-0 text-right text-xs leading-tight tabular-nums">
+		<span class="block {mUp ? 'text-emerald-700 dark:text-emerald-400' : mDown ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}"
+			>{mUp ? `+${dm.toFixed(3)}` : mDown ? dm.toFixed(3) : '='}</span>
+		<span class="block font-semibold {dp > 0 ? 'text-emerald-700 dark:text-emerald-400' : dp < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}"
+			>{dp > 0 ? `▲ ${dp}` : dp < 0 ? `▼ ${-dp}` : '–'}</span>
+	</span>
+{/snippet}

@@ -3,11 +3,11 @@ import { browser } from '$app/environment';
 
 export type Theme = 'light' | 'dark';
 
-// Color de la barra del navegador (PWA) per a cada mode. Ha de coincidir amb
-// el fons del <body>: les superfícies de betum del sistema.
+// Color de la barra del navegador (PWA) per a cada mode: el verd de la
+// capçalera, que és el mateix en clar i en fosc.
 const THEME_COLOR: Record<Theme, string> = {
-	light: '#F4F6F3',
-	dark: '#161917'
+	light: '#0F5C3A',
+	dark: '#0F5C3A'
 };
 
 function systemPrefersDark(): boolean {

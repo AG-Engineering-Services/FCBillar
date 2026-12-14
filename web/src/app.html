@@ -6,9 +6,9 @@
 		<link rel="apple-touch-icon" href="%sveltekit.assets%/icon-192.png" />
 		<link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-		<!-- Superfície clara del sistema (bitum-050). El script de sota la
-		     canvia per la fosca si toca. -->
-		<meta name="theme-color" content="#F4F6F3" />
+		<!-- El verd de la capçalera, en clar i en fosc: la barra del navegador
+		     continua la capçalera. -->
+		<meta name="theme-color" content="#0F5C3A" />
 		<script>
 			// Aplica el tema ABANS del primer pintat per evitar el flaix blanc.
 			// Mateixa lògica que $lib/theme.ts.
@@ -26,8 +26,6 @@
 					var dark = t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches);
 					if (dark) {
 						document.documentElement.classList.add('dark');
-						var m = document.querySelector('meta[name="theme-color"]');
-						if (m) m.setAttribute('content', '#161917');
 					}
 				} catch (e) {}
 			})();

@@ -462,6 +462,14 @@
 		if (!name || name === '—') return name ?? '—';
 		return (name.includes(',') ? name.split(',')[0] : name).trim() || name;
 	}
+
+	// Pestanya subratllada, la mateixa del rànquing: res de píndoles de colors.
+	const pestanya = (actiu: boolean) =>
+		`-mb-px min-h-11 shrink-0 whitespace-nowrap border-b-2 px-2.5 text-sm ${
+			actiu
+				? 'border-sky-600 font-semibold text-slate-900 dark:border-sky-400 dark:text-slate-100'
+				: 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
+		}`;
 </script>
 
 <!-- Nom de jugador: enllaç a la fitxa si el podem resoldre, si no text pla. -->
@@ -495,7 +503,7 @@
 			{:else}
 				<span class={talla(cls)}>{label}</span>
 			{/if}
-			<span class="shrink-0 font-mono text-[10px] font-normal text-slate-500 dark:text-slate-400" title="Mitjana general del rànquing">{rm.toFixed(3)}</span>
+			<span class="shrink-0 font-mono text-xs font-normal text-slate-500 dark:text-slate-400" title="Mitjana general del rànquing">{rm.toFixed(3)}</span>
 		</span>
 	{/if}
 {/snippet}
@@ -513,7 +521,7 @@
 		{:else}
 			<span class={talla(cls)}>{name}</span>
 		{/if}
-		{#if entrades}<span class="shrink-0 font-mono text-[10px] font-normal text-slate-500 dark:text-slate-400" title="Mitjana de la partida">{(car / entrades).toFixed(3)}</span>{/if}
+		{#if entrades}<span class="shrink-0 font-mono text-xs font-normal text-slate-500 dark:text-slate-400" title="Mitjana de la partida">{(car / entrades).toFixed(3)}</span>{/if}
 	</span>
 {/snippet}
 {#snippet playerShort(name: string, cls: string)}
@@ -531,7 +539,7 @@
 {#snippet koMitjanes(name: string, prev: Map<string, number>, prevLabel: string, right: boolean)}
 	{@const rm = rankMitjana(name)}
 	{@const pm = prev.get(name)}
-	<span class="min-w-0 flex-1 font-mono text-[10px] text-slate-500 dark:text-slate-400 {right ? 'text-right' : ''}">
+	<span class="min-w-0 flex-1 font-mono text-xs text-slate-500 dark:text-slate-400 {right ? 'text-right' : ''}">
 		{#if rm != null}<span title="Mitjana general del rànquing">rànq. {rm.toFixed(3)}</span>{/if}{#if rm != null && pm}<span class="mx-1" aria-hidden="true">·</span>{/if}{#if pm}<span title="Mitjana a {prevLabel.toLowerCase()}">{prevLabel.toLowerCase()} {pm.toFixed(3)}</span>{/if}
 	</span>
 {/snippet}
@@ -539,15 +547,15 @@
 	{@const wo = isWalkover(m)}
 	{@const w = koWinnerSide(m)}
 	{@const decided = m.is_played || wo}
-	{@const aCls = decided ? (w === 'a' ? 'font-semibold text-emerald-600 dark:text-emerald-400' : w === 'b' ? 'text-red-600 dark:text-red-400' : '') : ''}
-	{@const bCls = decided ? (w === 'b' ? 'font-semibold text-emerald-600 dark:text-emerald-400' : w === 'a' ? 'text-red-600 dark:text-red-400' : '') : ''}
-	<li class="border-b border-slate-100 dark:border-slate-800 px-3 py-2 last:border-0">
+	{@const aCls = decided ? (w === 'a' ? 'font-semibold' : w === 'b' ? 'text-slate-500 dark:text-slate-400' : '') : ''}
+	{@const bCls = decided ? (w === 'b' ? 'font-semibold' : w === 'a' ? 'text-slate-500 dark:text-slate-400' : '') : ''}
+	<li class="border-b border-slate-200 px-1 py-2 last:border-0 dark:border-slate-800">
 		<div class="flex items-start justify-between gap-2 text-sm">
 			{#if m.player_a && m.is_played}{@render playerPartida(m.player_a, m.caramboles_a, m.entrades, 'min-w-0 flex-1 break-words ' + aCls)}{:else if m.player_a}{@render playerNom(m.player_a, 'min-w-0 flex-1 break-words ' + aCls)}{:else}<span class="min-w-0 flex-1 break-words italic text-slate-500 dark:text-slate-400">per decidir</span>{/if}
 			{#if wo}
-				<span class="shrink-0 font-mono text-2xs font-semibold uppercase text-slate-500 dark:text-slate-400">w.o.</span>
+				<span class="shrink-0 font-mono text-xs font-semibold text-slate-500 dark:text-slate-400">w.o.</span>
 			{:else if m.is_played}
-				<span class="shrink-0 font-mono text-xs">{m.caramboles_a}–{m.caramboles_b}</span>
+				<span class="shrink-0 font-bold tabular-nums">{m.caramboles_a}–{m.caramboles_b}</span>
 			{:else}
 				<span class="shrink-0 font-mono text-xs text-slate-500 dark:text-slate-400">vs</span>
 			{/if}
@@ -560,11 +568,11 @@
 			</div>
 		{/if}
 		{#if wo}
-			<div class="mt-0.5 text-center text-2xs text-slate-500 dark:text-slate-400">no presentat · passa de ronda sense jugar</div>
+			<div class="mt-0.5 text-center text-xs text-slate-500 dark:text-slate-400">no presentat · passa de ronda sense jugar</div>
 		{:else if m.is_played}
-			<div class="mt-0.5 text-center text-2xs text-slate-500 dark:text-slate-400">{m.entrades} ent.</div>
+			<div class="mt-0.5 text-center text-xs text-slate-500 dark:text-slate-400">{m.entrades} ent.</div>
 		{:else}
-			<div class="mt-0.5 text-center text-2xs {calc ? 'text-sky-600 dark:text-sky-400' : 'text-amber-600 dark:text-amber-400'}">{calc ? 'calculat' : 'pendent'}</div>
+			<div class="mt-0.5 text-center text-xs {calc ? 'text-sky-600 dark:text-sky-400' : 'text-amber-600 dark:text-amber-400'}">{calc ? 'calculat' : 'pendent'}</div>
 		{/if}
 	</li>
 {/snippet}
@@ -572,46 +580,41 @@
 <a href="/opens" class="mb-3 inline-block text-sm text-slate-500 dark:text-slate-400 active:underline">‹ Opens</a>
 
 {#if loading}
-	<p class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Carregant…</p>
+	<p class="py-6 text-sm text-slate-500 dark:text-slate-400">Carregant l'open…</p>
 {:else if error}
-	<div class="rounded-lg border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">{error}</div>
+	<p class="py-4 text-sm text-slate-600 dark:text-slate-300">{error}</p>
 {:else if row && payload}
-	<div class="mb-3">
-		<div class="flex flex-wrap items-center gap-2">
-			<h1 class="text-lg font-bold leading-tight">{payload.name}</h1>
-			{#if row.modality}
-				<span class="shrink-0 rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-2xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">{row.modality}</span>
-			{/if}
+	<div class="mb-4 border-b border-slate-300 pb-3 dark:border-slate-700">
+		<h1 class="fcb-titol text-2xl font-bold leading-tight">{payload.name}</h1>
+		<p class="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-slate-600 dark:text-slate-300">
 			{#if projected}
-				<span class="shrink-0 rounded bg-amber-100 dark:bg-amber-900/40 px-2 py-0.5 text-2xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">Projecció · no oficial</span>
+				<strong class="text-amber-700 dark:text-amber-300">Projecció, no oficial</strong>
 			{:else}
-				<span class="shrink-0 rounded bg-emerald-100 dark:bg-emerald-900/40 px-2 py-0.5 text-2xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">En directe</span>
+				{#if liveScores.length}<span class="inline-flex items-center gap-1.5 font-semibold text-red-600 dark:text-red-400"><span class="h-2 w-2 rounded-full bg-red-600 dark:bg-red-400" aria-hidden="true"></span>En joc ara</span>{:else}<span class="font-semibold">Seguiment de l'open</span>{/if}
 			{/if}
-		</div>
-		<p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-			{#if projected}Sorteig <strong>projectat</strong> · encara no oficial{:else}Actualitzat {agoText(row.captured_at)} · es refresca sol{/if}
+			{#if row.modality}<span>· {row.modality}</span>{/if}
+			<span class="text-slate-500 dark:text-slate-400">· {#if projected}sorteig projectat{:else}actualitzat {agoText(row.captured_at)}, es refresca sol{/if}</span>
 		</p>
 	</div>
 
 	{#if projected}
-		<div class="mb-3 flex items-start gap-2 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-[11px] leading-snug text-amber-800 dark:text-amber-300">
-			<span class="mt-0.5 shrink-0">⚠</span>
+		<p class="mb-4 max-w-prose text-xs leading-snug text-slate-600 dark:text-slate-300">
 			<span>
-				Quadre <strong>projectat</strong> a partir del rànquing inicial (sembra de
+				<strong class="text-amber-700 dark:text-amber-300">Quadre projectat</strong> a partir del rànquing inicial (sembra de
 				l'Art. XVIII i fases del reglament){payload?.num_inscriptions ? ` · ${payload.num_inscriptions} inscrits` : ''}.
 				<strong>No és el sorteig oficial</strong>: quan la federació el publiqui, aquesta
 				pàgina passarà a mostrar el seguiment real. Els grups de cada fase es mostren
 				amb la sembra; els guanyadors de fases inferiors i els emparellaments de la
 				fase final apareixen com a pendents.
 			</span>
-		</div>
+		</p>
 	{/if}
 
 	{#if bestSerie}
-		<div class="mb-3 rounded-xl bg-violet-50 dark:bg-violet-950/40 px-3 py-2 ring-1 ring-violet-200 dark:ring-violet-900/50">
+		<div class="mb-4 border-b border-slate-200 pb-2 dark:border-slate-800">
 			<div class="flex items-center justify-between gap-2">
-				<span class="text-[11px] font-semibold uppercase tracking-wide text-violet-700 dark:text-violet-300" title="Millor sèrie major d'entre els jugadors que no queden entre els 8 primers">Millor sèrie<span class="font-normal normal-case"> (fora top 8)</span></span>
-				<span class="shrink-0 font-mono text-lg font-bold leading-none text-violet-700 dark:text-violet-300">{bestSerie.sm}</span>
+				<span class="text-sm font-semibold" title="Millor sèrie major d'entre els jugadors que no queden entre els 8 primers">Millor sèrie<span class="font-normal text-slate-500 dark:text-slate-400"> fora dels 8 primers</span></span>
+				<span class="shrink-0 text-2xl font-bold leading-none tabular-nums">{bestSerie.sm}</span>
 			</div>
 			<div class="mt-1 flex flex-col gap-0.5 text-sm leading-snug">
 				{#each bestSerie.players as p}<span class="truncate">{@render player(p, 'font-bold')}</span>{/each}
@@ -619,23 +622,16 @@
 		</div>
 	{/if}
 
-	<div class="mb-3 flex flex-wrap gap-1.5">
+	<nav aria-label="Fases" class="-mx-3 mb-4 flex overflow-x-auto overflow-y-hidden border-b border-slate-300 px-3 [scrollbar-width:none] dark:border-slate-700 md:flex-wrap">
 		{#each phases as p, i}
 			{@const st = phaseStatus(p)}
 			<button
 				type="button"
 				onclick={() => { selectedPhase = i; showClassif = false; showRanking = false; }}
 				aria-pressed={selectedPhase === i && !showClassif && !showRanking}
-				class="min-h-11 rounded-lg border px-2.5 py-1 text-xs font-medium {selectedPhase === i && !showClassif && !showRanking ? 'ring-2 ring-slate-400 dark:ring-slate-600' : ''} {p.projected
-					? 'border-dashed border-amber-400 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400'
-					: st === 'done'
-						? 'border-emerald-300 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
-						: st === 'active'
-							? 'border-amber-300 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
-							: 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400'}"
+				class={pestanya(selectedPhase === i && !showClassif && !showRanking)}
 			>
-				{p.label}
-				{p.projected ? '· proj' : st === 'done' ? '✓' : st === 'active' ? '●' : '○'}
+				{p.label}<span class="ml-1 text-xs font-normal {st === 'active' && !p.projected ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}">{p.projected ? 'projectada' : st === 'done' ? 'acabada' : st === 'active' ? 'en joc' : 'per jugar'}</span>
 			</button>
 		{/each}
 		{#if classByRound.length}
@@ -643,7 +639,7 @@
 				type="button"
 				onclick={() => { showClassif = true; showRanking = false; }}
 				aria-pressed={showClassif}
-				class="min-h-11 rounded-lg border px-2.5 py-1 text-xs font-medium {showClassif ? 'ring-2 ring-slate-400 dark:ring-slate-600 ' : ''}border-violet-300 dark:border-violet-900/50 bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300"
+				class={pestanya(showClassif)}
 			>
 				Classificació
 			</button>
@@ -653,12 +649,12 @@
 				type="button"
 				onclick={() => { showRanking = true; showClassif = false; }}
 				aria-pressed={showRanking}
-				class="min-h-11 rounded-lg border px-2.5 py-1 text-xs font-medium {showRanking ? 'ring-2 ring-slate-400 dark:ring-slate-600 ' : ''}border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200"
+				class={pestanya(showRanking)}
 			>
 				Rànquing inicial
 			</button>
 		{/if}
-	</div>
+	</nav>
 
 	{#if showRanking}
 		{@render rankingView()}
@@ -670,15 +666,9 @@
 		     K.O.: surt dels guanyadors d'aquella ronda, no del rànquing inicial. -->
 		{@const prevKo = phase.kind === 'ko' && selectedPhase > 0 && phases[selectedPhase - 1].kind === 'ko' ? phases[selectedPhase - 1] : null}
 		{#if phase.projected && prevKo}
-			<div class="mb-3 flex items-start gap-2 rounded-lg border border-dashed border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-[11px] leading-snug text-amber-800 dark:text-amber-300">
-				<span class="mt-0.5 shrink-0" aria-hidden="true">⚠</span>
-				<span>Ronda <strong>projectada</strong>: la federació encara no l'ha publicada. Surt dels guanyadors de {prevKo.label.toLowerCase()} i, quan la federació la publiqui, aquí es veuran els emparellaments i els resultats reals.</span>
-			</div>
+			<p class="mb-3 max-w-prose text-xs leading-snug text-slate-600 dark:text-slate-300"><strong class="text-amber-700 dark:text-amber-300">Ronda projectada</strong>: la federació encara no l'ha publicada. Surt dels guanyadors de {prevKo.label.toLowerCase()} i, quan la federació la publiqui, aquí es veuran els emparellaments i els resultats reals.</p>
 		{:else if phase.projected}
-			<div class="mb-3 flex items-start gap-2 rounded-lg border border-dashed border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-[11px] leading-snug text-amber-800 dark:text-amber-300">
-				<span class="mt-0.5 shrink-0" aria-hidden="true">⚠</span>
-				<span>Fase <strong>projectada</strong> des del rànquing inicial (sembra de l'Art. XVIII, amb els horaris oficials). La federació encara no l'ha publicada al seu web en directe; quan ho faci, aquí es veuran els grups i els resultats reals.</span>
-			</div>
+			<p class="mb-3 max-w-prose text-xs leading-snug text-slate-600 dark:text-slate-300"><strong class="text-amber-700 dark:text-amber-300">Fase projectada</strong> des del rànquing inicial (sembra de l'Art. XVIII, amb els horaris oficials). La federació encara no l'ha publicada al seu web en directe; quan ho faci, aquí es veuran els grups i els resultats reals.</p>
 		{/if}
 		{#if phase.kind === 'group'}
 			{@const quals = phase.provisional_qualifiers
@@ -692,41 +682,40 @@
 				.filter((sc) => phase.groups.some((g) => normGroup(g.label) === normGroup(sc.group_label)))
 				.map((sc) => ({ sc, grp: sc.group_label || '—' }))}
 			{#if liveNow.length}
-				<div class="mb-3 rounded-xl bg-red-50 p-3 ring-1 ring-red-200 dark:bg-red-950/40 dark:ring-red-900/50">
-					<div class="mb-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-red-700 dark:text-red-400">
-						<span class="relative inline-flex h-1.5 w-1.5" aria-hidden="true"><span class="absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75 motion-safe:animate-ping"></span><span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500"></span></span>
-						En joc ara ({liveNow.length})
-					</div>
-					<ul class="space-y-1">
+				<section class="fcb-grup fcb-viu mb-5 border-t-2 border-red-600 pt-2 dark:border-red-400">
+					<h2 class="mb-1 flex items-center gap-2 text-lg font-bold">
+						<span class="h-2 w-2 rounded-full bg-red-600 dark:bg-red-400" aria-hidden="true"></span>
+						En joc ara <span class="text-sm font-normal text-slate-500 dark:text-slate-400">{liveNow.length} {liveNow.length === 1 ? 'partida' : 'partides'}</span>
+					</h2>
+					<ul class="divide-y divide-slate-200 dark:divide-slate-800">
 						{#each liveNow as { sc, grp } (sc.video_id)}
 							{@const aW = (sc.car_a ?? 0) > (sc.car_b ?? 0)}
 							{@const bW = (sc.car_b ?? 0) > (sc.car_a ?? 0)}
 							{@const warm = sc.car_a == null && sc.car_b == null}
-							<li class="flex items-center gap-2 text-xs">
-								<span class="w-6 shrink-0 rounded bg-white/70 text-center font-mono text-2xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">{grp.replace('Grup ', '')}</span>
-								{@render playerShort(sc.player_a ?? '—', 'min-w-0 flex-1 truncate font-bold ' + (aW ? 'text-emerald-600 dark:text-emerald-400' : bW ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'))}
-								{#if warm}<span class="shrink-0 rounded bg-amber-100 px-1.5 text-2xs font-semibold uppercase text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">escalfament</span>{:else}<span class="shrink-0 font-mono font-bold text-slate-700 dark:text-slate-200">{sc.car_a}–{sc.car_b}</span>{/if}
-								{@render playerShort(sc.player_b ?? '—', 'min-w-0 flex-1 truncate text-right font-bold ' + (bW ? 'text-emerald-600 dark:text-emerald-400' : aW ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'))}
-								{#if sc.entrades}<span class="shrink-0 font-mono text-2xs text-slate-500 dark:text-slate-400">{sc.entrades}e</span>{/if}
+							<li class="flex items-center gap-3 py-1.5 text-sm">
+								<span class="w-6 shrink-0 text-center text-xs text-slate-500 dark:text-slate-400" title="Grup">{grp.replace('Grup ', '')}</span>
+								{@render playerShort(sc.player_a ?? '—', 'min-w-0 flex-1 truncate font-bold ' + (aW ? 'text-slate-900 dark:text-slate-100' : bW ? 'font-normal text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'))}
+								{#if warm}<span class="shrink-0 text-xs text-slate-500 dark:text-slate-400">escalfant</span>{:else}<span class="fcb-marcador shrink-0 text-xl font-bold tabular-nums">{sc.car_a}<span class="px-0.5 text-slate-400">–</span>{sc.car_b}</span>{/if}
+								{@render playerShort(sc.player_b ?? '—', 'min-w-0 flex-1 truncate text-right font-bold ' + (bW ? 'text-slate-900 dark:text-slate-100' : aW ? 'font-normal text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'))}
+								{#if sc.entrades}<span class="shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400" title="Entrades">{sc.entrades} ent.</span>{/if}
 								<a href="https://www.youtube.com/watch?v={sc.video_id}" target="_blank" rel="noopener" title="Veure a YouTube" class="shrink-0 text-red-600 hover:opacity-80 dark:text-red-400"><svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.11-2.12C21.5 3.55 12 3.55 12 3.55s-9.5 0-11.39.53A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.11 2.12C4.5 20.45 12 20.45 12 20.45s9.5 0 11.39-.53A3 3 0 0 0 23.5 17.8 31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.55 15.57V8.43L15.82 12z"/></svg></a>
 							</li>
 						{/each}
 					</ul>
-					<p class="mt-1.5 text-2xs leading-tight text-red-700/70 dark:text-red-400/70">Lectura automàtica del marcador (OCR): pot portar un cert retard i tenir errors puntuals respecte al resultat real.</p>
-				</div>
+					<p class="mt-1.5 text-xs leading-tight text-slate-500 dark:text-slate-400">Lectura automàtica del marcador (OCR): pot portar un cert retard i tenir errors puntuals respecte al resultat real.</p>
+				</section>
 			{/if}
 			{#if quals.length}
-				<div class="mb-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 p-3 ring-1 ring-emerald-200 dark:ring-emerald-900/50">
-					<div class="mb-1.5 flex items-center gap-2">
-						<span class="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
-							Classificats per a la següent ronda ({quals.length}){#if nSeconds} · 1rs + {nSeconds} {nSeconds === 1 ? 'millor 2n' : 'millors 2ns'}{/if}
-						</span>
+				<section class="fcb-grup mb-5 border-t-2 border-slate-400 pt-2 dark:border-slate-500">
+					<div class="mb-1.5 flex flex-wrap items-baseline gap-x-2">
+						<h2 class="text-lg font-bold">Classificats per a la ronda següent</h2>
+						<span class="text-sm text-slate-500 dark:text-slate-400">{quals.length}{#if nSeconds}: els 1rs i {nSeconds} {nSeconds === 1 ? 'millor 2n' : 'millors 2ns'}{/if}</span>
 						{#if !phaseComplete}
-							<span class="shrink-0 rounded bg-amber-100 dark:bg-amber-900/40 px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">Provisional</span>
+							<span class="shrink-0 rounded bg-amber-100 dark:bg-amber-900/40 px-1.5 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300">Provisional</span>
 						{/if}
 					</div>
 					<!-- Capçalera de columnes (només PC/tablet) -->
-					<div class="hidden items-center gap-2 border-b border-emerald-200/70 dark:border-emerald-900/50 px-1 pb-1 text-2xs font-semibold uppercase tracking-wider text-emerald-700/70 dark:text-emerald-300 md:flex">
+					<div class="hidden items-center gap-2 border-b border-slate-300 px-1 pb-1 text-xs font-semibold text-slate-500 dark:border-slate-700 dark:text-slate-400 md:flex">
 						<span class="w-4 text-right">#</span>
 						<span class="w-6">Gr</span>
 						<span class="flex-1">Jugador</span>
@@ -736,82 +725,79 @@
 						<span class="w-12 text-right">E</span>
 						<span class="w-14 text-right">Mitjana</span><span class="w-10 text-right" title="Sèrie major (desempat a igualtat de mitjana)">SM</span>
 					</div>
-					<ol class="space-y-0.5">
+					<ol>
 						{#each quals as q, i}
 							{@const grp = phase.groups.find((gg) => gg.label === q.group_label)}
 							{@const sure = q.position_in_group > 1 ? phaseComplete : !!grp && groupClosed(grp)}
-							<li class="flex items-center gap-2 text-sm {q.position_in_group > 1 ? '-mx-1 rounded bg-amber-50/70 dark:bg-amber-950/40 px-1' : ''}">
-								<span class="w-4 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400">{i + 1}</span>
-								<span class="w-6 shrink-0 rounded bg-white/70 dark:bg-slate-900/70 text-center font-mono text-2xs text-slate-500 dark:text-slate-400">{q.group_label.replace('Grup ', '')}</span>
+							<li class="flex items-center gap-2 border-b border-slate-200 px-1 py-1 text-sm last:border-0 dark:border-slate-800">
+								<span class="w-4 shrink-0 text-right font-mono text-xs text-slate-500 dark:text-slate-400">{i + 1}</span>
+								<span class="w-6 shrink-0 text-center text-xs text-slate-500 dark:text-slate-400">{q.group_label.replace('Grup ', '')}</span>
 								<span class="flex min-w-0 flex-1 items-center gap-1">
 									{@render player(q.player_name, 'truncate ' + (sure ? 'font-bold' : ''))}
-									{#if q.position_in_group > 1}<span class="shrink-0 rounded bg-amber-100 dark:bg-amber-900/40 px-1 text-2xs font-semibold uppercase text-amber-700 dark:text-amber-300" title="Millor 2n: classificat per omplir la següent ronda">2n</span>{/if}{#if sure}<span class="shrink-0 text-emerald-600 dark:text-emerald-400" title={q.position_in_group > 1 ? 'Classificat com a millor 2n' : 'Classificació assegurada (grup acabat)'}>✓</span>{/if}
+									{#if q.position_in_group > 1}<span class="shrink-0 rounded bg-amber-100 dark:bg-amber-900/40 px-1 text-xs font-semibold text-amber-700 dark:text-amber-300" title="Millor 2n: classificat per omplir la següent ronda">2n</span>{/if}{#if sure}<span class="shrink-0 text-emerald-600 dark:text-emerald-400" title={q.position_in_group > 1 ? 'Classificat com a millor 2n' : 'Classificació assegurada (grup acabat)'}>✓</span>{/if}
 								</span>
 								<!-- Estadístiques completes: només PC/tablet -->
-								<span class="hidden w-8 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400 md:inline">{q.pj ?? 0}</span>
-								<span class="w-8 shrink-0 text-right font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200">{q.punts}</span>
-								<span class="hidden w-12 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400 md:inline">{q.caramboles ?? 0}</span>
-								<span class="hidden w-12 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400 md:inline">{q.entrades ?? 0}</span>
-								<span class="w-14 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400">{q.mitjana.toFixed(3)}</span><span class="hidden w-10 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400 md:inline" title="Sèrie major">{q.serie_major ?? 0}</span>
+								<span class="hidden w-8 shrink-0 text-right font-mono text-xs text-slate-500 dark:text-slate-400 md:inline">{q.pj ?? 0}</span>
+								<span class="w-8 shrink-0 text-right font-mono text-xs font-semibold text-slate-700 dark:text-slate-200">{q.punts}</span>
+								<span class="hidden w-12 shrink-0 text-right font-mono text-xs text-slate-500 dark:text-slate-400 md:inline">{q.caramboles ?? 0}</span>
+								<span class="hidden w-12 shrink-0 text-right font-mono text-xs text-slate-500 dark:text-slate-400 md:inline">{q.entrades ?? 0}</span>
+								<span class="w-14 shrink-0 text-right font-mono text-xs text-slate-500 dark:text-slate-400">{q.mitjana.toFixed(3)}</span><span class="hidden w-10 shrink-0 text-right font-mono text-xs text-slate-500 dark:text-slate-400 md:inline" title="Sèrie major">{q.serie_major ?? 0}</span>
 							</li>
 						{/each}
 					</ol>
-					<p class="mt-1.5 text-2xs text-slate-500 dark:text-slate-400">Tots els 1rs de grup + els millors 2ns que calguin per omplir la següent ronda. ✓ = plaça assegurada. 2n = millor segon. SM = sèrie major (desempat a igualtat de mitjana).</p>
-				</div>
+					<p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Tots els 1rs de grup + els millors 2ns que calguin per omplir la següent ronda. ✓ = plaça assegurada. 2n = millor segon. SM = sèrie major (desempat a igualtat de mitjana).</p>
+				</section>
 			{/if}
-			<div class="grid gap-2.5 sm:grid-cols-2">
+			<div class="grid gap-x-8 gap-y-5 sm:grid-cols-2">
 				{#each phase.groups as g (g.label)}
 					{@const done = groupClosed(g)}
 					{@const played = g.matches.filter((m) => m.is_played)}
-					<div class="overflow-hidden rounded-xl bg-white dark:bg-slate-900 ring-1 {liveForGroup(g.label).length ? 'ring-red-200 dark:ring-red-900/50' : done ? 'ring-emerald-200 dark:ring-emerald-900/50' : 'ring-slate-200 dark:ring-slate-800'}">
-						<div class="flex items-center justify-between gap-2 px-3 py-1.5 {done ? 'bg-emerald-50 dark:bg-emerald-950/40' : 'bg-slate-50 dark:bg-slate-800/50'}">
-							<span class="text-sm font-semibold">{g.label}</span>
-							<span class="text-[11px] {done ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'}">{g.n_matches_played}/{done ? g.n_matches_played : g.n_matches_total}</span>
+					<section class="fcb-grup border-t-2 {liveForGroup(g.label).length ? 'border-red-600 dark:border-red-400' : 'border-slate-400 dark:border-slate-500'}">
+						<div class="flex items-baseline justify-between gap-2 py-1.5">
+							<h3 class="text-base font-bold">{g.label}</h3>
+							<span class="text-xs text-slate-500 dark:text-slate-400">{done ? 'acabat' : `${g.n_matches_played} de ${g.n_matches_total} partides`}</span>
 						</div>
 						{#if g.schedule}
-							<div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 pt-1 text-2xs text-slate-500 dark:text-slate-400">
+							<div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 pb-1 text-xs text-slate-500 dark:text-slate-400">
 								{#if g.schedule.date}<span class="font-semibold">{fmtGroupDay(g.schedule.date)}</span>{/if}
-								{#if g.schedule.billar}<span class="rounded bg-slate-100 dark:bg-slate-800 px-1 font-medium">Billar {g.schedule.billar}</span>{/if}
+								{#if g.schedule.billar}<span>Billar {g.schedule.billar}</span>{/if}
 								{#each g.schedule.matches as m}
 									<span class="tabular-nums"><span class="text-slate-500 dark:text-slate-400">{matchTypeLabel(m.type)}</span> {m.time}</span>
 								{/each}
 							</div>
-						{:else if g.venue}<div class="px-3 pt-1 text-2xs text-slate-500 dark:text-slate-400">{g.venue}</div>{/if}
+						{:else if g.venue}<div class="pb-1 text-xs text-slate-500 dark:text-slate-400">{g.venue}</div>{/if}
 						{#if g.taula_corregida}
-							<p class="px-3 pt-1 text-2xs text-amber-700 dark:text-amber-300">
+							<p class="pb-1 text-xs text-amber-700 dark:text-amber-300">
 								Taula calculada amb els marcadors: la de la federació no hi quadra.
 							</p>
 						{/if}
 						{#if g.standings.length}
-							<ol class="px-2 py-1">
+							<ol class="border-t border-slate-300 dark:border-slate-700">
 								{#each g.standings as s, idx}
 									{@const pos = provPos(phase, g.label, s.player_name)}
-									<li class="flex items-center gap-2 rounded px-1 py-1 {pos === 1 ? 'bg-emerald-50 dark:bg-emerald-950/40' : pos >= 2 ? 'bg-amber-50/60 dark:bg-amber-950/40' : ''}">
-										<span class="w-4 text-center text-xs font-mono {pos === 1 ? 'text-emerald-600 dark:text-emerald-400' : pos >= 2 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}">{pos === 1 ? '▸' : idx + 1}</span>
+									<li class="flex items-center gap-2 border-b border-slate-200 px-1 py-1 last:border-0 dark:border-slate-800 {pos ? 'font-semibold' : ''}">
+										<span class="w-4 text-center text-xs tabular-nums {pos ? 'text-sky-700 dark:text-sky-300' : 'text-slate-500 dark:text-slate-400'}" title={pos ? 'Classificat per a la ronda següent' : undefined}>{pos === 1 ? '▸' : idx + 1}</span>
 										<span class="flex min-w-0 flex-1 items-center gap-1">
 											{@render player(s.player_name, 'truncate text-sm' + (s.incoming ? ' text-sky-700 dark:text-sky-300' : ''))}
-											{#if s.incoming}<span class="shrink-0 rounded bg-sky-100 dark:bg-sky-900/40 px-1 text-2xs font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-300" title="{s.seed_rank ? s.seed_rank + 'è ' : ''}classificat de la ronda anterior{s.from_group ? ' (de ' + s.from_group.replace('Grup ', '') + ')' : ''}: la FCB encara no l'ha col·locat oficialment">▸ {s.seed_rank ? s.seed_rank + 'è cl.' : 'class.'}</span>{/if}
+											{#if s.incoming}<span class="shrink-0 rounded bg-sky-100 dark:bg-sky-900/40 px-1 text-xs font-semibold text-sky-700 dark:text-sky-300" title="{s.seed_rank ? s.seed_rank + 'è ' : ''}classificat de la ronda anterior{s.from_group ? ' (de ' + s.from_group.replace('Grup ', '') + ')' : ''}: la FCB encara no l'ha col·locat oficialment">▸ {s.seed_rank ? s.seed_rank + 'è cl.' : 'class.'}</span>{/if}
 										</span>
-										<span class="shrink-0 font-mono text-[11px] text-slate-500 dark:text-slate-400">{s.mitjana.toFixed(3)}</span>
+										<span class="shrink-0 font-mono text-xs text-slate-500 dark:text-slate-400">{s.mitjana.toFixed(3)}</span>
 										<span class="w-5 shrink-0 text-right font-mono text-sm font-semibold">{s.punts}</span>
 									</li>
 								{/each}
 							</ol>
 							{#if g.standings.some((s) => s.incoming)}
-								<p class="px-3 pb-2 text-2xs leading-tight text-slate-500 dark:text-slate-400">
+								<p class="pb-2 pt-1 text-xs leading-tight text-slate-500 dark:text-slate-400">
 									▸ = classificat de la ronda anterior que la FCB encara no ha col·locat oficialment.
 								</p>
 							{/if}
 						{:else}
-							<p class="px-3 py-2 text-xs text-slate-500 dark:text-slate-400">Sense classificació encara.</p>
+							<p class="py-2 text-xs text-slate-500 dark:text-slate-400">Encara no hi ha classificació.</p>
 						{/if}
 						{#if liveForGroup(g.label).length}
-								<div class="border-t border-red-100 dark:border-red-900/50 px-3 py-2">
-									<div class="mb-1 flex items-center gap-1 text-2xs font-semibold uppercase tracking-wide text-red-600 dark:text-red-400">
-										<span class="relative inline-flex h-1.5 w-1.5" aria-hidden="true">
-											<span class="absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75 motion-safe:animate-ping"></span>
-											<span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500"></span>
-										</span>
+								<div class="border-t border-slate-300 py-2 dark:border-slate-700">
+									<div class="mb-1 flex items-center gap-1.5 text-sm font-semibold text-red-600 dark:text-red-400">
+										<span class="h-2 w-2 rounded-full bg-red-600 dark:bg-red-400" aria-hidden="true"></span>
 										En joc ara
 									</div>
 									<ul class="space-y-1.5">
@@ -820,11 +806,11 @@
 											{@const bW = (sc.car_b ?? 0) > (sc.car_a ?? 0)}
 											<li>
 												<div class="flex items-center justify-between gap-2 text-xs">
-													{@render playerShort(sc.player_a ?? '—', 'min-w-0 flex-1 truncate font-bold ' + (aW ? 'text-emerald-600 dark:text-emerald-400' : bW ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'))}
-													<span class="shrink-0 font-mono font-bold text-slate-700 dark:text-slate-200">{sc.car_a}–{sc.car_b}</span>
-													{@render playerShort(sc.player_b ?? '—', 'min-w-0 flex-1 truncate text-right font-bold ' + (bW ? 'text-emerald-600 dark:text-emerald-400' : aW ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'))}
+													{@render playerShort(sc.player_a ?? '—', 'min-w-0 flex-1 truncate font-bold ' + (aW ? 'text-slate-900 dark:text-slate-100' : bW ? 'font-normal text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'))}
+													<span class="fcb-marcador shrink-0 text-lg font-bold tabular-nums">{sc.car_a}<span class="px-0.5 text-slate-400">–</span>{sc.car_b}</span>
+													{@render playerShort(sc.player_b ?? '—', 'min-w-0 flex-1 truncate text-right font-bold ' + (bW ? 'text-slate-900 dark:text-slate-100' : aW ? 'font-normal text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'))}
 												</div>
-												<div class="mt-0.5 flex items-center justify-center gap-2 text-2xs text-slate-500 dark:text-slate-400">
+												<div class="mt-0.5 flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
 													{#if sc.entrades}<span>{sc.entrades} ent.</span>{/if}
 													<a href="https://www.youtube.com/watch?v={sc.video_id}" target="_blank" rel="noopener" title="Veure a YouTube" class="inline-flex items-center gap-0.5 font-semibold text-red-600 hover:underline active:underline dark:text-red-400">
 														<svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.11-2.12C21.5 3.55 12 3.55 12 3.55s-9.5 0-11.39.53A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.11 2.12C4.5 20.45 12 20.45 12 20.45s9.5 0 11.39-.53A3 3 0 0 0 23.5 17.8 31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.55 15.57V8.43L15.82 12z"/></svg>
@@ -837,9 +823,9 @@
 								</div>
 							{/if}
 							{#if played.length}
-							<div class="border-t border-slate-100 dark:border-slate-800 px-3 py-2">
-								<div class="mb-1 text-2xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-									Partides disputades
+							<div class="border-t border-slate-300 py-2 dark:border-slate-700">
+								<div class="mb-1 text-sm font-semibold text-slate-600 dark:text-slate-300">
+									Partides jugades
 								</div>
 								<ul class="space-y-1.5">
 									{#each played as m}
@@ -847,17 +833,17 @@
 										{@const bWin = m.caramboles_b > m.caramboles_a}
 										<li>
 											<div class="flex items-center justify-between gap-2 text-xs">
-												{@render playerPartida(m.player_a, m.caramboles_a, m.entrades, 'min-w-0 flex-1 truncate font-bold ' + (aWin ? 'text-emerald-600 dark:text-emerald-400' : bWin ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'))}
-												<span class="shrink-0 font-mono font-bold text-slate-700 dark:text-slate-200">{m.caramboles_a}–{m.caramboles_b}</span>
-												{@render playerPartida(m.player_b, m.caramboles_b, m.entrades, 'min-w-0 flex-1 truncate text-right font-bold ' + (bWin ? 'text-emerald-600 dark:text-emerald-400' : aWin ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'))}
+												{@render playerPartida(m.player_a, m.caramboles_a, m.entrades, 'min-w-0 flex-1 truncate font-bold ' + (aWin ? 'text-slate-900 dark:text-slate-100' : bWin ? 'font-normal text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'))}
+												<span class="shrink-0 font-bold tabular-nums">{m.caramboles_a}–{m.caramboles_b}</span>
+												{@render playerPartida(m.player_b, m.caramboles_b, m.entrades, 'min-w-0 flex-1 truncate text-right font-bold ' + (bWin ? 'text-slate-900 dark:text-slate-100' : aWin ? 'font-normal text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'))}
 											</div>
-											{#if m.entrades}<div class="text-center text-2xs text-slate-500 dark:text-slate-400">{m.entrades} ent.</div>{/if}
+											{#if m.entrades}<div class="text-center text-xs text-slate-500 dark:text-slate-400">{m.entrades} ent.</div>{/if}
 										</li>
 									{/each}
 								</ul>
 							</div>
 						{/if}
-					</div>
+					</section>
 				{/each}
 			</div>
 		{:else}
@@ -881,67 +867,68 @@
 			{@const parellesKo = new Set([...official, ...calc].map((m) => [canonName(m.player_a), canonName(m.player_b)].sort().join('|')))}
 			{@const liveKo = liveScores.filter((sc) => parellesKo.has([canonName(sc.player_a), canonName(sc.player_b)].sort().join('|')))}
 			{#if liveKo.length}
-				<div class="mb-3 rounded-xl bg-red-50 p-3 ring-1 ring-red-200 dark:bg-red-950/40 dark:ring-red-900/50">
-					<div class="mb-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-red-700 dark:text-red-400">
-						<span class="relative inline-flex h-1.5 w-1.5" aria-hidden="true"><span class="absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75 motion-safe:animate-ping"></span><span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500"></span></span>
-						En joc ara ({liveKo.length})
-					</div>
-					<ul class="space-y-1">
+				<section class="fcb-grup fcb-viu mb-5 border-t-2 border-red-600 pt-2 dark:border-red-400">
+					<h2 class="mb-1 flex items-center gap-2 text-lg font-bold">
+						<span class="h-2 w-2 rounded-full bg-red-600 dark:bg-red-400" aria-hidden="true"></span>
+						En joc ara <span class="text-sm font-normal text-slate-500 dark:text-slate-400">{liveKo.length} {liveKo.length === 1 ? 'partida' : 'partides'}</span>
+					</h2>
+					<ul class="divide-y divide-slate-200 dark:divide-slate-800">
 						{#each liveKo as sc (sc.video_id)}
 							{@const aW = (sc.car_a ?? 0) > (sc.car_b ?? 0)}
 							{@const bW = (sc.car_b ?? 0) > (sc.car_a ?? 0)}
 							{@const warm = sc.car_a == null && sc.car_b == null}
-							<li class="flex items-center gap-2 text-xs">
-								{@render playerShort(sc.player_a ?? '—', 'min-w-0 flex-1 truncate font-bold ' + (aW ? 'text-emerald-600 dark:text-emerald-400' : bW ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'))}
-								{#if warm}<span class="shrink-0 rounded bg-amber-100 px-1.5 text-2xs font-semibold uppercase text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">escalfament</span>{:else}<span class="shrink-0 font-mono font-bold text-slate-700 dark:text-slate-200">{sc.car_a}–{sc.car_b}</span>{/if}
-								{@render playerShort(sc.player_b ?? '—', 'min-w-0 flex-1 truncate text-right font-bold ' + (bW ? 'text-emerald-600 dark:text-emerald-400' : aW ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'))}
-								{#if sc.entrades}<span class="shrink-0 font-mono text-2xs text-slate-500 dark:text-slate-400">{sc.entrades}e</span>{/if}
+							<li class="flex items-center gap-3 py-1.5 text-sm">
+								{@render playerShort(sc.player_a ?? '—', 'min-w-0 flex-1 truncate font-bold ' + (aW ? 'text-slate-900 dark:text-slate-100' : bW ? 'font-normal text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'))}
+								{#if warm}<span class="shrink-0 text-xs text-slate-500 dark:text-slate-400">escalfant</span>{:else}<span class="fcb-marcador shrink-0 text-xl font-bold tabular-nums">{sc.car_a}<span class="px-0.5 text-slate-400">–</span>{sc.car_b}</span>{/if}
+								{@render playerShort(sc.player_b ?? '—', 'min-w-0 flex-1 truncate text-right font-bold ' + (bW ? 'text-slate-900 dark:text-slate-100' : aW ? 'font-normal text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'))}
+								{#if sc.entrades}<span class="shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400" title="Entrades">{sc.entrades} ent.</span>{/if}
 								<a href="https://www.youtube.com/watch?v={sc.video_id}" target="_blank" rel="noopener" title="Veure a YouTube" class="shrink-0 text-red-600 hover:opacity-80 dark:text-red-400"><svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.11-2.12C21.5 3.55 12 3.55 12 3.55s-9.5 0-11.39.53A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.11 2.12C4.5 20.45 12 20.45 12 20.45s9.5 0 11.39-.53A3 3 0 0 0 23.5 17.8 31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.55 15.57V8.43L15.82 12z"/></svg></a>
 							</li>
 						{/each}
 					</ul>
-					<p class="mt-1.5 text-2xs leading-tight text-red-700/70 dark:text-red-400/70">Lectura automàtica del marcador (OCR): pot portar un cert retard i tenir errors puntuals respecte al resultat real.</p>
-				</div>
+					<p class="mt-1.5 text-xs leading-tight text-slate-500 dark:text-slate-400">Lectura automàtica del marcador (OCR): pot portar un cert retard i tenir errors puntuals respecte al resultat real.</p>
+				</section>
 			{/if}
 			{#if seeds.length}
-				<div class="mb-3 rounded-xl bg-sky-50 dark:bg-sky-950/40 p-3 ring-1 ring-sky-200 dark:ring-sky-900/50">
-					<div class="mb-1.5 flex items-center gap-2">
-						<span class="text-xs font-semibold uppercase tracking-wide text-sky-700 dark:text-sky-300">Classificats per a la següent ronda ({seeds.length}{#if esperats > seeds.length}/{esperats}{/if})</span>
-						{#if (next?.ko_matches?.length ?? 0) === 0}<span class="shrink-0 rounded bg-amber-100 dark:bg-amber-900/40 px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">Provisional</span>{/if}
+				<section class="fcb-grup mb-5 border-t-2 border-slate-400 pt-2 dark:border-slate-500">
+					<div class="mb-1.5 flex flex-wrap items-baseline gap-x-2">
+						<h2 class="text-lg font-bold">Classificats per a la ronda següent</h2>
+						<span class="text-sm text-slate-500 dark:text-slate-400">{seeds.length}{#if esperats > seeds.length} de {esperats}{/if}</span>
+						{#if (next?.ko_matches?.length ?? 0) === 0}<span class="shrink-0 rounded bg-amber-100 dark:bg-amber-900/40 px-1.5 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300">Provisional</span>{/if}
 					</div>
-					<ol class="space-y-0.5">
+					<ol>
 						{#each seeds as s, i}
-							<li class="flex items-center gap-2 text-sm">
-								<span class="w-4 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400">{i + 1}</span>
+							<li class="flex items-center gap-2 border-b border-slate-200 px-1 py-1 text-sm last:border-0 dark:border-slate-800">
+								<span class="w-4 shrink-0 text-right text-xs tabular-nums text-slate-500 dark:text-slate-400">{i + 1}</span>
 								<span class="flex min-w-0 flex-1 items-center gap-1">
 									{@render player(s.name, 'truncate')}
-									{#if s.source === 'reservat'}<span class="shrink-0 rounded bg-violet-100 dark:bg-violet-900/40 px-1 text-2xs font-semibold uppercase text-violet-700 dark:text-violet-300" title="Cap de sèrie reservat (no juga la prèvia)">res</span>{/if}
-									{#if s.source === 'walkover'}<span class="shrink-0 rounded bg-slate-200 dark:bg-slate-700 px-1 text-2xs font-semibold uppercase text-slate-600 dark:text-slate-300" title="Ha passat per incompareixença del rival: sense mitjana, manté la posició que tenia a la ronda anterior">w.o.</span>{/if}
+									{#if s.source === 'reservat'}<span class="shrink-0 rounded bg-violet-100 dark:bg-violet-900/40 px-1 text-xs font-semibold text-violet-700 dark:text-violet-300" title="Cap de sèrie reservat (no juga la prèvia)">res</span>{/if}
+									{#if s.source === 'walkover'}<span class="shrink-0 rounded bg-slate-200 dark:bg-slate-700 px-1 text-xs font-semibold text-slate-600 dark:text-slate-300" title="Ha passat per incompareixença del rival: sense mitjana, manté la posició que tenia a la ronda anterior">w.o.</span>{/if}
 								</span>
-								{#if s.serie_major}<span class="hidden w-10 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400 sm:inline" title="Sèrie major">{s.serie_major}</span>{/if}
-								<span class="w-14 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400" title="Mitjana amb què entra a la ronda següent">{s.mitjana ? s.mitjana.toFixed(3) : '—'}</span>
+								{#if s.serie_major}<span class="hidden w-10 shrink-0 text-right font-mono text-xs text-slate-500 dark:text-slate-400 sm:inline" title="Sèrie major">{s.serie_major}</span>{/if}
+								<span class="w-14 shrink-0 text-right font-mono text-xs text-slate-500 dark:text-slate-400" title="Mitjana amb què entra a la ronda següent">{s.mitjana ? s.mitjana.toFixed(3) : '—'}</span>
 							</li>
 						{/each}
 					</ol>
-					<p class="mt-1.5 text-2xs leading-tight text-slate-500 dark:text-slate-400">Ordre per la mitjana d'<strong>aquesta</strong> ronda (sèrie major com a desempat). Fixa l'aparellament 1-N de <strong>{next?.label?.toLowerCase() ?? 'la ronda següent'}</strong>. <em>res</em> = cap de sèrie reservat (no juga la prèvia). <em>w.o.</em> = ha passat per incompareixença del rival: sense mitjana, manté la posició de la ronda anterior.</p>
-				</div>
+					<p class="mt-1.5 text-xs leading-tight text-slate-500 dark:text-slate-400">Ordre per la mitjana d'<strong>aquesta</strong> ronda (sèrie major com a desempat). Fixa l'aparellament 1-N de <strong>{next?.label?.toLowerCase() ?? 'la ronda següent'}</strong>. <em>res</em> = cap de sèrie reservat (no juga la prèvia). <em>w.o.</em> = ha passat per incompareixença del rival: sense mitjana, manté la posició de la ronda anterior.</p>
+				</section>
 			{/if}
 
 			{#if official.length === 0 && calc.length === 0}
 				<p class="py-4 text-center text-sm text-slate-500 dark:text-slate-400">Encara no hi ha emparellaments d'aquesta ronda.</p>
 			{:else}
 				{#if prevKo}
-					<p class="mb-1.5 text-2xs text-sky-600 dark:text-sky-400">Guanyadors de {prevKo.label.toLowerCase()}, ordenats per la mitjana que hi han fet (la del costat del nom és la general del rànquing): el 1r contra l'últim, el 2n contra el penúltim…{#if calc.some((m) => !m.player_a || !m.player_b)} Mentre {prevKo.label.toLowerCase()} es juguin, els llocs que falten surten «per decidir» i l'ordre pot canviar.{/if}</p>
+					<p class="mb-1.5 text-xs text-sky-600 dark:text-sky-400">Guanyadors de {prevKo.label.toLowerCase()}, ordenats per la mitjana que hi han fet (la del costat del nom és la general del rànquing): el 1r contra l'últim, el 2n contra el penúltim…{#if calc.some((m) => !m.player_a || !m.player_b)} Mentre {prevKo.label.toLowerCase()} es juguin, els llocs que falten surten «per decidir» i l'ordre pot canviar.{/if}</p>
 				{:else if calc.some((m) => !m.player_a || !m.player_b)}
 					<!-- Ronda que la FCB encara no ha llistat, amb la d'abans a mitges: els
 					     llocs que falten surten «per decidir» (vegeu _projecta_rondes_ko). -->
-					<p class="mb-1.5 text-2xs text-sky-600 dark:text-sky-400">Calculats amb els classificats que ja se saben, ordenats per la mitjana de la ronda anterior: el 1r contra l'últim, el 2n contra el penúltim… Canvien a mesura que s'acaben partides.</p>
+					<p class="mb-1.5 text-xs text-sky-600 dark:text-sky-400">Calculats amb els classificats que ja se saben, ordenats per la mitjana de la ronda anterior: el 1r contra l'últim, el 2n contra el penúltim… Canvien a mesura que s'acaben partides.</p>
 				{:else if calc.length && phase.projected}
-					<p class="mb-1.5 text-2xs text-sky-600 dark:text-sky-400">Calculats amb els classificats provisionals de la prèvia, en ordre de classificació. Canvien mentre la prèvia es jugui.</p>
+					<p class="mb-1.5 text-xs text-sky-600 dark:text-sky-400">Calculats amb els classificats provisionals de la prèvia, en ordre de classificació. Canvien mentre la prèvia es jugui.</p>
 				{:else if calc.length}
-					<p class="mb-1.5 text-2xs text-sky-600 dark:text-sky-400">{official.length ? 'Oficials + calculats (mentre la federació no publiqui la resta).' : 'Emparellaments calculats: la federació encara no els ha publicat.'}</p>
+					<p class="mb-1.5 text-xs text-sky-600 dark:text-sky-400">{official.length ? 'Oficials + calculats (mentre la federació no publiqui la resta).' : 'Emparellaments calculats: la federació encara no els ha publicat.'}</p>
 				{/if}
-				<ul class="overflow-hidden rounded-xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800">
+				<ul class="border-y border-slate-300 dark:border-slate-700">
 					<!-- A la fase projectada, els setzens amb classificat van primer: els
 					     que encara diuen «Guanyador kè de Prèvies» són els darrers llocs. -->
 					{#if phase.projected}
@@ -959,81 +946,81 @@
 {/if}
 
 {#snippet rankingView()}
-	<div class="rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
-		<div class="mb-2">
-			<h2 class="text-sm font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-200">Rànquing inicial</h2>
-			<p class="mt-0.5 text-2xs leading-tight text-slate-500 dark:text-slate-400">L'ordre de sembra que publica la federació: decideix a quina fase entra cadascú i a quin grup cau. {rankingInicial.length} inscrits.</p>
+	<div>
+		<div class="mb-3">
+			<h2 class="text-xl font-bold">Rànquing inicial</h2>
+			<p class="mt-0.5 text-xs leading-tight text-slate-500 dark:text-slate-400">L'ordre de sembra que publica la federació: decideix a quina fase entra cadascú i a quin grup cau. {rankingInicial.length} inscrits.</p>
 		</div>
 		<div class="space-y-3">
 			{#each rankingTrams as tram (tram.fase + tram.rows[0].posicio)}
 				{@const lo = tram.rows[0].posicio}
 				{@const hi = tram.rows[tram.rows.length - 1].posicio}
 				<div>
-					<h3 class="mb-1 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+					<h3 class="mb-1 flex items-baseline gap-2 border-b border-slate-400 pb-0.5 text-sm font-semibold dark:border-slate-500">
 						<span>{tram.fase === 'Fase Final' ? 'Directes a la fase final' : `Entren a ${tram.fase.toLowerCase()}`}</span>
 						<span class="font-mono font-normal text-slate-500 dark:text-slate-400">{lo}–{hi}</span>
 					</h3>
-					<ol class="space-y-0.5">
+					<ol>
 						{#each tram.rows as r (r.posicio)}
 							<li class="flex items-center gap-2 text-sm">
-								<span class="w-8 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400">{r.posicio}</span>
+								<span class="w-8 shrink-0 text-right font-mono text-xs text-slate-500 dark:text-slate-400">{r.posicio}</span>
 								<span class="flex min-w-0 flex-1 flex-col leading-tight sm:flex-row sm:items-baseline sm:gap-2">
 									{@render player(r.player_name, 'truncate')}
-									<span class="truncate text-2xs text-slate-500 dark:text-slate-400">{r.club}</span>
+									<span class="truncate text-xs text-slate-500 dark:text-slate-400">{r.club}</span>
 								</span>
-								<span class="hidden w-20 shrink-0 text-right text-2xs text-slate-500 dark:text-slate-400 sm:inline" title="Posició al rànquing català d'opens">{r.ranking_position ? `${r.ranking_position}è opens` : r.ranquing_estat}</span>
-								<span class="hidden w-10 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400 sm:inline" title="Punts del rànquing d'opens">{r.punts ?? ''}</span>
-								<span class="w-12 shrink-0 text-right font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200" title="Mitjana">{r.mitjana ? r.mitjana.toFixed(3) : '—'}</span>
+								<span class="hidden w-20 shrink-0 text-right text-xs text-slate-500 dark:text-slate-400 sm:inline" title="Posició al rànquing català d'opens">{r.ranking_position ? `${r.ranking_position}è opens` : r.ranquing_estat}</span>
+								<span class="hidden w-10 shrink-0 text-right font-mono text-xs text-slate-500 dark:text-slate-400 sm:inline" title="Punts del rànquing d'opens">{r.punts ?? ''}</span>
+								<span class="w-12 shrink-0 text-right font-mono text-xs font-semibold text-slate-700 dark:text-slate-200" title="Mitjana">{r.mitjana ? r.mitjana.toFixed(3) : '—'}</span>
 							</li>
 						{/each}
 					</ol>
 				</div>
 			{/each}
 		</div>
-		<p class="mt-2 text-2xs leading-tight text-slate-500 dark:text-slate-400">Columnes: número de sembra, jugador i club, posició al rànquing d'opens (o «Definitiva» / «Provisional» si no hi és), punts d'opens i mitjana.</p>
+		<p class="mt-2 text-xs leading-tight text-slate-500 dark:text-slate-400">Columnes: número de sembra, jugador i club, posició al rànquing d'opens (o «Definitiva» / «Provisional» si no hi és), punts d'opens i mitjana.</p>
 	</div>
 {/snippet}
 
 {#snippet classifView()}
 	{#if is3b && payload}
-		<div class="mb-2 inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-sm" role="group" aria-label="Classificació de">
+		<div class="mb-3 flex border-b border-slate-300 dark:border-slate-700" role="group" aria-label="Classificació de">
 			<button
 				type="button"
 				onclick={() => (classifClubs = false)}
 				aria-pressed={!classifClubs}
-				class="min-h-11 rounded-md px-3 py-1 font-medium {!classifClubs ? 'bg-white dark:bg-slate-700 shadow-sm' : 'text-slate-500 dark:text-slate-400'}"
+				class={pestanya(!classifClubs)}
 				>Jugadors</button
 			>
 			<button
 				type="button"
 				onclick={() => (classifClubs = true)}
 				aria-pressed={classifClubs}
-				class="min-h-11 rounded-md px-3 py-1 font-medium {classifClubs ? 'bg-white dark:bg-slate-700 shadow-sm' : 'text-slate-500 dark:text-slate-400'}"
+				class={pestanya(classifClubs)}
 				>Clubs</button
 			>
 		</div>
 	{/if}
 	{#if classifClubs && is3b && payload}
-		<section class="rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
-			<h2 class="mb-1 text-sm font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-200">Classificació provisional de clubs</h2>
+		<section>
+			<h2 class="mb-3 text-xl font-bold">Classificació provisional de clubs</h2>
 			<ClubsOpens opens={[{ open_id: payload.division_id, nom: payload.name, en_joc: true, inscrits: inscritsDelDirecte(payload) }]} />
 		</section>
 	{:else}
-	<div class="rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
-		<div class="mb-2">
-			<h2 class="text-sm font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-200">Classificació provisional</h2>
+	<div>
+		<div class="mb-3">
+			<h2 class="text-xl font-bold">Classificació provisional</h2>
 			{#if koJugat}
-				<p class="mt-0.5 text-2xs leading-tight text-slate-500 dark:text-slate-400">A dalt, els jugadors encara EN JOC; a sota, els eliminats per la ronda on cauen. Dins de cada ronda del quadre, ordenats per la mitjana feta en aquella ronda i, a igualtat, per la tacada (t). Tot és provisional (*) fins a la classificació definitiva.</p>
+				<p class="mt-0.5 text-xs leading-tight text-slate-500 dark:text-slate-400">A dalt, els jugadors encara en joc; a sota, els eliminats per la ronda on cauen. Dins de cada ronda del quadre, ordenats per la mitjana feta en aquella ronda i, a igualtat, per la tacada (t). Tot és provisional (*) fins a la classificació definitiva.</p>
 			{:else}
-				<p class="mt-0.5 text-2xs leading-tight text-slate-500 dark:text-slate-400">A dalt, els jugadors encara EN JOC: primer els caps de sèrie (reservats) pel rànquing d'opens, després els classificats de la prèvia per ordre de classificació. A sota, els ja eliminats per la ronda on cauen. Tot és provisional (*) fins a la classificació definitiva.</p>
+				<p class="mt-0.5 text-xs leading-tight text-slate-500 dark:text-slate-400">A dalt, els jugadors encara en joc: primer els caps de sèrie (reservats) pel rànquing d'opens, després els classificats de la prèvia per ordre de classificació. A sota, els ja eliminats per la ronda on cauen. Tot és provisional (*) fins a la classificació definitiva.</p>
 			{/if}
 		</div>
 		{#if is3b && rankSeqs.length}
-			<div class="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
+			<div class="mb-2 flex flex-wrap items-center gap-2 text-xs">
 				<label for="prize-seq" class="font-medium text-slate-600 dark:text-slate-300">Rànquing premis:</label>
 				<select
 					id="prize-seq"
-					class="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-[11px]"
+					class="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-xs"
 					bind:value={selectedSeq}
 					onchange={() => { if (selectedSeq != null) onSelectSeq(selectedSeq); }}
 				>
@@ -1050,49 +1037,49 @@
 				{@const lo = tier.rows[0].position}
 				{@const hi = tier.rows[tier.rows.length - 1].position}
 				<div>
-					<div class="mb-1 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider {alive ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}">
+					<div class="mb-1 flex items-baseline gap-2 border-b border-slate-400 pb-0.5 text-sm font-semibold dark:border-slate-500 {alive ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}">
 						<span>{alive ? 'Encara en competició' : tier.round}</span>
 						<span class="font-mono font-normal text-slate-500 dark:text-slate-400">llocs {lo === hi ? lo : `${lo}–${hi}`}</span>
-						{#if alive}<span class="rounded bg-amber-100 dark:bg-amber-900/40 px-1 text-2xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">provisional</span>{/if}
+						{#if alive}<span class="rounded bg-amber-100 dark:bg-amber-900/40 px-1 text-xs font-semibold text-amber-700 dark:text-amber-300">provisional</span>{/if}
 					</div>
-					<ol class="space-y-0.5">
+					<ol>
 						{#each tier.rows as r (r.player_name)}
 							{@const ec = effClass(r)}
 							{@const deRonda = perRonda(tier.round) && r.mitjana_ronda != null}
 							<li class="flex items-center gap-2 text-sm">
-								<span class="w-8 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400">{r.position}{#if r.is_provisional_position}<span class="text-amber-500 dark:text-amber-400" title="Posició provisional">*</span>{/if}</span>
+								<span class="w-8 shrink-0 text-right font-mono text-xs text-slate-500 dark:text-slate-400">{r.position}{#if r.is_provisional_position}<span class="text-amber-500 dark:text-amber-400" title="Posició provisional">*</span>{/if}</span>
 								<span class="flex min-w-0 flex-1 items-baseline gap-1 truncate">
 									<!-- Sense la mitjana del rànquing al costat del nom: la de la columna
 									     és la de l'open, i dos números sense etiqueta es confonien. -->
 									{@render playerNom(r.player_name, (!alive && r.position <= 8 ? 'font-semibold ' : '') + 'truncate')}
-									{#if ec.rank3b}<span class="shrink-0 font-mono text-2xs text-slate-500 dark:text-slate-400" title="Posició al rànquing de 3 bandes">({ec.rank3b})</span>{/if}
+									{#if ec.rank3b}<span class="shrink-0 font-mono text-xs text-slate-500 dark:text-slate-400" title="Posició al rànquing de 3 bandes">({ec.rank3b})</span>{/if}
 								</span>
-								{#if ec.prize}<span class="shrink-0 rounded bg-violet-100 dark:bg-violet-900/40 px-1 text-2xs font-semibold uppercase text-violet-700 dark:text-violet-300" title="Premi especial (opens 3 bandes): millor classificat de la seva banda del rànquing">{ec.prize}</span>{/if}
-								{#if !alive && r.position <= 8}<span class="shrink-0 rounded bg-yellow-100 dark:bg-yellow-900/40 px-1 text-2xs font-semibold uppercase text-yellow-700 dark:text-yellow-300" title="Premi: {r.position === 1 ? '1r' : r.position === 2 ? '2n' : r.position <= 4 ? '3r-4t' : '5è-8è'} classificat">premi</span>{/if}
+								{#if ec.prize}<span class="shrink-0 rounded bg-violet-100 dark:bg-violet-900/40 px-1 text-xs font-semibold text-violet-700 dark:text-violet-300" title="Premi especial (opens 3 bandes): millor classificat de la seva banda del rànquing">{ec.prize}</span>{/if}
+								{#if !alive && r.position <= 8}<span class="shrink-0 rounded bg-yellow-100 dark:bg-yellow-900/40 px-1 text-xs font-semibold text-yellow-700 dark:text-yellow-300" title="Premi: {r.position === 1 ? '1r' : r.position === 2 ? '2n' : r.position <= 4 ? '3r-4t' : '5è-8è'} classificat">premi</span>{/if}
 								{#if deRonda}
 								<span
-									class="shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400"
+									class="shrink-0 text-right font-mono text-xs text-slate-500 dark:text-slate-400"
 									title="Mitjana i tacada a la ronda: són les que ordenen. Mitjana de l'open: {r.mitjana ? r.mitjana.toFixed(3) : '—'}"
-								>{r.mitjana_ronda ? r.mitjana_ronda.toFixed(3) : '—'}<span class="ml-1 text-2xs">t{r.serie_ronda ?? 0}</span></span>
+								>{r.mitjana_ronda ? r.mitjana_ronda.toFixed(3) : '—'}<span class="ml-1 text-xs">t{r.serie_ronda ?? 0}</span></span>
 								{:else}
 								<span
-								class="w-12 shrink-0 text-right font-mono text-[11px] text-slate-500 dark:text-slate-400 sm:w-14"
+								class="w-12 shrink-0 text-right font-mono text-xs text-slate-500 dark:text-slate-400 sm:w-14"
 								title={r.entrades
 									? `Mitjana de l'open: ${r.caramboles} caramboles en ${r.entrades} entrades · ${r.partides} ${r.partides === 1 ? 'partida' : 'partides'}`
 									: "Mitjana de l'open"}
 							>{r.mitjana ? r.mitjana.toFixed(3) : '—'}</span>
 								{/if}
 							{#if r.partides}
-								<span class="hidden w-7 shrink-0 text-right font-mono text-2xs text-slate-500 dark:text-slate-400 sm:inline" title="Partides jugades a l'open">{r.partides}pj</span>
+								<span class="hidden w-7 shrink-0 text-right font-mono text-xs text-slate-500 dark:text-slate-400 sm:inline" title="Partides jugades a l'open">{r.partides}pj</span>
 							{/if}
-								<span class="w-10 shrink-0 text-right font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-200" title={alive ? 'Punts pendents: encara en competició' : 'Punts de rànquing segons el lloc (reglament dels opens)'}>{alive ? '—' : r.open_points}</span>
+								<span class="w-10 shrink-0 text-right font-mono text-xs font-semibold text-slate-700 dark:text-slate-200" title={alive ? 'Punts pendents: encara en competició' : 'Punts de rànquing segons el lloc (reglament dels opens)'}>{alive ? '—' : r.open_points}</span>
 							</li>
 						{/each}
 					</ol>
 				</div>
 			{/each}
 		</div>
-		<p class="mt-2 text-2xs leading-tight text-slate-500 dark:text-slate-400"><span class="text-amber-500 dark:text-amber-400">*</span> provisional · (n) = rànquing 3B · <span class="text-violet-600 dark:text-violet-300">premi</span> per posició (1-8) o per banda de rànquing. Punts segons el reglament. La mitjana és la de <strong>tot l'open</strong> (totes les partides jugades) i <em>pj</em> les partides.</p>
+		<p class="mt-2 text-xs leading-tight text-slate-500 dark:text-slate-400"><span class="text-amber-500 dark:text-amber-400">*</span> provisional · (n) = rànquing 3B · <span class="text-violet-600 dark:text-violet-300">premi</span> per posició (1-8) o per banda de rànquing. Punts segons el reglament. La mitjana és la de <strong>tot l'open</strong> (totes les partides jugades) i <em>pj</em> les partides.</p>
 	</div>
 	{/if}
 {/snippet}

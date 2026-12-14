@@ -346,12 +346,6 @@
 		return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}`;
 	})();
 
-	const BADGE_TIPUS: Record<string, string> = {
-		equips:
-			'bg-indigo-50 text-indigo-700 ring-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:ring-indigo-900',
-		individual:
-			'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-900'
-	};
 	const ETIQUETA_TIPUS: Record<string, string> = { equips: 'Equips', individual: 'Individual' };
 	const ETIQUETA_AMBIT: Record<string, string> = {
 		catala: 'Català',
@@ -377,15 +371,16 @@
 	// no, un dia amb tres prèvies alhora hi sortiria com una sola cosa.
 	const actes = (items: CalendariEvent[]) =>
 		items.flatMap((e) => competicions(e).map((titol) => ({ tipus: e.tipus, titol })));
+	// Pestanya subratllada, com a la resta de la web: res de píndoles.
 	const xip = (actiu: boolean) =>
-		`rounded-sm px-2.5 py-1 text-xs font-semibold ring-1 ${
+		`-mb-px min-h-11 shrink-0 whitespace-nowrap border-b-2 px-2.5 text-sm ${
 			actiu
-				? 'bg-sky-600 text-white ring-slate-900 dark:bg-slate-100 dark:text-slate-900 dark:ring-slate-100'
-				: 'bg-white text-slate-600 ring-slate-300 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700'
+				? 'border-sky-600 font-semibold text-slate-900 dark:border-sky-400 dark:text-slate-100'
+				: 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
 		}`;
 </script>
 
-<h1 class="mb-1 text-lg font-bold">Calendari</h1>
+<h1 class="fcb-titol mb-1 text-2xl font-bold leading-tight">Calendari</h1>
 <p class="mb-3 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
 	Què es juga cada setmana, per equips i individual.
 	{#if vigents.length}
@@ -410,22 +405,26 @@
 		Encara no hi ha cap calendari ingestat.
 	</p>
 {:else}
-	<div class="mb-3 flex flex-wrap items-center gap-1.5">
+	<div class="mb-3">
 		{#if temporades.length > 1}
-			{#each temporades as t (t)}
-				<button type="button" onclick={() => (temporada = t)} class={xip(temporada === t)}>{t}</button>
-			{/each}
-			<span class="mx-1 h-4 w-px bg-slate-200 dark:bg-slate-700"></span>
+			<div class="flex overflow-x-auto overflow-y-hidden border-b border-slate-300 dark:border-slate-700">
+				{#each temporades as t (t)}
+					<button type="button" onclick={() => (temporada = t)} aria-pressed={temporada === t} class={xip(temporada === t)}>{t}</button>
+				{/each}
+			</div>
 		{/if}
-		{#each OPCIONS_TIPUS as [v, lbl] (v)}
-			<button type="button" onclick={() => (tipus = v)} class={xip(tipus === v)}>{lbl}</button>
-		{/each}
-		<span class="mx-1 h-4 w-px bg-slate-200 dark:bg-slate-700"></span>
-		{#each OPCIONS_AMBIT as [v, lbl] (v)}
-			<button type="button" onclick={() => (ambit = v)} class={xip(ambit === v)}>{lbl}</button>
-		{/each}
+		<div class="flex overflow-x-auto overflow-y-hidden border-b border-slate-300 dark:border-slate-700">
+			{#each OPCIONS_TIPUS as [v, lbl] (v)}
+				<button type="button" onclick={() => (tipus = v)} aria-pressed={tipus === v} class={xip(tipus === v)}>{lbl}</button>
+			{/each}
+		</div>
+		<div class="flex overflow-x-auto overflow-y-hidden border-b border-slate-300 dark:border-slate-700">
+			{#each OPCIONS_AMBIT as [v, lbl] (v)}
+				<button type="button" onclick={() => (ambit = v)} aria-pressed={ambit === v} class={xip(ambit === v)}>{lbl}</button>
+			{/each}
+		</div>
 		<label
-			class="ml-auto flex cursor-pointer items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400"
+			class="flex min-h-11 cursor-pointer items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400"
 		>
 			<input type="checkbox" bind:checked={nomesCarambola} class="rounded" />
 			només caràmbola
@@ -435,7 +434,7 @@
 	<section
 		class="mb-4 rounded-xl bg-white p-3 ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800"
 	>
-		<h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+		<h2 class="mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
 			Aquesta setmana
 		</h2>
 		{#if setmanaActual}
@@ -447,7 +446,7 @@
 		     no haver de baixar per la llista per saber quan es torna a jugar. -->
 		{#if propera}
 			<h2
-				class="mb-2 mt-3 border-t border-slate-100 pt-3 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:text-slate-400"
+				class="mb-2 mt-3 border-t border-slate-100 pt-3 text-xs font-semibold text-slate-500 dark:border-slate-800 dark:text-slate-400"
 			>
 				Següent · {fmtRang(propera.inici, propera.fi)}
 			</h2>
@@ -458,7 +457,7 @@
 	<!-- Commutador de vista. La llista respon a «què ve ara»; la graella, a «com
 	     queda repartit el mes». -->
 	<div
-		class="mb-3 inline-flex rounded-lg p-0.5 ring-1 ring-slate-200 dark:ring-slate-800"
+		class="mb-3 flex overflow-x-auto overflow-y-hidden border-b border-slate-300 dark:border-slate-700"
 		role="group"
 	>
 		{#each [['llista', 'Llista'], ['mes', 'Mes']] as [v, lbl] (v)}
@@ -466,9 +465,7 @@
 				type="button"
 				onclick={() => (vista = v as 'llista' | 'mes')}
 				aria-pressed={vista === v}
-				class="min-h-11 rounded-md px-3 py-1 text-xs font-semibold {vista === v
-					? 'bg-sky-600 text-white dark:bg-sky-500 dark:text-slate-900'
-					: 'text-slate-500 dark:text-slate-400'}">{lbl}</button
+				class={xip(vista === v)}>{lbl}</button
 			>
 		{/each}
 	</div>
@@ -502,7 +499,7 @@
 
 				<div class="grid grid-cols-7 gap-px text-center">
 					{#each DIES_CURT as dia (dia)}
-						<div class="pb-1 text-2xs uppercase text-slate-500 dark:text-slate-400">{dia}</div>
+						<div class="pb-1 text-xs text-slate-500 dark:text-slate-400">{dia}</div>
 					{/each}
 				</div>
 				<div class="grid grid-cols-7 gap-px overflow-hidden rounded-lg bg-slate-200 dark:bg-slate-800">
@@ -517,11 +514,11 @@
 								class="flex min-h-[3.25rem] flex-col items-stretch gap-0.5 p-1 text-left md:min-h-[4.75rem] {c.dinsMes
 									? 'bg-white dark:bg-slate-900'
 									: 'bg-slate-50 dark:bg-slate-950'} {diaSel === c.iso
-									? 'ring-2 ring-inset ring-slate-900 dark:ring-slate-100'
+									? 'ring-2 ring-inset ring-sky-600 dark:ring-sky-400'
 									: ''} {c.items.length ? 'cursor-pointer' : 'cursor-default'}"
 							>
 								<span
-									class="text-[11px] leading-none {c.iso === avuiIso
+									class="text-xs leading-none {c.iso === avuiIso
 										? 'font-bold text-red-600 dark:text-red-400'
 										: c.dinsMes
 											? 'font-semibold text-slate-800 dark:text-slate-200'
@@ -538,7 +535,7 @@
 									<span class="hidden flex-col gap-0.5 md:flex" aria-hidden="true">
 										{#each dia.slice(0, 2) as a, i (a.titol + i)}
 											<span
-												class="truncate rounded px-1 text-2xs leading-tight {a.tipus === 'equips'
+												class="truncate rounded px-1 text-xs leading-tight {a.tipus === 'equips'
 													? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
 													: a.tipus === 'individual'
 														? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
@@ -547,7 +544,7 @@
 											>
 										{/each}
 										{#if dia.length > 2}
-											<span class="px-1 text-2xs text-slate-500 dark:text-slate-400"
+											<span class="px-1 text-xs text-slate-500 dark:text-slate-400"
 												>+{dia.length - 2}</span
 											>
 										{/if}
@@ -562,7 +559,7 @@
 				{#if diaSel && itemsDiaSel.length}
 					<div class="mt-3 border-t border-slate-100 pt-3 dark:border-slate-800">
 						<h3
-							class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"
+							class="mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400"
 						>
 							{DIES_CURT[(d(diaSel).getDay() + 6) % 7]}
 							{fmtCurt(diaSel)}
@@ -570,12 +567,12 @@
 						{@render blocs(itemsDiaSel)}
 					</div>
 				{:else if totalMes}
-					<p class="mt-3 border-t border-slate-100 pt-3 text-center text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
+					<p class="mt-3 border-t border-slate-100 pt-3 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
 						{totalMes}
 						{totalMes === 1 ? 'dia' : 'dies'} amb competició. Toca un dia per veure'n el detall.
 					</p>
 				{:else}
-					<p class="mt-3 border-t border-slate-100 pt-3 text-center text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
+					<p class="mt-3 border-t border-slate-100 pt-3 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
 						Cap competició aquest mes amb aquests filtres.
 					</p>
 				{/if}
@@ -590,25 +587,25 @@
 	{#each llista as s, i (s.setmana)}
 		{#if i === 0 || mesTitol(llista[i - 1].setmana) !== mesTitol(s.setmana)}
 			<h2
-				class="mb-1.5 mt-4 px-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"
+				class="mb-1.5 mt-4 px-1 text-xs font-semibold text-slate-500 dark:text-slate-400"
 			>
 				{mesTitol(s.setmana)}
 			</h2>
 		{/if}
 		<section
 			class="mb-1.5 rounded-xl bg-white p-3 dark:bg-slate-900 {s.setmana === avui
-				? 'ring-2 ring-slate-900 dark:ring-slate-100'
+				? 'ring-2 ring-sky-600 dark:ring-sky-400'
 				: 'ring-1 ring-slate-200 dark:ring-slate-800'}"
 		>
 			<div class="mb-1.5 flex items-baseline gap-2">
 				<span class="text-sm font-semibold">{fmtRang(s.inici, s.fi)}</span>
 				{#if s.setmana === avui}
 					<span
-						class="text-2xs font-bold uppercase tracking-wide text-slate-900 dark:text-slate-100"
+						class="text-xs font-bold text-slate-900 dark:text-slate-100"
 						>aquesta setmana</span
 					>
 				{:else if s.setmana < avui}
-					<span class="text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400"
+					<span class="text-xs text-slate-500 dark:text-slate-400"
 						>jugat</span
 					>
 				{/if}
@@ -632,7 +629,7 @@
 			<button
 				type="button"
 				onclick={() => (mostraCanvis = !mostraCanvis)}
-				class="flex w-full items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-left text-xs font-semibold text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
+				class="flex min-h-11 w-full items-center gap-2 text-left text-sm font-semibold text-amber-700 dark:text-amber-300"
 			>
 				<span>{mostraCanvis ? '▾' : '▸'}</span>
 				{canvis.length}
@@ -647,11 +644,11 @@
 							class="border-b border-slate-100 px-3 py-2 text-xs last:border-0 dark:border-slate-800"
 						>
 							<div class="flex items-center gap-2">
-								<span class="font-mono text-[11px] text-slate-500 dark:text-slate-400"
+								<span class="font-mono text-xs text-slate-500 dark:text-slate-400"
 									>{fmtCurt(c.setmana)}</span
 								>
 								<span
-									class="rounded px-1.5 py-0.5 text-2xs font-bold uppercase {c.tipus_canvi ===
+									class="rounded px-1.5 py-0.5 text-xs font-semibold {c.tipus_canvi ===
 									'alta'
 										? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
 										: c.tipus_canvi === 'baixa'
@@ -680,7 +677,7 @@
 		</section>
 	{/if}
 
-	<p class="px-1 py-4 text-center text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+	<p class="px-1 py-4 text-center text-xs leading-relaxed text-slate-500 dark:text-slate-400">
 		El calendari federatiu concreta el cap de setmana, no el dia ni l'hora, i pot canviar: els PDF
 		d'origen es tornen a comprovar cada dia. Les competicions catalanes surten del calendari de la
 		FCB i les estatals i internacionals, del de la RFEB.
@@ -701,15 +698,13 @@
 			<li class="flex gap-2">
 				<div class="flex w-[84px] shrink-0 flex-col gap-1 pt-0.5">
 					{#if e.tipus}
-						<span
-							class="rounded px-1.5 py-0.5 text-center text-2xs font-bold uppercase tracking-wide ring-1 {BADGE_TIPUS[
-								e.tipus
-							]}">{ETIQUETA_TIPUS[e.tipus]}</span
+						<span class="text-xs font-semibold text-slate-500 dark:text-slate-400"
+							>{ETIQUETA_TIPUS[e.tipus]}</span
 						>
 					{/if}
 					{#if e.ambit !== 'tot'}
 						<span
-							class="text-center text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400"
+							class="text-center text-xs text-slate-500 dark:text-slate-400"
 							>{ETIQUETA_AMBIT[e.ambit] ?? e.ambit}</span
 						>
 					{/if}
@@ -720,7 +715,7 @@
 							<div>
 								{titol}
 								{#if i === 0 && !nomesCarambola && e.disciplina !== 'carambola'}
-									<span class="ml-1 text-2xs uppercase text-slate-500 dark:text-slate-400"
+									<span class="ml-1 text-xs text-slate-500 dark:text-slate-400"
 										>{ETIQUETA_DISC[e.disciplina] ?? e.disciplina}</span
 									>
 								{/if}

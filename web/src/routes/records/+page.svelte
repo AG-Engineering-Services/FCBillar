@@ -71,9 +71,17 @@
 	};
 	const playerHref = (fcbId: string, d: Detail | null) =>
 		`/jugador/${fcbId}?mod=${d?.modalitat_codi ?? ''}${d && d.kind !== 'ranking' ? `&game=${d.game_id}` : ''}`;
+
+	// Pestanya subratllada, com a la resta de la web. Res de píndoles.
+	const pestanya = (actiu: boolean) =>
+		`-mb-px min-h-11 shrink-0 whitespace-nowrap border-b-2 px-2.5 text-sm ${
+			actiu
+				? 'border-sky-600 font-semibold text-slate-900 dark:border-sky-400 dark:text-slate-100'
+				: 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
+		}`;
 </script>
 
-<h1 class="mb-3 text-lg font-bold">Rècords</h1>
+<h1 class="fcb-titol mb-3 text-2xl font-bold leading-tight">Rècords</h1>
 
 {#if loading}
 	<p class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Carregant…</p>
@@ -82,22 +90,16 @@
 {:else if recs.length === 0}
 	<p class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Encara no hi ha rècords calculats.</p>
 {:else}
-	<div class="-mx-3 mb-3 flex gap-1.5 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">
+	<div class="mb-3 flex overflow-x-auto overflow-y-hidden border-b border-slate-300 dark:border-slate-700">
 		{#each mods as m}
-			<button
-				type="button"
-				onclick={() => (selMod = m)}
-				aria-pressed={selMod === m}
-				class="min-h-11 shrink-0 rounded-sm px-3 py-1.5 text-sm font-medium {selMod === m
-					? 'bg-sky-600 text-white dark:bg-sky-500 dark:text-slate-900'
-					: 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'}">{m}</button>
+			<button type="button" onclick={() => (selMod = m)} aria-pressed={selMod === m} class={pestanya(selMod === m)}>{m}</button>
 		{/each}
 	</div>
 
 	<div class="space-y-4 lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0">
 		{#each cats as cat}
 			<div class="overflow-hidden rounded-xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800">
-				<div class="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+				<div class="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
 					{shortCat(cat)}
 				</div>
 				<ul>
@@ -109,9 +111,9 @@
 								<a href={playerHref(r.player_fcb_id, d)} class="min-w-0 flex-1 active:underline">
 									<div class="truncate text-sm font-medium leading-tight">{r.jugador}</div>
 									{#if d?.kind === 'ranking'}
-										<div class="truncate text-2xs text-slate-500 dark:text-slate-400">{fmtRanking(d)}</div>
+										<div class="truncate text-xs text-slate-500 dark:text-slate-400">{fmtRanking(d)}</div>
 									{:else if d}
-										<div class="truncate text-2xs text-slate-500 dark:text-slate-400">{fmtDate(d.data)} · vs {d.rival} · {d.caramboles}–{d.caramboles_rival} / {d.entrades} ent.</div>
+										<div class="truncate text-xs text-slate-500 dark:text-slate-400">{fmtDate(d.data)} · vs {d.rival} · {d.caramboles}–{d.caramboles_rival} / {d.entrades} ent.</div>
 									{/if}
 								</a>
 							{:else}
