@@ -1,97 +1,105 @@
-# Reingesta al núvol (GitHub Actions + Cloudflare R2)
+# Reingesta al núvol (GitHub Actions + Release `fcb-state`)
 
-La reingesta setmanal de FCBillar ja **no depèn del PC**. Corre a GitHub Actions
-([.github/workflows/reingest.yml](../.github/workflows/reingest.yml)), baixa l'estat
-canònic de Cloudflare R2, incorpora les novetats de la federació i publica a Supabase.
+La reingesta de FCBillar **no depèn del PC**. Corre a GitHub Actions
+([reingest-nologin.yml](../.github/workflows/reingest-nologin.yml)), baixa les dues
+bases SQLite dels assets del Release `fcb-state`, incorpora les novetats de la
+federació, publica a Neon i torna a pujar les bases al Release.
 
-Des del canvi de web de la federació (agost de 2026) **ja no hi ha res lligat al
-PC**: el login amb captcha, que era l'última cosa que hi quedava, ha deixat de
-caldre perquè rànquings i partides són públics. Vegeu
-[`canvi-web-fcb-2026.md`](canvi-web-fcb-2026.md). L'únic ús que li queda al PC
-són les **edicions curades** opcionals de la base de dades.
+Des del canvi de web de la federació (agost de 2026) tot el que s'ingereix és
+públic: no hi ha login, ni captcha, ni navegador. Vegeu
+[`canvi-web-fcb-2026.md`](canvi-web-fcb-2026.md). Aquest workflow és **l'únic amo**
+de la reingesta: la tasca del PC (`scripts/weekly_reingest.ps1`) no s'ha de tornar a
+engegar, perquè pujaria al Release una BD més vella que la del núvol i la trepitjaria.
 
 ## Arquitectura
 
 ```
-   PC (opcional)                  Cloudflare R2 (canònic)            GitHub Actions
- ┌────────────────┐   push       ┌──────────────────────┐   pull   ┌────────────────┐
- │ edicions BD    │ ───────────▶ │ fcbillar.db (169MB)  │ ───────▶ │ reingesta      │
- │                │ ◀─────────── │ fcb_opens.db         │ ◀─────── │ publish-cloud  │
- └────────────────┘   pull       │ generation           │   push   └───────┬────────┘
-                                  └──────────────────────┘                  │ publish
-                                                                            ▼
-                                                                       Neon → Vercel (web)
+   Release `fcb-state` (GitHub)                GitHub Actions                 Neon
+ ┌────────────────────────────┐   download   ┌──────────────────┐  publish  ┌──────────┐
+ │ fcbillar.db                │ ───────────▶ │ reingest-nologin │ ────────▶ │ fcbillar │ → Vercel (web)
+ │ fcb_opens.db               │ ◀─────────── │ (passos + publish│           │ fcb_opens│
+ │ fcbillar-anterior.db       │    upload    │  -cloud)         │           └──────────┘
+ └────────────────────────────┘              └──────────────────┘
 ```
 
-- **R2** guarda la còpia **canònica** de les dues bases de dades. S'hi tria R2
-  perquè no cobra egress i aguanta fitxers grans.
-- El **botó "↻ Reingesta"** de la fitxa de l'Albert (278) encua una fila a
-  `fcbillar.reingest_requests` i crida `/reingesta/avisa` (Vercel), que engega
-  [reingest-nologin.yml](../.github/workflows/reingest-nologin.yml) amb el
-  `GITHUB_DISPATCH_TOKEN` del Traductor. En acabar, el workflow tanca les peticions
+- El **Release `fcb-state`** guarda la còpia canònica de les dues BD. Abans de
+  substituir `fcbillar.db` s'hi puja l'anterior com a `fcbillar-anterior.db`: el
+  24/10/2026 un 502 de GitHub va deixar el Release sense la principal, i el pas de
+  baixada recorre a l'anterior si falta. Cada pujada es reintenta cinc cops.
+- **Quan corre** (cal mantenir-ho igual al workflow):
+  - cada dia a les **21:17 UTC** (`17 21 * * *`), passada sencera;
+  - caps de setmana, cada hora de 07 a 20 UTC al minut 26 (`26 7-20 * * 6,0`), però la
+    porta només deixa seguir si hi ha un open en directe o, a partir de les 15 UTC,
+    encontres de lliga d'avui sense resultat. Aquests trets publiquen amb `--lleuger`
+    (no tornen a pujar les taules grosses; el 2026-10 la transferència va esgotar els
+    5 GB de Neon);
+  - manualment (`workflow_dispatch`, amb `force` i `copa_edicio`).
+- **Aturada d'estiu**: de l'1 al 24 d'agost (UTC) el job s'omet, tret de `force=true`.
+- Els passos van **aïllats**: si un falla, la resta continua i es publica el que s'ha
+  pogut ingerir. L'últim pas fa vermell el job si algun pas ha fallat o si
+  `fcbillar comprova-frescor` troba una família de dades endarrerida respecte de la
+  federació; la taula va al resum del job.
+- El **botó «↻ Reingesta»** de la fitxa de l'Albert (278) encua una fila a
+  `fcbillar.reingest_requests` i crida `/reingesta/avisa` (Vercel), que engega el
+  workflow amb el `GITHUB_DISPATCH_TOKEN`. En acabar, el workflow tanca les peticions
   pendents (`done`/`error`, amb l'enllaç a l'execució). El `reingest-dispatch.yml`
-  que les recollia cada 15 minuts es va retirar el 29/06/2026, i fins al 07/11 les
-  peticions es quedaven `pending` sense que ningú les mirés.
-- Ja no hi ha cap pas que depengui d'una sessió, així que `cloud_status.session_ok`
-  és sempre cert i el banner de «sessió caducada» del PWA no s'encén mai. La
-  columna es manté perquè el web la llegeix.
+  que les recollia cada 15 minuts es va retirar el 29/06/2026.
+- `fcbillar.cloud_status` **no l'escriu ningú**: el workflow ja no crida
+  `fcbillar state report` i la fila té `last_run = null` i `updated_at` del 28/06/2026.
+  Com que ja no hi ha sessió federativa, `session_ok` és sempre cert i el banner de
+  «sessió caducada» del PWA no s'encén mai. La taula, la interfície i la comanda es
+  mantenen perquè el web encara les llegeix; si s'eliminen o es tornen a escriure és una
+  decisió pendent.
+
+## Secrets i variables
+
+Secrets del repositori (Settings → Secrets and variables → Actions), els que fa
+servir `reingest-nologin.yml`:
+
+| Secret | Per a què |
+|---|---|
+| `NEON_DATA_API_URL` | base del Data API de Neon (sense `/rest/v1`) |
+| `NEON_SERVICE_ROLE_TOKEN` | JWT `service_role`, per escriure |
+| `NEON_C3B_DATA_API_URL` | Data API del projecte c3b (`cloud_sync.get_public_client()`) |
+| `VAPID_PRIVATE_KEY` | clau privada dels avisos push (`avisa-reingesta`) |
+
+`GITHUB_TOKEN` el posa Actions (el job té `contents: write` per escriure al Release).
+
+El `GITHUB_DISPATCH_TOKEN` **no és un secret del repo**: és una variable privada de
+Vercel (la fa servir `/reingesta/avisa` i `/traductor/avisa`), un PAT fine-grained
+només per a aquest repo amb permís *Actions: Read and write*.
+
+Altres workflows tenen els seus: `NVIDIA_API_KEY` (`traductor.yml`), `DATABASE_URL`
+(`neon-backup.yml`), `R2_*` (`nacional-puja.yml`). Vegeu
+[`MIGRACIO-NEON.md`](../MIGRACIO-NEON.md).
 
 ## Posada en marxa (un sol cop)
 
-### 1. Cloudflare R2
-1. Crea un **bucket R2** privat, p.ex. `fcb-state`.
-2. Crea un **API Token** de R2 amb *Object Read & Write* sobre aquell bucket.
-   Anota `Account ID`, `Access Key ID` i `Secret Access Key`.
-
-### 2. Secrets de GitHub (Settings → Secrets and variables → Actions)
-Ja existents: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`. Afegeix:
-- `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`
-- `GH_DISPATCH_PAT` — PAT **fine-grained**, només aquest repo, permís
-  **Actions: Read and write** (el `GITHUB_TOKEN` no pot disparar altres workflows).
-
-### 3. `.env` local (PC)
-Afegeix-hi els mateixos `R2_*` perquè `fcbillar state push/pull` funcioni des de casa.
-
-### 4. Migració Supabase
-Aplica [supabase/migrations/0013_fcbillar_cloud_status.sql](../supabase/migrations/0013_fcbillar_cloud_status.sql)
-(taula d'estat per al banner del PWA).
-
-### 5. Sembra l'estat canònic a R2 (des del PC)
-```powershell
-uv run fcbillar state push       # puja les dues BD a R2
-uv run fcbillar state status     # comprova generació i mides
-```
-
-### 6. Primera prova al núvol
-Llança `reingest.yml` a mà (Actions → Reingesta (núvol) → Run workflow) amb
-`force=true`. Verifica: baixa ~182MB, els passos d'ingesta, publicació,
-repuja l'estat i `cloud_status` actualitzat. Comprova que el PWA mostra dades fresques.
-
-### 7. Cutover
-Després d'1–2 execucions **cron** correctes, **desactiva** la tasca de Windows:
-```powershell
-Disable-ScheduledTask -TaskName "FCBillar - Reingesta setmanal"
-```
-([scripts/weekly_reingest.ps1](../scripts/weekly_reingest.ps1) queda com a fallback
-local manual; en acabar puja l'estat a R2 per mantenir el núvol canònic.)
+1. Crea el Release amb les dues BD, des del PC:
+   ```powershell
+   gh release create fcb-state --prerelease --title "Estat canònic (reingest)" `
+     --notes "BD del workflow reingest-nologin. No editar a mà."
+   gh release upload fcb-state data/fcbillar.db data/fcb_opens.db --clobber
+   ```
+2. Posa els secrets de la taula de dalt.
+3. Llança el workflow a mà (Actions → Reingesta no-logada (núvol) → Run workflow) amb
+   `force=true` i mira el resum: passos, frescor i, al final, les BD repujades.
 
 ## Operativa habitual
 
 | Situació | Acció |
 |----------|-------|
-| Reingesta setmanal | Automàtica (cron dilluns 02:00 UTC). Res a fer. |
-| Vull refrescar ara | Botó "↻ Reingesta" al PWA, o Run workflow manual. |
-| Banner "sessió caducada" | No hi hauria de sortir mai: ja no hi ha sessió. Si surt, és una fila antiga a `cloud_status`. |
-| Edició curada de la BD | `state pull` → editar al desktop → `state push --check-generation`. |
+| Reingesta | Automàtica (cada dia i caps de setmana). Res a fer. |
+| Vull refrescar ara | Botó «↻ Reingesta» al PWA, o Run workflow manual. |
+| Job en vermell | Mira el resum: quins passos han fallat i la taula de `comprova-frescor`. |
+| Forçar una edició de la Copa | Run workflow amb `copa_edicio`. |
 
 ## Detalls
 
-- **Guardó de divergència:** un comptador `generation` a R2. `state pull` el desa a
-  `data/.state_gen`; `state push --check-generation` es nega si el núvol ha avançat
-  (cal `pull` primer o `--force`). El job del núvol queda serialitzat per la
-  `concurrency: { group: reingest, cancel-in-progress: false }`.
+- El job queda serialitzat per `concurrency: { group: reingest, cancel-in-progress: false }`:
+  mai es mata una escriptura del Release a mig fer.
+- `fcbillar state pull/push/status` i `state_sync.py` (R2) són el camí antic, d'abans del
+  Release. No formen part del flux; el workflow no els fa servir.
 - **`session-check` ja no existeix**: era la comanda que comprovava si la sessió
   federativa seguia viva. Codis que retornava, per si els trobeu a scripts antics:
-  0 = vàlida · 2 = sense sessió · 3 = caducada ·
-  1 = error transitori (no marca la sessió com a caducada).
-- **Aturada d'estiu:** el job s'omet de l'1 al 24 d'agost (UTC) tret de `force=true`.
+  0 = vàlida · 2 = sense sessió · 3 = caducada · 1 = error transitori.

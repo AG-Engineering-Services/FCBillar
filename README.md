@@ -155,8 +155,8 @@ src/fcbillar/
 │   └── parsers.py    # Què vol dir cada columna: rànquing, partides,
 │                     # lliga, individuals, copa, clubs
 ├── db/
-│   ├── schema.sql    # Schema v3
-│   ├── migrations.py # SCHEMA_VERSION + _migrate_v1_to_v2
+│   ├── schema.sql    # Esquema de la BD (la versió és a migrations.py)
+│   ├── migrations.py # SCHEMA_VERSION i les migracions
 │   └── repository.py # Upserts idempotents, dedup, FK, resolve_club_id_by_nom
 ├── models.py         # Dataclasses (Player, Game amb id_natural per dedup,
 │                     # Club, Equip, Temporada, EncontreLliga, ...)
@@ -166,7 +166,11 @@ src/fcbillar/
 └── cli.py            # CLI Typer
 ```
 
-## Esquema de la BD (v3)
+## Esquema de la BD (nucli)
+
+Només el nucli de la BD local; hi ha moltes més taules (opens, lliga, copa,
+afiliacions, avisos...). El que fa cada part de la web i d'on surten les seves
+dades és a [`docs/mapa-funcional.md`](docs/mapa-funcional.md).
 
 ```text
 clubs ─< equips ─< encontres_lliga ─< games

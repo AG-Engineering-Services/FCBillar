@@ -1,8 +1,8 @@
 # Contracte de lectura — Rànquing provisional (`fcbillar`)
 
 Informació mínima perquè una **altra aplicació** llegeixi la projecció del proper
-rànquing i les partides pendents des de Supabase. Tot és **només lectura** (RLS,
-clau pública `anon`); l'escriptura la fa el desktop via `fcbillar publish-cloud`.
+rànquing i les partides pendents des del Data API de Neon. Tot és **només lectura** (RLS,
+JWT públic `anon`); l'escriptura la fa el desktop via `fcbillar publish-cloud`.
 
 ## Connexió
 
@@ -10,12 +10,17 @@ clau pública `anon`); l'escriptura la fa el desktop via `fcbillar publish-cloud
 |---|---|
 | Project URL | `https://ep-silent-resonance-b10v6qta.apirest.c-5.eu-central-1.aws.neon.tech/neondb` (Neon, des del 16/08/2026) |
 | Schema | `fcbillar` |
-| Clau (anon, pública) | `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVub2NtZHZqdW5jcW56c2NyeXBnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjA1Mjc4NjIsImV4cCI6MjA3NjEwMzg2Mn0.nhPnwBRKkxL9re3Ik99frloldzf8MNtYszsQo2OkyiE` |
+| Credencial (anon, pública) | un JWT amb `role: anon`: és el valor de `PUBLIC_NEON_ANON_TOKEN`, que viatja al navegador de la web. No s'escriu aquí; demana'l o llegeix-lo de `/_app/env.js` de la web desplegada |
 
 ```ts
-import { createClient } from '@supabase/supabase-js';
-const sb = createClient(PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY, {
-  db: { schema: 'fcbillar' }
+import { NeonPostgrestClient } from '@neondatabase/postgrest-js';
+// PUBLIC_NEON_DATA_API_URL = la «Project URL» de dalt; PUBLIC_NEON_ANON_TOKEN = el JWT anon.
+const sb = new NeonPostgrestClient({
+  dataApiUrl: PUBLIC_NEON_DATA_API_URL,
+  options: {
+    db: { schema: 'fcbillar' },
+    global: { headers: { Authorization: `Bearer ${PUBLIC_NEON_ANON_TOKEN}` } }
+  }
 });
 ```
 
@@ -109,4 +114,4 @@ const { data } = await sb
   (partides pendents + les de `games` dins els darrers 24 mesos), igual que el
   càlcul federatiu. Els **definitius** (≥15 partides computables) van sempre abans
   que els **provisionals** (<15).
-- Cap dada és sensible: clau `anon` + RLS de només lectura.
+- Cap dada és sensible: JWT `anon` + RLS de només lectura.

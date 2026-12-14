@@ -1,6 +1,6 @@
 # FCBillar — migració a Neon (completa)
 
-> Última actualització: **16/08/2026**. FCBillar està **sencer a Neon**: dades,
+> Última actualització: **16/08/2026** (variables i secrets al dia el 14/12/2026). FCBillar està **sencer a Neon**: dades,
 > web i ingesta. Supabase ja no hi pinta res. Llegeix això abans de tocar la base
 > de dades o els workflows.
 
@@ -64,7 +64,17 @@ NEON_SERVICE_ROLE_TOKEN    JWT de servei, per a la ingesta
 NEON_C3B_DATA_API_URL      Data API del projecte c3b — vegeu més avall
 PUBLIC_NEON_DATA_API_URL   les mateixes dues, per a la web
 PUBLIC_NEON_ANON_TOKEN
+VAPID_PRIVATE_KEY          clau privada dels avisos push (la pública va a la web)
+GITHUB_DISPATCH_TOKEN      només a Vercel: PAT fine-grained (Actions: read/write) que engega
+                           reingest-nologin.yml i traductor.yml des de la PWA
+NVIDIA_API_KEY             només al secret del repo, per a traductor.yml (build.nvidia.com)
+NVIDIA_MODEL               opcional; per defecte nvidia/nemotron-3-super-120b-a12b
 ```
+
+Els secrets que llegeix cada workflow són els de `.github/workflows/*.yml`
+(`grep -h "secrets\." .github/workflows/*.yml`): `NEON_DATA_API_URL`,
+`NEON_SERVICE_ROLE_TOKEN`, `NEON_C3B_DATA_API_URL`, `VAPID_PRIVATE_KEY`,
+`NVIDIA_API_KEY`, `DATABASE_URL` i, per a `nacional-puja.yml`, `R2_*`.
 
 ### Per què cal `NEON_C3B_DATA_API_URL`
 
@@ -74,6 +84,14 @@ amb canviar d'esquema; a Neon c3b viu en un projecte separat, així que cal una
 connexió pròpia. **Aquesta dependència creuada és fàcil de trencar sense
 adonar-se'n**: si es toca la configuració de c3b, comproveu que això segueix
 funcionant.
+
+### La parella VAPID
+
+Els avisos push (`fcbillar avisa-reingesta`, `publish-live-opens`) signen amb una clau
+VAPID privada, i el navegador es subscriu amb la pública. Han de ser la **mateixa
+parella**: si es regenera una sola, l'enviament torna 403 i totes les subscripcions
+existents deixen de servir. La privada és el secret `VAPID_PRIVATE_KEY` del repo; la
+pública és la que porta la web (`web/src/lib/avisos.ts`).
 
 ## Qui llegeix les dades de FCBillar
 

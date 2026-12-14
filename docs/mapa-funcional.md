@@ -2,8 +2,8 @@
 
 Document de referència per **revisar secció a secció** les dues aplicacions del projecte:
 
-- **App web (PWA)** — `web/`, SvelteKit 5 + Tailwind, desplegada a Vercel, llegeix Supabase
-  (schema `fcbillar`) amb la clau `anon` (només lectura, RLS).
+- **App web (PWA)** — `web/`, SvelteKit 5 + Tailwind, desplegada a Vercel, llegeix el Data API de
+  Neon (schema `fcbillar`) amb el JWT `anon` (només lectura, RLS).
 - **App d'escriptori** — `desktop/`, PyQt6 (MVC), llegeix **directament** el SQLite local
   `data/fcbillar.db` i llança les reingestes.
 
@@ -16,8 +16,10 @@ Per a cada secció hi ha quatre blocs:
 | **Com** | Fonts de dades i lògica clau (taules, publicadors, càlculs). |
 | **A revisar** | Diferències, riscos i coses a decidir. ⚠ = problema verificat. |
 
-Data de la revisió del codi: **2026-07-27**. Comprovacions de dades fetes contra el Supabase
-de producció (schema `fcbillar`).
+Data de la revisió del codi: **2026-07-27**. Des del 16/08/2026 les dades són a Neon i la
+reingesta és tota al núvol; les parts que ho reflecteixen (arquitectura, automatismes, client,
+llista de la secció C i l'estat de les taules) es van posar al dia el **2026-12-14** contra el codi,
+els workflows i el Data API reals. La resta de seccions segueix sent de la revisió de juliol.
 
 ---
 
@@ -25,35 +27,37 @@ de producció (schema `fcbillar`).
 
 ```
         fcbillar.cat (portal FCB)
-                 │  scraping (logat: rànquings+partides · no logat: lliga/copa/opens)
+                 │  scraping (HTTP pur, tot públic des de l'agost de 2026)
                  ▼
-   data/fcbillar.db  +  data/fcb_opens.db        ← SQLite canònic, al PC
+   data/fcbillar.db  +  data/fcb_opens.db        ← SQLite canònic: assets del Release `fcb-state`
         │                        │
         │ desktop/ (PyQt6)       │ fcb_opens
         │ llegeix directament    │
         ▼                        ▼
-   [App d'escriptori]     fcbillar publish-cloud / fcb_opens supabase-sync
+   [App d'escriptori]     fcbillar publish-cloud (des de reingest-nologin)
                                  │
                                  ▼
-                  Supabase · schema fcbillar (+ public, app germana)
-                                 │  anon + RLS (només SELECT)
+                  Neon · Data API · schema fcbillar (+ fcb_opens)
+                                 │  JWT anon + RLS (només SELECT)
                                  ▼
                      [App web PWA · Vercel]
 ```
 
 Automatismes:
 
-- `scripts/weekly_reingest.ps1` (Tasca Programada, Ds/Dg): part **logada** (rànquings + `backfill`
-  de partides de les 5 modalitats) + ingesta d'individuals/copa/opens/lliga + `publish-cloud` +
-  `supabase-sync` + pujada de les BD al GitHub Release `fcb-state`. Finestra 25-ago → 31-jul, amb
-  lock anti-concurrència.
-- `.github/workflows/reingest-nologin.yml` (diari): part **no logada** al núvol, partint de les BD
-  del release. Hi va també `ingest-calendari` (calendari federatiu en PDF: RFEB
-  parsejat + detecció del de la FCB), que és HTTP pur i s'ha de repassar sovint perquè les
-  federacions en publiquen revisions.
+- `.github/workflows/reingest-nologin.yml` és **l'únic amo de la reingesta**: cada dia a les
+  21:17 UTC i, els caps de setmana de 07 a 20 UTC (minut 26), només si hi ha un open en directe o
+  lliga pendent. Baixa les BD del Release `fcb-state`, executa els passos (rànquings, lliga, copa,
+  individuals, opens, calendaris, inscrits, afiliacions, plantilles, Nacional, `dedup-games`),
+  publica amb `publish-cloud` (`--lleuger` als trets horaris) i repuja les BD al Release. També hi
+  cau el botó «↻ Reingesta» de la PWA, via `/reingesta/avisa`. Vegeu
+  [`reingesta-nuvol.md`](reingesta-nuvol.md).
+- `scripts/weekly_reingest.ps1` (Tasca Programada del PC) **és obsolet i no s'ha de tornar a
+  engegar**: pujaria al Release una BD més vella que la del núvol i la trepitjaria.
 - `.github/workflows/publish-live-opens.yml`: refresc d'`open_live` durant les competicions.
-- Watchers locals (`scripts/reingest_watcher.ps1`, `scripts/open_projection_watcher.ps1`) que
-  consumeixen les cues `reingest_requests` i `open_projection_requests` que escriu la PWA.
+- `scripts/reingest_watcher.ps1` i `scripts/open_projection_watcher.ps1` són els watchers locals
+  antics de les cues `reingest_requests` i `open_projection_requests`; la de reingesta ja no els
+  necessita (la tanca el workflow).
 
 ---
 
@@ -69,19 +73,25 @@ no distribució, i commutador clar/fosc. Torna a dalt en cada navegació excepte
 enrere (`popstate`). Punt vermell llampegant a «Opens» quan hi ha competició en directe.
 
 **Com**
-- Client únic `$lib/supabase.ts` fixat a `db.schema = 'fcbillar'`, sense sessió.
+- Client únic `$lib/db.ts` (Data API de Neon) fixat a `db.schema = 'fcbillar'`, sense sessió.
 - Punt d'«en directe»: `count` de `open_live` amb `captured_at` de fa < 90 min.
 - Avís de sessió federativa caducada (`cloud_status.session_ok = false`) **només** si el
-  dispositiu té `localStorage.fcb_admin = '1'` (el posa el botó de reingesta).
+  dispositiu té `localStorage.fcb_admin = '1'` (el posa el botó de reingesta). Avui no s'encén mai:
+  ja no hi ha sessió federativa i ningú no escriu `cloud_status` (la fila té `session_ok = true`,
+  `last_run = null` i `updated_at` del 28/06/2026; el workflow ja no crida `state report`).
 - `service-worker.js`: cache-first per a assets versionats, network-first per a HTML, i **no toca**
-  les crides a Supabase (sempre en directe).
+  les crides al Data API (sempre en directe).
 - Tema a `$lib/theme.ts` (classe `dark` a l'arrel); els gràfics SVG llegeixen `$theme` per als colors.
 - Seguits (jugadors i clubs) a `localStorage`, per dispositiu (`$lib/follows.ts`).
 - `/fitxa/[id]` és una vista "kiosk": el layout hi amaga capçalera i navegació.
 
 **A revisar**
-- ⚠ **Límit de 1000 files de PostgREST** (verificat: `GET /players?select=fcb_id` retorna
-  exactament 1000 de 1556 files). Qualsevol `select()` sense `.range()` queda tallat en silenci.
+- ⚠ **Límit de 1000 files de PostgREST** (al juliol, a Supabase: `GET /players?select=fcb_id`
+  retornava exactament 1000 de 1556 files). Qualsevol `select()` sense `.range()` podia quedar
+  tallat en silenci. **Mesurat el 14/12/2026 contra Neon, amb el token `anon`:** `players` torna
+  1.254 de 1.254 files de cop i `games` en torna 57.297 sense `.range()`, o sigui que avui el Data
+  API no talla a mil. L'avís es manté i no s'ha tret cap paginació: no se sap si el límit de
+  Neon és configurable ni si pot canviar, i on més mal fa un tall és decidint què s'esborra.
   Ja es paginen `open_ranking`, `ranking_full` (a `/opens`) i `open_partides`; **no** es paginen
   `players` a `/cerca`, `/comparar` i `/seguiment` (vegeu les seccions respectives).
   Taules a vigilar perquè s'hi acosten: `lliga_player_rankings` (793), `ranking_full` de 3 bandes
@@ -117,8 +127,9 @@ rànquings anteriors i veure la projecció del proper.
   l'heurística `ymFromSeq` (vegeu A.2 ⚠). Convindria unificar-ho en un helper compartit.
 - `ranking_full` no es pagina aquí; avui cap rànquing arriba a 1000 files, però és el mateix
   patró que ja va caldre paginar a `/opens`.
-- Quan `ranking_provisional` és buida (ara mateix ho és, fora de temporada) l'slider no mostra
-  cap posició provisional; és el comportament volgut, però no hi ha cap missatge que ho expliqui.
+- `ranking_provisional` es publica sempre (1.278 files el 14/12/2026), però quan ningú té partides
+  pendents els camps de projecció van a `null` i l'slider no mostra cap posició provisional; és el
+  comportament volgut, però no hi ha cap missatge que ho expliqui.
 
 ---
 
@@ -173,11 +184,11 @@ de partides, amb la previsió del proper rànquing.
 - ⚠ **`ymFromSeq` és incorrecta per als rànquings ≥ 122.** Està ancorada a «122 = juny 2026» i el
   bucle `for (i = 0; i < 122 - seq; i++)` no s'executa mai si `seq > 122`: per als rànquings **123 i
   124 retorna «Juny '26»**. Afecta les etiquetes de l'eix X dels gràfics, el rètol del punt
-  seleccionat, `seasonStartRank` i el fallback de `currentRank15`. El rànquing vigent és el 124
-  (agost 2026). **Cal llegir `rankings.mes_pub`/`any_pub` com fa la portada.** Mateix codi duplicat
+  seleccionat, `seasonStartRank` i el fallback de `currentRank15`. El rànquing vigent és
+  el de número més alt de `rankings`: avui el 128 (desembre 2026). **Cal llegir `rankings.mes_pub`/`any_pub` com fa la portada.** Mateix codi duplicat
   a `/seguiment`.
 - La classificació del palmarès per regex sobre el nom del torneig duplica la lògica de
-  `fcbillar.torneig_naming` (que ja s'exposa com `tipusOf` a `$lib/supabase.ts`). Dues fonts de
+  `fcbillar.torneig_naming` (que ja s'exposa com `tipusOf` a `$lib/db.ts`). Dues fonts de
   veritat que poden divergir.
 - `games` es demana amb `limit(1000)` sense paginar: avui el jugador amb més partides en té 542,
   així que no talla, però queda a mig camí del límit.
@@ -206,23 +217,16 @@ curs, amb accés a l'històric.
   `lliga_partides` sota demanda en desplegar un encontre.
 - La classificació de la temporada en curs pren **posició i punts de la taula oficial scrapejada**
   (amb penalitzacions i desempats), no del càlcul 3G+E — vegeu `_fetch_official_lliga_standings`.
-- Històric: taula `lliga_history`.
+- Històric: taula `lliga_standings_hist`, que és la que publica `publish-cloud` i la que llegeix
+  `/lliga` (la vella `lliga_history` queda al núvol sense lector ni productor).
 
 **A revisar**
-- ⚠ **Ningú publica `lliga_history`.** La taula existeix a Supabase (541 files, màxim 2024-2025)
-  però **cap fitxer del repositori l'escriu**. El que sí que es publica és `lliga_standings_hist`
-  (654 files, `publish_lliga_standings_hist` dins de `publish-cloud`), que el web **no llegeix**:
-  només la fa servir l'app germana. Resultat: el selector històric de la web mai s'actualitzarà.
-  Cal decidir-ho: fer que el web llegeixi `lliga_standings_hist` (té nom real de grup i fase FINAL)
-  i esborrar `lliga_history`, o documentar-la com a càrrega manual.
-- Cap de les dues taules té la temporada **2025-2026**; caldrà re-executar
-  `scripts/import_lliga_standings.py` quan el portal en publiqui l'historial.
 - La secció només cobreix la **Lliga de Tres Bandes** (id 36, fixat al codi i a la reingesta), però
   a `games` hi ha 7.246 partides de «Lliga 4 Modalitats» sense cap secció que les mostri.
 - L'error de la consulta de `lliga_history` s'ignora (`const { data: hs } = …`): si falla, el
   selector simplement no apareix i ningú se n'assabenta.
 - `lliga_player_rankings` (793 files) es carrega sense paginar: és el candidat més proper a topar
-  amb el límit de 1000.
+  amb el límit de 1000 si algun dia el Data API en torna a tallar.
 
 ---
 
@@ -318,8 +322,9 @@ provisional amb premis.
 **A revisar**
 - La lògica de premis viu **duplicada**: al publicador (`_enrich_live_payload`) i al navegador
   (`prizeByPlayer`). Si canvien les bandes (61-180 / 181+), s'ha de tocar a dos llocs.
-- `open_live_scores` és buida i el worker d'OCR està en pausa: el bloc «En joc ara» no s'exercita.
-  Convé decidir si es manté el codi o es marca com a experimental.
+- `open_live_scores` és activa: la hi escriu `marcadors-directe.yml` (caps de setmana, de 07 a 20 UTC,
+  marcada com a «prova») llegint l'emissió de YouTube. Fora d'open la taula es queda amb l'última
+  lectura (1 fila el 14/12/2026). Convé decidir si el bloc «En joc ara» deixa de ser experimental.
 - Detecció d'open de 3 bandes per regex sobre el nom, un altre cop, i amb dues variants lleugerament
   diferents (`is3b` i el `test` de dins de `load()`).
 - Si l'open desapareix d'`open_live` la pàgina mostra «Aquest Open ja no està en curs» sense
@@ -450,7 +455,7 @@ concretes** (`?mod=&game=`).
 
 **A revisar**
 - ⚠ **La taula `records` no la manté cap automatisme.** L'únic productor és
-  `scripts/publish_records.py`, que **no** apareix ni a `weekly_reingest.ps1`, ni a `publish-cloud`,
+  `scripts/publish_records.py`, que **no** apareix ni a `reingest-nologin.yml`, ni a `publish-cloud`,
   ni a cap workflow (l'única referència al repositori és el seu test). Els 113 rècords publicats
   quedaran congelats fins que algú executi l'script a mà. Cal afegir-lo a la reingesta setmanal o
   documentar-ho com a pas manual.
@@ -506,8 +511,8 @@ sense haver d'obrir el PDF de la federació. La FCB publica el seu calendari tar
 **Com**
 - Taules `calendari_events`, `calendari_revisions` i `calendari_canvis` (migració `0016`),
   publicades per `publish_calendari` des de la BD local.
-- Parser a `fcbillar/calendari_fed.py`, ingesta amb `fcbillar ingest-calendari` (dins de
-  `weekly_reingest.ps1` i del workflow diari `reingest-nologin.yml`, perquè és HTTP pur i no
+- Parser a `fcbillar/calendari_fed.py`, ingesta amb `fcbillar ingest-calendari` (dins del
+  workflow diari `reingest-nologin.yml`, perquè és HTTP pur i no
   necessita login ni Chromium).
 - La graella del PDF de la RFEB té una setmana per cada **tres files** (dilluns / dissabte /
   diumenge) i nou columnes fulla (caràmbola nacional 3B i jocs de sèrie × equips/individual,
@@ -655,10 +660,10 @@ com si fossin un club.
 
 Cada acció encua passos que s'executen **en sèrie** amb log en viu; si un falla, la resta continua.
 **Com** — `SubprocessWorker` executant `uv run fcbillar …` i `uv run python -m fcb_opens.cli …`;
-publicació = `publish-cloud` + `supabase-sync`.
+publicació = `publish-cloud` (el `supabase-sync` va sortir de la passada diària a l'octubre de 2026).
 **A revisar**
-- ⚠ La reingesta logada **només fa `backfill 1`** (Tres Bandes), mentre que `weekly_reingest.ps1`
-  fa el backfill de les 5 modalitats (1, 2, 3, 4, 6). Qui llanci la reingesta des de l'escriptori es
+- ⚠ La reingesta logada **només fa `backfill 1`** (Tres Bandes), mentre que l'antic `weekly_reingest.ps1`
+  feia el backfill de les 5 modalitats (1, 2, 3, 4, 6). Qui llanci la reingesta des de l'escriptori es
   deixarà les partides de lliure, banda i quadres.
 - No executa `scripts/publish_records.py` (vegeu A.13) ni cap pas de verificació de codificació,
   que el script setmanal sí que fa.
@@ -677,22 +682,22 @@ Cap de les dues és accessible des de la interfície. Convé esborrar-les o marc
 
 # PART C — Qui alimenta cada secció
 
-| Secció web | Taules Supabase | Publicador |
+| Secció web | Taules Neon | Publicador |
 |---|---|---|
 | Rànquings `/` | `modalitats`, `rankings`, `ranking_full`, `ranking_provisional` | `publish_rankings`, `publish_provisional_ranking` |
 | Fitxa jugador | `players`, `clubs`, `games`, `pending_games`, `ranking_provisional`, `ranking_entries`, `player_clubs`, `open_classifications`, `open_ranking`, `player_rating_buckets/index` | `publish_games`, `publish_pending_games`, `publish_player_clubs`, `publish_rating_buckets`, `publish_opens`, `publish_open_ranking(_femeni)` |
 | Lliga | `lliga_groups`, `lliga_standings`, `lliga_player_rankings`, `lliga_encontres`, `lliga_partides` | `publish_lliga`, `publish_lliga_player_rankings`, `publish_lliga_encontres` |
-| Lliga (històric) | `lliga_history` | **cap** ⚠ (es publica `lliga_standings_hist`, que el web no llegeix) |
+| Lliga (històric) | `lliga_standings_hist` | `publish_lliga_standings_hist` (dins de `publish-cloud`) |
 | Copa | `copa_groups`, `copa_standings`, `copa_player_rankings`, `copa_encontres`, `copa_partides` | `publish_copa`, `publish_copa_player_rankings`, `publish_copa_encontres` |
 | Opens / Campionats | `opens`, `open_classifications`, `open_partides`, `open_ranking` | `publish_opens`, `publish_open_partides`, `publish_open_ranking` |
-| Open en directe | `open_live`, `open_live_scores` | `publish-live-opens` (workflow) · worker OCR (en pausa) |
+| Open en directe | `open_live`, `open_live_scores` | `publish-live-opens` (workflow) · `marcadors-directe` (workflow, prova) |
 | Clubs / Fitxa club | `clubs`, `players`, `ranking_full`, `ranking_entries` | `publish_rankings` |
 | Cerca / Comparar / Seguits | `players`, `clubs`, `games`, `ranking_entries`, `copa_partides` | — |
 | Calendari `/calendari` | `calendari_events`, `calendari_revisions`, `calendari_canvis` | `publish_calendari` |
 | Rècords | `records` | `scripts/publish_records.py` ⚠ **manual** |
-| Admin (cues) | `reingest_requests`, `open_projection_requests`, `cloud_status` | watchers locals + `state report` |
+| Admin (cues) | `reingest_requests`, `open_projection_requests`, `cloud_status` | `reingest_requests`: el botó de la PWA i `reingest-nologin` (que les tanca) · `cloud_status`: ningú, des del 28/06/2026 |
 
-L'escriptori no passa per Supabase: llegeix `data/fcbillar.db` directament. Per tant **pot mostrar
+L'escriptori no passa per Neon: llegeix `data/fcbillar.db` directament. Per tant **pot mostrar
 dades diferents del web** si la publicació ha fallat o si el workflow del núvol ha escrit per sobre.
 
 ---
@@ -702,15 +707,14 @@ dades diferents del web** si la publicació ha fallat o si el workflow del núvo
 ### Prioritat 1 — Errors verificats que afecten el que veu l'usuari
 
 1. **`ymFromSeq` retorna «Juny 2026» per a tots els rànquings ≥ 122** (`PlayerProfile.svelte`,
-   `seguiment/+page.svelte`). El vigent és el 124. Substituir per `rankings.mes_pub`/`any_pub`,
+   `seguiment/+page.svelte`). El vigent és el 128. Substituir per `rankings.mes_pub`/`any_pub`,
    compartit en un únic helper.
 2. **`/cerca`, `/comparar` i `/seguiment` només veuen 1.000 dels 1.556 jugadors** (límit de
    PostgREST). Paginar amb `.range()` o fer cerca server-side.
 3. **La pestanya Rècords està congelada**: `scripts/publish_records.py` no s'executa des de cap
-   automatisme. Afegir-lo a `weekly_reingest.ps1` (o a `publish-cloud`).
-4. **`lliga_history` no té productor**: l'històric de lliga del web no s'actualitzarà mai. Decidir
-   entre migrar el web a `lliga_standings_hist` o documentar la càrrega manual. A més, cap de les
-   dues taules té la temporada 2025-2026.
+   automatisme. Afegir-lo a `reingest-nologin.yml` (o a `publish-cloud`).
+4. **`lliga_history` és una taula òrfena** al núvol (541 files, sense productor ni lector): el web
+   ja llegeix `lliga_standings_hist`. Decidir si s'esborra.
 5. **La reingesta logada de l'escriptori només fa `backfill 1`**, no les 5 modalitats.
 
 ### Prioritat 2 — Duplicacions que faran divergir les dades
@@ -719,7 +723,7 @@ dades diferents del web** si la publicació ha fallat o si el workflow del núvo
    la fa servir la fitxa) i navegador (`/seguiment`, només modalitat 1 i pendents de Copa).
 7. Premis per banda de rànquing 3B calculats al publicador **i** al navegador (`/opens/directe`).
 8. Tipus de torneig i modalitat deduïts del nom en tres llocs: `torneig_naming` (Python),
-   `tipusOf` (`$lib/supabase.ts`) i les regex del palmarès dins de `PlayerProfile`.
+   `tipusOf` (`$lib/db.ts`) i les regex del palmarès dins de `PlayerProfile`.
 9. `/clubs` agrupa per **nom** de club mentre que la resta fa servir `club_fcb_id`; `clubKey()` ja
    existeix i no s'hi aplica.
 
