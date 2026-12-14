@@ -866,7 +866,11 @@
 				>
 					<span class="w-5 text-center">#</span>
 					<span class="flex-1">Jugador</span>
-					<span class="w-12 text-right">Mitj.</span>
+					<span
+						class="w-12 text-right"
+						title="Mitjana de la lliga: la que la federació publica per a aquesta lliga, no la del rànquing"
+						>Mitj.</span
+					>
 				</div>
 				<ul>
 					{#each jugadorsDeLEquip as p (p.jugador)}
@@ -905,6 +909,7 @@
 						només a l'A, del 4t al 8è a l'A i al B, del 9è al 12è fins al C, del 13è al 16è fins
 						al D i del 17è endavant fins a l'E. Després, qui hi juga de debò.
 					{/if}
+					Mitj.: la mitjana d'aquesta lliga segons la federació, no la del rànquing.
 					Qui ve fitxat d'un altre club hi surt marcat i qui se'n va fitxat no hi
 					surt, que la lliga la juga amb ells; el salt a la numeració és seu.
 				</p>
