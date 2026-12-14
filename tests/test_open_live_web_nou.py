@@ -574,10 +574,11 @@ def test_a_la_pre_previa_els_segons_son_eliminats_i_a_la_pre_pre_previa_no() -> 
         (_grup_ac_federacio(),), frozenset(), None, corregeix_taula=True
     )
 
-    def eliminats(fase: str) -> list[str]:
+    def eliminats(fase: str, *, mes_fonda: str | None = None) -> list[str]:
         ref = PhaseRef(label=fase, kind="group", url="")
+        refs = (ref,) + ((PhaseRef(label=mes_fonda, kind="group", url=""),) if mes_fonda else ())
         estat = OpenLiveState(
-            structure=OpenStructure(division_id=1, name="OPEN", phase_id=1, phases=(ref,)),
+            structure=OpenStructure(division_id=1, name="OPEN", phase_id=1, phases=refs),
             phases=[
                 PhaseDetail(
                     ref=ref,
@@ -590,10 +591,18 @@ def test_a_la_pre_previa_els_segons_son_eliminats_i_a_la_pre_pre_previa_no() -> 
         )
         return [r.player_name.split(",")[0] for r in compute_open_classification(estat)]
 
-    # De la pre-prèvia només passen els 1rs.
-    assert eliminats("PRE-PRÈVIA") == ["GIL PÉREZ", "BARGALLO JAUME"]
-    # De la pre-pre-prèvia passen també els millors 2ns: fins al sorteig, pendents.
+    # Open de tres fases: la pre-prèvia no és la més fonda, només passen els 1rs.
+    assert eliminats("PRE-PRÈVIA", mes_fonda="PRE-PRE-PRÈVIA") == [
+        "GIL PÉREZ",
+        "BARGALLO JAUME",
+    ]
+    # De la fase més fonda passen també els millors 2ns: fins al sorteig, pendents.
     assert eliminats("PRE-PRE-PRÈVIA") == ["BARGALLO JAUME"]
+    # Open de dues fases (Sant Adrià 431, Costa Daurada 445 amb N=77): la pre-prèvia
+    # és la més fonda i hi passa un 2n (phase_plan(77) = [(16,16),(7,8)]).
+    assert eliminats("PRE-PRÈVIA") == ["BARGALLO JAUME"]
+    # De la prèvia no passen mai 2ns.
+    assert eliminats("PRÈVIA") == ["GIL PÉREZ", "BARGALLO JAUME"]
 
 
 def test_eliminats_de_la_pre_previa_al_seu_tram_si_la_previa_no_es_publicada() -> None:
@@ -613,13 +622,14 @@ def test_eliminats_de_la_pre_previa_al_seu_tram_si_la_previa_no_es_publicada() -
         (_grup_ac_federacio(),), frozenset(), None, corregeix_taula=True
     )
     ref = PhaseRef(label="PRE-PRÈVIA", kind="group", url="")
+    fonda = PhaseRef(label="PRE-PRE-PRÈVIA", kind="group", url="")
     fase = PhaseDetail(
         ref=ref,
         groups=(grup,),
         provisional_qualifiers=compute_provisional_qualifiers(PhaseDetail(ref=ref, groups=(grup,))),
     )
     estat = OpenLiveState(
-        structure=OpenStructure(division_id=1, name="OPEN", phase_id=1, phases=(ref,)),
+        structure=OpenStructure(division_id=1, name="OPEN", phase_id=1, phases=(ref, fonda)),
         phases=[fase],
     )
     assert [

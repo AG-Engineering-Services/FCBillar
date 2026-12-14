@@ -1877,10 +1877,26 @@ def _group_band_start(label: str) -> int | None:
     return _GROUP_ROUND_BAND_START.get(key)
 
 
-def _hi_passen_segons(label: str) -> bool:
-    """De la pre-pre-prèvia passen els 1rs i els millors 2ns. De la pre-prèvia i
-    de la prèvia, només els 1rs."""
-    return normalitza(label).startswith("pre-pre-")
+def _fondaria_fase(label: str) -> int:
+    """0 = prèvia, 1 = pre-prèvia, 2 = pre-pre-prèvia (compta els «pre-»)."""
+    n = normalitza(label)
+    i = n.find("previa")
+    return n[:i].count("pre") if i >= 0 else 0
+
+
+def _hi_passen_segons(label: str, state: "OpenLiveState") -> bool:
+    """Passen també els millors 2ns només de la fase de grups MÉS FONDA de l'open
+    (`generator.phase_plan`: les de dalt són de 16 grups i 16 classificats, la més
+    fonda és la que absorbeix els eliminats que sobren, i amb un nombre senar
+    deixa passar un 2n). Es deriva de les fases de l'open, no del nom: a un open de
+    dues fases (N 65-96) la fonda és la pre-prèvia; a un de tres, la pre-pre-prèvia.
+    De la prèvia no passen mai 2ns."""
+    mine = _fondaria_fase(label)
+    if mine == 0:
+        return False
+    labels = [p.ref.label for p in state.phases if p.ref.kind == "group"]
+    labels += [r.label for r in state.structure.phases if r.kind == "group"]
+    return all(_fondaria_fase(other) <= mine for other in labels)
 
 
 def compute_open_classification(
@@ -1973,11 +1989,11 @@ def compute_open_classification(
                     n for n in phase_stats[i]
                     if n in closed_players and n not in advancers and n not in later_known
                 ]
-            elif _hi_passen_segons(phase.ref.label):
-                # Fase FRONTERA de la qual passen també els millors 2ns (la
-                # pre-pre-prèvia; a Sant Adrià 2026 hi va passar el 2n del grup AH), i
+            elif _hi_passen_segons(phase.ref.label, state):
+                # Fase FRONTERA de la qual passen també els millors 2ns (la fase de
+                # grups més fonda; a Sant Adrià 2026 hi va passar el 2n del grup AH), i
                 # quants no se sap fins al sorteig. Només els 3rs i següents són fora
-                # segur. De la pre-prèvia i de la prèvia només passen els 1rs.
+                # segur. De les fases de dalt només passen els 1rs.
                 elim = [
                     n for n in phase_stats[i]
                     if n in closed_players
