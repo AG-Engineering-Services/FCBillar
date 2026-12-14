@@ -3598,20 +3598,15 @@ def publish_open_fases(
 
     # El club amb què cadascú juga l'INDIVIDUAL, que no és necessàriament el de la
     # lliga: hi ha qui va fitxat a la lliga per un club i juga el campionat pel
-    # seu. Ve de `afiliacions`, que és l'únic lloc que ho sap (§2.10 del document
-    # del canvi de web).
+    # seu. Ve del sorteig del campionat i, per a qui no l'ha jugat, del club propi
+    # de la lliga: vegeu `afiliacions.club_individual_per_nom`.
     #
     # No entra a l'ORDRE del rànquing i no hi ha d'entrar: la federació ordena per
     # posició al grup, punts de la ronda i mitjana, i el club no hi juga cap paper.
     # Hi és per poder llegir la llista.
-    club_individual: dict[str, str] = {}
-    try:
-        for r in conn.execute(
-            "SELECT jugador, club FROM afiliacions WHERE competicio = 'INDIVIDUAL'"
-        ):
-            club_individual.setdefault(_nm(r["jugador"]), r["club"])
-    except sqlite3.OperationalError:
-        pass  # BD sense `afiliacions`: la columna queda buida i prou
+    from fcbillar.afiliacions import club_individual_per_nom
+
+    club_individual = club_individual_per_nom(conn, _nm)
 
     fase_rows: list[dict] = []
     ranquing_rows: list[dict] = []
@@ -3717,14 +3712,9 @@ def publish_open_grups(
         n = "".join(c for c in _ud.normalize("NFD", nom or "") if _ud.category(c) != "Mn")
         return " ".join(n.strip().lower().split())
 
-    clubs: dict[str, str] = {}
-    try:
-        for r in conn.execute(
-            "SELECT jugador, club FROM afiliacions WHERE competicio = 'INDIVIDUAL'"
-        ):
-            clubs.setdefault(_nm(r["jugador"]), r["club"])
-    except sqlite3.OperationalError:
-        pass  # BD sense `afiliacions`: el club de cada jugador queda buit i prou
+    from fcbillar.afiliacions import club_individual_per_nom
+
+    clubs = club_individual_per_nom(conn, _nm)
 
     rows: list[dict] = []
     try:
@@ -3887,14 +3877,9 @@ def publish_ronda_projectada(
         n = "".join(c for c in _ud.normalize("NFD", nom or "") if _ud.category(c) != "Mn")
         return " ".join(n.strip().lower().split())
 
-    clubs: dict[str, str] = {}
-    try:
-        for r in conn.execute(
-            "SELECT jugador, club FROM afiliacions WHERE competicio = 'INDIVIDUAL'"
-        ):
-            clubs.setdefault(_nm(r["jugador"]), r["club"])
-    except sqlite3.OperationalError:
-        pass
+    from fcbillar.afiliacions import club_individual_per_nom
+
+    clubs = club_individual_per_nom(conn, _nm)
 
     from fcbillar import projeccio_ronda
 

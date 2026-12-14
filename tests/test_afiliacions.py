@@ -238,3 +238,47 @@ def test_sense_individual_el_club_de_la_fitxa_es_el_de_la_lliga(conn) -> None:
     ).fetchone()[0]
     # La de tres bandes, que és la principal del calendari.
     assert club == "C.B.BANYOLES"
+
+
+def _individual(conn, jugador, club, temporada="2026/2027"):
+    conn.execute(
+        "INSERT INTO afiliacions (temporada, competicio, modalitat, jugador, club, fitxatge, font) "
+        "VALUES (?, 'INDIVIDUAL', 'Tres bandes', ?, ?, 0, 'sorteig_fase')",
+        (temporada, jugador, club),
+    )
+
+
+def test_el_club_dun_individual_surt_tambe_de_qui_no_ha_jugat_el_campionat(conn) -> None:
+    """L'open 3844 tenia 71 jugadors de 90 sense club.
+
+    El club de l'individual només sortia del sorteig del campionat de Catalunya,
+    i a un open hi juga molta gent que no hi és. El club propi de la lliga —la
+    fila sense marca de fitxatge— és el mateix i el tenim de gairebé tothom.
+    """
+    _individual(conn, "GÓMEZ AMETLLER, ALBERT", "C.B.BANYOLES")
+    _inscrit(conn, 38, "Tres Bandes", "Tres bandes", "C.B.MATARÓ", "RIBAS TORRES, PERE")
+    conn.commit()
+
+    clubs = A.club_individual_per_nom(conn, str.upper)
+    assert clubs == {
+        "GÓMEZ AMETLLER, ALBERT": "C.B.BANYOLES",
+        "RIBAS TORRES, PERE": "C.B.MATARÓ",
+    }
+
+
+def test_al_cedit_a_la_lliga_se_li_posa_el_club_propi(conn) -> None:
+    """Un open es juga amb el club d'un, no amb el que el fitxa per a la lliga."""
+    _inscrit(conn, 38, "Tres Bandes", "Tres bandes", "C.B.BANYOLES", "MAS, JOSEP")
+    _inscrit(conn, 38, "Tres Bandes", "Tres bandes", "B.C.GRANOLLERS", "MAS, JOSEP", fitxatge=1)
+    conn.commit()
+
+    assert A.club_individual_per_nom(conn, str.upper) == {"MAS, JOSEP": "C.B.BANYOLES"}
+
+
+def test_el_sorteig_mana_sobre_la_lliga_i_la_temporada_nova_sobre_la_vella(conn) -> None:
+    _individual(conn, "MAS, JOSEP", "C.B.SANT ADRIÀ", temporada="2025/2026")
+    _individual(conn, "MAS, JOSEP", "B.C.GRANOLLERS")
+    _inscrit(conn, 38, "Tres Bandes", "Tres bandes", "C.B.BANYOLES", "MAS, JOSEP")
+    conn.commit()
+
+    assert A.club_individual_per_nom(conn, str.upper) == {"MAS, JOSEP": "B.C.GRANOLLERS"}
