@@ -280,3 +280,42 @@ def test_les_previes_de_3_bombos_no_canvien() -> None:
     """3162, 3197 i 3449 reprodueixen el sorteig real amb «tots els bombos tornen»."""
     files = PR.projecta([f"J{i:02}" for i in range(1, 19)], ronda="PRÈVIA")
     assert _grups(files)[0] == (1, 12, 18)
+
+
+def test_la_projeccio_es_retira_encara_que_la_fase_real_no_tingui_accents(conn) -> None:
+    """Open 3239: la PRÈVIA projectada (11 jugadors) i la fase real «PREVIA» (15)."""
+    _fase(conn, 1, "PRE-PREVIA", 1, regla="els primers de cada grup", places=11)
+    _membres(conn, 1, 33)
+    assert projecta_ronda_seguent(conn, 1)["estat"] == "projectada"
+
+    _fase(conn, 2, "PREVIA", 2)
+    _membres(conn, 2, 15)
+    assert PR.ja_publicada(conn, 1, "PRÈVIA")
+    assert PR.ja_sortejada(conn, 1, "PRÈVIA")
+    assert projecta_ronda_seguent(conn, 1)["retirades"] == 11
+    assert conn.execute("SELECT COUNT(*) FROM torneig_ronda_projectada").fetchone()[0] == 0
+
+
+def test_fase_final_i_final_son_la_mateixa_ronda(conn) -> None:
+    _fase(conn, 1, "FASE FINAL", 3)
+    _membres(conn, 1, 12)
+    assert PR.ja_publicada(conn, 1, "FINAL")
+
+
+def test_el_full_oficial_es_compara_sense_accents(conn) -> None:
+    PR.desa_sorteig_oficial(conn, 1, "PREVIA", [("A", "Grup A", None)], "pdf")
+    assert PR.ja_sortejada(conn, 1, "PRÈVIA")
+
+
+def test_no_es_projecta_una_final_si_la_seguent_real_es_una_altra(conn) -> None:
+    """PRÈVIA -> QUALIFICACIÓ: la FINAL de la llista no és la ronda que ve."""
+    _fase(conn, 1, "PRÈVIA", 1, regla="els primers de cada grup", places=18)
+    _membres(conn, 1, 33)
+    _fase(conn, 2, "QUALIFICACIÓ", 2)
+    assert projecta_ronda_seguent(conn, 1)["estat"] == "res a projectar"
+    assert conn.execute("SELECT COUNT(*) FROM torneig_ronda_projectada").fetchone()[0] == 0
+
+
+def test_semifinals_no_es_la_final() -> None:
+    assert PR.ronda_de_fase("SEMIFINALS") is None
+    assert PR.ronda_de_fase("FASE VUITENS") is None

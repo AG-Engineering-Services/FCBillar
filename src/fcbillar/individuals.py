@@ -889,10 +889,30 @@ def projecta_ronda_seguent(conn: sqlite3.Connection, torneig_id: int) -> dict:
         (torneig_id,),
     ).fetchall()
 
+    # La seqüència de noms és fixa (PRE-PRÈVIA, PRÈVIA, FINAL) però la real no ho
+    # és: moltes PRÈVIA no acaben a la FINAL sinó a QUALIFICACIÓ o a VUITENS. Si
+    # el portal ja té una fase posterior amb un altre nom, la ronda següent és
+    # aquella i no la que diria la llista: no es projecta res que no se sap.
+    totes = conn.execute(
+        "SELECT nom, ordre FROM torneig_fases WHERE torneig_id = ?", (torneig_id,)
+    ).fetchall()
+
+    def _seguent(nom_fase: str | None) -> str | None:
+        ronda = PR.ronda_seguent(nom_fase or "")
+        if ronda is None:
+            return None
+        ordre = next((o for n, o in totes if n == nom_fase), None)
+        if ordre is not None and any(
+            o is not None and o > ordre and not PR.mateixa_ronda(n or "", ronda)
+            for n, o in totes
+        ):
+            return None
+        return ronda
+
     # 1) Fora les projeccions que la federació ja ha substituït.
     retirades = 0
     for fase_id, nom_fase, _regla, _places in fases:
-        ronda = PR.ronda_seguent(nom_fase or "")
+        ronda = _seguent(nom_fase)
         # «Publicat» vol dir amb sorteig oficial: els grups al portal, o el full
         # de la final en PDF, que surt dies abans (`PR.ja_sortejada`).
         if ronda and PR.ja_sortejada(conn, torneig_id, ronda):
@@ -908,7 +928,7 @@ def projecta_ronda_seguent(conn: sqlite3.Connection, torneig_id: int) -> dict:
 
     # 2) I la projecció de la ronda que ve, si es pot.
     for fase_id, nom_fase, _regla, places in fases:
-        ronda = PR.ronda_seguent(nom_fase or "")
+        ronda = _seguent(nom_fase)
         if ronda is None or PR.ja_sortejada(conn, torneig_id, ronda):
             continue
         membres = conn.execute(
