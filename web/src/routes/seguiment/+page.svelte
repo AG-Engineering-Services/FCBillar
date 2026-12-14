@@ -323,9 +323,19 @@
 			)
 			.slice(0, 40);
 	});
+	// Només s'ofereixen clubs amb algun jugador: seguir-ne un de buit (un duplicat
+	// fusionat que encara és al núvol) dona una targeta sense res a dins.
+	const clubsAmbJugadors = $derived(new Set(allPlayers.map((p) => p.club_fcb_id)));
 	const clubMatches = $derived(
 		clubQ.trim()
-			? allClubs.filter((c) => norm(c.nom).includes(norm(clubQ.trim())) && !$clubFollows.includes(c.fcb_id)).slice(0, 8)
+			? allClubs
+					.filter(
+						(c) =>
+							clubsAmbJugadors.has(c.fcb_id) &&
+							norm(c.nom).includes(norm(clubQ.trim())) &&
+							!$clubFollows.includes(c.fcb_id)
+					)
+					.slice(0, 8)
 			: []
 	);
 

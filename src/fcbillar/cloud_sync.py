@@ -2129,6 +2129,7 @@ def _retira_clubs_fusionats(sb, vius: set[str], prog) -> int:
         ("players", "club_fcb_id"),
         ("lliga_standings", "club_fcb_id"),
         ("lliga_player_rankings", "club_fcb_id"),
+        ("lliga4m_standings", "club_fcb_id"),
     ]
     # Es pregunta CLUB A CLUB i no tots de cop amb un `in_`. Amb la llista
     # sencera, la resposta la talla PostgREST a mil files: si un club en té mil
