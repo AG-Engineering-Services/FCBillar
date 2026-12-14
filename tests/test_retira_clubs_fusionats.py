@@ -135,3 +135,18 @@ def test_els_lliures_se_n_van_i_els_ocupats_es_queden() -> None:
     }
     assert _retira_clubs_fusionats(ClientFals(m), {"VIU"}, _res) == 1
     assert {c["fcb_id"] for c in m["clubs"]} == {"VIU", "OCUPAT"}
+
+
+def test_no_retira_un_club_que_surt_a_la_classificacio_de_la_lliga_4m() -> None:
+    """`lliga4m_standings.club_fcb_id` també referencia clubs.
+
+    Faltava a la llista de referents: un club que només hi surt per l'equip de
+    la 4 modalitats (sense jugadors ni classificació de lliga) semblava lliure i
+    se n'hauria anat, deixant la fila de la classificació apuntant al no-res.
+    """
+    m = {
+        "clubs": [{"fcb_id": "VIU"}, {"fcb_id": "NOMES 4M"}],
+        "lliga4m_standings": [{"club_fcb_id": "NOMES 4M"}],
+    }
+    assert _retira_clubs_fusionats(ClientFals(m), {"VIU"}, _res) == 0
+    assert {c["fcb_id"] for c in m["clubs"]} == {"VIU", "NOMES 4M"}
