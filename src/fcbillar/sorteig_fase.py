@@ -615,6 +615,11 @@ class Classificats:
         «el primer de cada grup i els quatre millors segons»: 14 + 4 = 18. La
         prèvia d'Honor té 4 grups i «els dos primers»: 8. Les tres xifres quadren
         amb el que diu la federació.
+
+        Els jugadors que la regla anomena («el millor segon i Manuel Bonaluque»)
+        no hi compten, encara que la final en tingui 8: són places de la ronda
+        següent, no d'aquesta fase, i la projecció talla la llista de la fase per
+        aquest número. Sumant-los-hi, hi entrava un segon que no passa.
         """
         return self.per_grup * n_grups + self.millors
 
@@ -662,7 +667,17 @@ def _norm_titol(s: str) -> str:
     return f" {t.strip()} "
 
 
-def casa_amb_fase(titol: str, divisio_nom: str, fase_nom: str) -> bool:
+def _modalitat(s: str) -> str | None:
+    """«Tres bandes» o «Quadre 47/2», si el text en parla (el PDF diu «Q 47/2»)."""
+    t = _norm_titol(s)
+    if " Q 47 2 " in t or " QUADRE 47 2 " in t:
+        return "Q47"
+    if " 3 BANDES " in t or " TRES BANDES " in t:
+        return "3B"
+    return None
+
+
+def casa_amb_fase(titol: str, divisio_nom: str, fase_nom: str, torneig_nom: str = "") -> bool:
     """El títol d'un PDF de sorteig parla d'aquesta divisió i d'aquesta fase?
 
     Es demana que el títol contingui les dues coses. «Pre-Prèvies 3 bandes 1a
@@ -675,7 +690,15 @@ def casa_amb_fase(titol: str, divisio_nom: str, fase_nom: str) -> bool:
     prèvia, amb les places calculades amb els grups d'aquella: a la 1a de 2026-27
     hi van quedar 13 places on n'hi ha 7. Per això el nom de la fase no pot venir
     precedit d'un «PRE».
+
+    Si es dona `torneig_nom`, també ha de coincidir la modalitat: «2a Divisió» hi
+    és a Tres Bandes i a Quadre 47/2, i el PDF de Tres Bandes 2a s'havia desat a
+    l'open 3239 (Quadre 47/2 2a). Si el títol o el torneig no diuen la modalitat,
+    no es fa servir per descartar.
     """
+    mt, mf = _modalitat(titol), _modalitat(torneig_nom)
+    if mt and mf and mt != mf:
+        return False
     t = _norm_titol(titol)
     div = _norm_titol(divisio_nom).strip()
     fase = _norm_titol(fase_nom).strip()
@@ -822,7 +845,12 @@ def desa_regles(conn, client=None, temporada: str | None = None) -> tuple[int, l
             casades = [
                 f
                 for f in fases
-                if casa_amb_fase(sorteig.titol, _divisio(f["torneig"] or ""), f["nom"] or "")
+                if casa_amb_fase(
+                    sorteig.titol,
+                    _divisio(f["torneig"] or ""),
+                    f["nom"] or "",
+                    f["torneig"] or "",
+                )
             ]
             if not casades:
                 avisos.append(f"{sorteig.titol}: no sé a quina fase correspon")
