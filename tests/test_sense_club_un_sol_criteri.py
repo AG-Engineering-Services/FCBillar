@@ -14,7 +14,7 @@ from tests.test_publish_lliga_retirada import ClientFals
 
 
 def test_el_conjunt_es_cap_i_el_buit() -> None:
-    assert opens_club.NO_CLUB == {"CAP", ""}
+    assert {"CAP", ""} == opens_club.NO_CLUB
     assert opens_club.real_club(" cap ") is None
     assert opens_club.real_club(None) is None
     assert opens_club.real_club("Independent") == "Independent"

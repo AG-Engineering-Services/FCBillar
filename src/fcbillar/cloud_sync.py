@@ -5588,13 +5588,14 @@ def publish_player_clubs(
     conn.row_factory = sqlite3.Row
     sb = get_client()
 
-    # «Cap» no és cap club: la classificació d'un individual l'escriu a qui s'hi
-    # inscriu sense, i al final es descarta (és el mateix criteri que als rànquings
-    # d'opens: `opens_club.NO_CLUB`; «Independent» sí que compta com a club). Si entressin a la
-    # tria hi guanyarien i s'endurien la fila sencera, encara que el jugador hagi
-    # jugat tota la lliga amb un equip: 14 partides en tenia GUTIÉRREZ CONTRERAS,
-    # ARNOLD la 2025-2026 i no sortia de cap club.
-    _noclub = NO_CLUB
+    # «Cap» i «Independent» no compten per triar el club de la temporada: la
+    # classificació d'un individual els escriu a qui s'hi inscriu sense, i com que
+    # els opens manen sobre la lliga, s'endurien la fila sencera encara que el
+    # jugador hagi jugat tota la lliga amb un equip: 14 partides en tenia
+    # GUTIÉRREZ CONTRERAS, ARNOLD la 2025-2026 i no sortia de cap club, i NOGUÉS
+    # BLANCO hauria perdut el C.B.LLINARS tres temporades. «Cap» és `NO_CLUB`, el
+    # mateix conjunt que fan servir les classificacions d'opens.
+    _noclub = NO_CLUB | {"INDEPENDENT", "INDEPENDIENT"}
 
     best: dict = {}  # (fcb, temp) -> (club, n)
     for r in conn.execute(
@@ -5862,7 +5863,7 @@ def publish_player_clubs(
         mc = canon.get(_club_key(r["club"]), _clean_club(r["club"]))
         r["club"] = final.get(mc, _resolve(mc))
 
-    # Filtra els "no club" (Cap / buit) que vinguin de les altres fonts.
+    # Filtra els "no club" (Cap / Independent / buit) que vinguin de les altres fonts.
     rows = [r for r in rows if (r["club"] or "").strip().upper() not in _noclub]
 
     n = _upsert(sb, "player_clubs", rows, "player_fcb_id,temporada", prog)

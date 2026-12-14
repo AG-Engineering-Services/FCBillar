@@ -21,8 +21,8 @@ from __future__ import annotations
 import sqlite3
 
 # Valors de la FCB que volen dir "sense club" (no són noms de club). El buit hi
-# entra per això mateix: no dir res tampoc és un club. «Independent» NO: és com
-# s'afilia qui competeix a títol personal, i és un club de ple dret per al jugador.
+# entra per això mateix: no dir res tampoc és un club. «Independent» no hi és: la
+# classificació d'un open el mostra tal com el publica la federació.
 NO_CLUB = {"CAP", ""}
 
 
