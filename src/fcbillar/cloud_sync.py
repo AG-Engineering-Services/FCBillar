@@ -2949,7 +2949,14 @@ def publish_copa_player_rankings(
 
     ed_row = conn.execute("SELECT MAX(edicio_id) AS m FROM copa_classificacio").fetchone()
     edicio = ed_row["m"] if ed_row else None
-    name_to_fcb = {r["nom"]: r["fcb_id"] for r in conn.execute("SELECT nom, fcb_id FROM players")}
+    # Mateix casament que la lliga: sense accents ni majuscules, i la fitxa numerica
+    # abans que la `name:` quan hi ha les dues (la ingesta crea la `name:` amb el nom
+    # de l'acta, i amb l'exacte la triava sempre a ella).
+    name_to_fcb: dict[str, str] = {}
+    for r in conn.execute("SELECT nom, fcb_id FROM players ORDER BY id"):
+        clau = _nm_simple(r["nom"])
+        if clau not in name_to_fcb or str(name_to_fcb[clau]).startswith("name:"):
+            name_to_fcb[clau] = r["fcb_id"]
 
     # Rànquing de TOTA la competició (no per grup): s'agrega per jugador i es
     # desa amb jornada=0, grup_id=0 com a sentinella de "competició sencera".
@@ -2958,18 +2965,26 @@ def publish_copa_player_rankings(
         """
         SELECT cp.local_nom AS ln, cp.local_caramboles AS lc, cp.punts_local AS lp,
                cp.visitant_nom AS vn, cp.visitant_caramboles AS vc, cp.punts_visitant AS vp,
-               cp.entrades AS e
+               cp.entrades AS e, ce.equip_local AS el, ce.equip_visitant AS ev
         FROM copa_partides cp JOIN copa_encontres ce ON ce.id = cp.encontre_copa_id
         WHERE ce.edicio_id = ?
+        ORDER BY ce.jornada, ce.id, cp.id
         """,
         (edicio,),
     ):
         if not r["e"]:
             continue
-        for nom, car, pu in ((r["ln"], r["lc"], r["lp"]), (r["vn"], r["vc"], r["vp"])):
+        for nom, car, pu, equip in (
+            (r["ln"], r["lc"], r["lp"], r["el"]),
+            (r["vn"], r["vc"], r["vp"], r["ev"]),
+        ):
             if not nom or str(nom).strip() in ("0", ""):
                 continue
-            a = acc.setdefault(nom, {"pj": 0, "punts": 0, "car": 0, "ent": 0})
+            fcb = name_to_fcb.get(_nm_simple(nom))
+            if not fcb:
+                continue
+            a = acc.setdefault(fcb, {"pj": 0, "punts": 0, "car": 0, "ent": 0, "nom": nom})
+            a["club"] = equip or a.get("club")
             a["pj"] += 1
             a["punts"] += pu or 0
             a["car"] += car or 0
@@ -2982,10 +2997,7 @@ def publish_copa_player_rankings(
     )
     rows = []
     pos = 0
-    for nom, a in ranked:
-        fcb = name_to_fcb.get(nom)
-        if not fcb:
-            continue
+    for fcb, a in ranked:
         pos += 1
         rows.append(
             {
@@ -2994,8 +3006,8 @@ def publish_copa_player_rankings(
                 "grup_id": 0,
                 "posicio": pos,
                 "player_fcb_id": fcb,
-                "jugador": _disp(nom),
-                "club": None,
+                "jugador": _disp(a["nom"]),
+                "club": a.get("club"),
                 "partides": a["pj"],
                 "punts": a["punts"],
                 "caramboles": a["car"],
