@@ -293,6 +293,34 @@
 		isCalc ? calcRows : genRanking.filter((r) => r.ronda === ronda).sort((a, b) => a.posicio - b.posicio)
 	);
 	const rondaInfo = $derived(isCalc ? null : genRanking.find((r) => r.ronda === ronda));
+
+	// Comparació amb el rànquing d'abans, el de la posició anterior del selector:
+	// qui ha pujat, qui ha baixat, qui hi entra i qui en surt.
+	const rondaAnterior = $derived.by(() => {
+		const i = positions.indexOf(ronda as number | 'calc');
+		const prev = i > 0 ? positions[i - 1] : null;
+		return typeof prev === 'number' ? prev : null;
+	});
+	const posAnterior = $derived(
+		new Map(
+			rondaAnterior == null
+				? []
+				: genRanking.filter((r) => r.ronda === rondaAnterior).map((r) => [r.player_fcb_id, r.posicio as number])
+		)
+	);
+	const nomRondaAnterior = $derived(genRanking.find((r) => r.ronda === rondaAnterior)?.ronda_nom ?? '');
+	/** Llocs guanyats (positiu) o perduts; `null` si abans no hi era. */
+	function canviPosicio(r: { player_fcb_id: string; posicio: number }): number | null {
+		const abans = posAnterior.get(r.player_fcb_id);
+		return abans == null ? null : abans - r.posicio;
+	}
+	const surten = $derived.by(() => {
+		if (rondaAnterior == null) return [];
+		const ara = new Set(rondaRows.map((r) => r.player_fcb_id));
+		return genRanking
+			.filter((r) => r.ronda === rondaAnterior && !ara.has(r.player_fcb_id))
+			.sort((a, b) => a.posicio - b.posicio);
+	});
 	// Ronda PUBLICADA provisional: la federació ja té la classificació final de
 	// l'open més recent però encara no n'ha actualitzat el rànquing oficial, així
 	// que `publish_open_ranking` n'ha calculat els punts des de la classificació i
@@ -597,7 +625,7 @@
 			{@render selectorRonda()}
 		<div class="overflow-hidden rounded-xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800">
 			<div class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 px-3 py-1.5 text-xs text-slate-500 dark:text-slate-400">
-				<span class="w-6 text-center">#</span>
+				<span class="w-8 text-center">#</span>
 				<span class="flex-1">Jugador</span>
 				<span class="w-7 text-center">Op.</span>
 				<span class="w-12 text-right" title="Mitjana general i posició al rànquing vigent de 3 bandes{rank3bLabel ? ` (${rank3bLabel})` : ''}">3B</span>
@@ -605,9 +633,21 @@
 			</div>
 			<ul>
 				{#each rondaRows.filter((r) => !q.trim() || norm(r.jugador ?? '').includes(norm(q.trim()))) as r (r.player_fcb_id)}
+					{@const dp = canviPosicio(r)}
 					<li class="border-b border-slate-100 dark:border-slate-800 last:border-0">
 						<div class="flex items-center gap-2 px-3 py-2">
-							<span class="w-6 shrink-0 text-center text-sm font-semibold tabular-nums {r.posicio === 1 ? 'text-slate-900 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400'}">{r.posicio}</span>
+							<span class="w-8 shrink-0 text-center leading-tight tabular-nums">
+								<span class="block text-sm font-semibold {r.posicio === 1 ? 'text-slate-900 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400'}">{r.posicio}</span>
+								{#if rondaAnterior != null}
+									{#if dp == null}
+										<span class="block text-xs font-semibold text-sky-700 dark:text-sky-300" title="No era al rànquing anterior">nou</span>
+									{:else if dp > 0}
+										<span class="block text-xs font-semibold text-emerald-700 dark:text-emerald-400" title="Puja {dp} {dp === 1 ? 'lloc' : 'llocs'}">▲ {dp}</span>
+									{:else if dp < 0}
+										<span class="block text-xs font-semibold text-red-600 dark:text-red-400" title="Baixa {-dp} {dp === -1 ? 'lloc' : 'llocs'}">▼ {-dp}</span>
+									{/if}
+								{/if}
+							</span>
 							<div class="min-w-0 flex-1">
 								<a href="/jugador/{r.player_fcb_id}" class="block truncate text-sm font-medium leading-tight active:underline">{r.jugador}</a>
 								{#if r.club}<div class="truncate text-xs text-slate-500 dark:text-slate-400">{r.club}</div>{/if}
@@ -658,6 +698,26 @@
 				{/each}
 			</ul>
 		</div>
+		{#if surten.length && !q.trim()}
+			<details class="mt-2 px-1 text-sm">
+				<summary class="min-h-11 cursor-pointer py-2 font-semibold text-slate-700 dark:text-slate-200">
+					{surten.length} {surten.length === 1 ? 'jugador surt' : 'jugadors surten'} del rànquing
+				</summary>
+				<ul class="pb-2 text-xs text-slate-600 dark:text-slate-300">
+					{#each surten as r (r.player_fcb_id)}
+						<li class="flex gap-2 py-0.5">
+							<span class="w-8 text-center tabular-nums text-slate-500 dark:text-slate-400">{r.posicio}</span>
+							<a href="/jugador/{r.player_fcb_id}" class="truncate hover:underline">{r.jugador}</a>
+						</li>
+					{/each}
+				</ul>
+			</details>
+		{/if}
+		{#if rondaAnterior != null}
+			<p class="px-1 pt-2 text-center text-xs text-slate-500 dark:text-slate-400">
+				▲ ▼ = llocs pujats o baixats respecte del rànquing anterior{nomRondaAnterior ? ` (fins a ${nomRondaAnterior})` : ''}.
+			</p>
+		{/if}
 		<p class="px-1 py-2 text-center text-xs text-slate-500 dark:text-slate-400">Rànquing Català d'Opens 3 Bandes · suma dels 5 darrers opens (Art. XVIII). <strong>Op.</strong> = opens jugats. <strong>3B</strong> = mitjana general i posició al rànquing vigent de 3 bandes{rank3bLabel ? ` (${rank3bLabel})` : ''}.{isCalc ? ' Ronda CALCULADA: els 4 darrers opens acabats + l’open en curs amb punts provisionals en directe. Punts projectats: qui encara és al quadre hi té els punts del lloc que li dona l’ordre de sembra; canvien a cada ronda.' : rondaProvisional ? ' Ronda PROVISIONAL: punts de la classificació final del darrer open, pendent que la federació actualitzi el rànquing oficial.' : ''}</p>
 	{/if}
 {:else if filtered.length === 0}
