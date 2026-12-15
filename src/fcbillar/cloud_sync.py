@@ -4021,10 +4021,27 @@ def _players_by_norm(conn) -> dict[str, tuple[str, str]]:
         s = "".join(c for c in _ud.normalize("NFD", s or "") if _ud.category(c) != "Mn")
         return " ".join(s.strip().lower().split())
 
-    return {
-        _n(r["nom"]): (r["fcb_id"], r["nom"])
-        for r in conn.execute("SELECT fcb_id, nom FROM players WHERE fcb_id IS NOT NULL")
-    }
+    # Si dues fitxes es normalitzen igual, guanya la numèrica: CUARTAS CÁRDENAS és
+    # el 2516 i també `name:CUARTAS CARDENAS`, i quedant-se l'última que sortia el
+    # club anava a la `name:`.
+    out: dict[str, tuple[str, str]] = {}
+    for r in conn.execute("SELECT fcb_id, nom FROM players WHERE fcb_id IS NOT NULL"):
+        clau = _n(r["nom"])
+        actual = out.get(clau)
+        if actual is None or (
+            actual[0].startswith("name:") and not r["fcb_id"].startswith("name:")
+        ):
+            out[clau] = (r["fcb_id"], r["nom"])
+    return out
+
+
+def _fcb_id_per_nom(by_norm: dict[str, tuple[str, str]], nom: str | None) -> str | None:
+    """El fcb_id d'un nom, amb la regla de `_players_by_norm` (sense accents ni majúscules)."""
+    import unicodedata as _ud
+
+    n = "".join(c for c in _ud.normalize("NFD", nom or "") if _ud.category(c) != "Mn")
+    hit = by_norm.get(" ".join(n.strip().lower().split()))
+    return hit[0] if hit else None
 
 
 def _open_entrants(conn, torneig_id_extern: int, divisio_id_extern: int) -> list[tuple[str, str]]:
@@ -5566,11 +5583,7 @@ def publish_afiliacions(
     by_norm = _players_by_norm(conn)
 
     def _fcb_id(nom: str) -> str | None:
-        import unicodedata as _ud
-
-        n = "".join(c for c in _ud.normalize("NFD", nom or "") if _ud.category(c) != "Mn")
-        hit = by_norm.get(" ".join(n.strip().lower().split()))
-        return hit[0] if hit else None
+        return _fcb_id_per_nom(by_norm, nom)
 
     rows = [
         {
@@ -5772,16 +5785,17 @@ def publish_player_clubs(
     conn2 = sqlite3.connect(str(db_path))
     conn2.row_factory = sqlite3.Row
     try:
+        # El mateix resolutor que `publish_afiliacions`: sense accents.
+        by_norm = _players_by_norm(conn2)
         for r in conn2.execute(
-            """SELECT a.temporada, a.competicio, a.modalitat, a.jugador, a.club, p.fcb_id
-               FROM afiliacions a
-               LEFT JOIN players p ON UPPER(p.nom) = UPPER(a.jugador)"""
+            "SELECT temporada, competicio, modalitat, jugador, club FROM afiliacions"
         ):
-            if not r["fcb_id"]:
+            fcb_id = _fcb_id_per_nom(by_norm, r["jugador"])
+            if not fcb_id:
                 continue
             # '2026/2027' (federatiu) -> '2026-2027' (el de `temporades`).
             temp = (r["temporada"] or "").replace("/", "-")
-            clau = (r["fcb_id"], temp)
+            clau = (fcb_id, temp)
             pes = {("LLIGA", "Tres bandes"): 0, ("LLIGA", "4 Modalitats"): 1}.get(
                 (r["competicio"], r["modalitat"]), 2
             )
