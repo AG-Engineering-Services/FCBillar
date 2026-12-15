@@ -4021,10 +4021,18 @@ def _players_by_norm(conn) -> dict[str, tuple[str, str]]:
         s = "".join(c for c in _ud.normalize("NFD", s or "") if _ud.category(c) != "Mn")
         return " ".join(s.strip().lower().split())
 
-    return {
-        _n(r["nom"]): (r["fcb_id"], r["nom"])
-        for r in conn.execute("SELECT fcb_id, nom FROM players WHERE fcb_id IS NOT NULL")
-    }
+    # Si dues fitxes es normalitzen igual, guanya la numèrica: CUARTAS CÁRDENAS és
+    # el 2516 i també `name:CUARTAS CARDENAS`, i quedant-se l'última que sortia el
+    # club anava a la `name:`.
+    out: dict[str, tuple[str, str]] = {}
+    for r in conn.execute("SELECT fcb_id, nom FROM players WHERE fcb_id IS NOT NULL"):
+        clau = _n(r["nom"])
+        actual = out.get(clau)
+        if actual is None or (
+            actual[0].startswith("name:") and not r["fcb_id"].startswith("name:")
+        ):
+            out[clau] = (r["fcb_id"], r["nom"])
+    return out
 
 
 def _fcb_id_per_nom(by_norm: dict[str, tuple[str, str]], nom: str | None) -> str | None:
