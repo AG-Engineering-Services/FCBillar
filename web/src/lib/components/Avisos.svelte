@@ -61,7 +61,7 @@
 		if (sub) desaAlNuvol(sub, [...triats]).catch(() => {});
 	});
 
-	// Seguir o deixar de seguir un jugador (★ a la fitxa) actualitza els avisos
+	// Seguir o deixar de seguir un jugador (botó «Seguir» de la fitxa) actualitza els avisos
 	// d'aquest dispositiu sense haver de tornar a la campana.
 	let nSeguits = $state(0);
 	onMount(() => {
@@ -272,10 +272,10 @@
 								<span class="block text-xs text-slate-600 dark:text-slate-400"
 									>{t.id === 'jugadors_seguits'
 										? nSeguits === 0
-											? 'Encara no en segueixes cap: marca’ls amb ★ a la seva fitxa.'
+											? 'Encara no en segueixes cap: marca’ls amb «Seguir» a la seva fitxa.'
 											: nSeguits === 1
-												? 'Les partides del jugador de ★ Seguits, de qualsevol competició.'
-												: `Les partides dels ${nSeguits} jugadors de ★ Seguits, de qualsevol competició.`
+												? 'Les partides del jugador de Seguits, de qualsevol competició.'
+												: `Les partides dels ${nSeguits} jugadors de Seguits, de qualsevol competició.`
 										: t.detall}</span
 								>
 							</span>
@@ -285,7 +285,7 @@
 								href="/seguiment"
 								onclick={() => (obert = false)}
 								class="ml-9 inline-flex min-h-11 items-center text-xs font-medium text-sky-700 underline underline-offset-2 dark:text-sky-400"
-								>Tria'ls a ★ Seguits</a
+								>Tria'ls a Seguits</a
 							>
 						{/if}
 					{/each}

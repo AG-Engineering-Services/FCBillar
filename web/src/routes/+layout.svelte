@@ -62,7 +62,7 @@
 		{ href: '/cerca', label: 'Cerca', match: (p: string) => p.startsWith('/cerca') },
 		{ href: '/comparar', label: 'Comparar', match: (p: string) => p.startsWith('/comparar') },
 		{ href: '/records', label: 'Rècords', match: (p: string) => p.startsWith('/records') },
-		{ href: '/seguiment', label: '★ Seguits', match: (p: string) => p.startsWith('/seguiment') },
+		{ href: '/seguiment', label: 'Seguits', match: (p: string) => p.startsWith('/seguiment') },
 		{
 			href: '/sistemes',
 			label: 'Sistemes',

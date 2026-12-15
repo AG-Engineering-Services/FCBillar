@@ -509,7 +509,7 @@
 							aria-label="Segueix {p.nom}"
 							class="min-h-11 shrink-0 px-2 text-xs font-medium {seguit
 								? 'text-amber-700 dark:text-amber-400'
-								: 'text-slate-900 dark:text-slate-100'}">{seguit ? '★ seguit' : '+ seguir'}</button
+								: 'text-slate-900 dark:text-slate-100'}">{seguit ? 'Seguint' : 'Seguir'}</button
 						>
 					</li>
 				{/each}
@@ -542,7 +542,7 @@
 	{/if}
 	{#if series.length === 0}
 		<div class="rounded-xl bg-white dark:bg-slate-900 p-5 text-center text-sm text-slate-500 dark:text-slate-400 ring-1 ring-slate-200 dark:ring-slate-800">
-			Cap jugador seguit. Entra a una fitxa i toca <b>☆ Seguir</b>.
+			Cap jugador seguit. Entra a una fitxa i toca <b>Seguir</b>.
 		</div>
 	{:else}
 		{#if hasHist}
