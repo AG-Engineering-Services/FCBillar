@@ -14,6 +14,7 @@ ranking_entries). Idempotent via upsert sobre claus naturals.
 from __future__ import annotations
 
 import functools
+import json
 import sqlite3
 from collections.abc import Callable, Iterable
 from datetime import UTC
@@ -181,6 +182,16 @@ def publica_si_hi_es(nom: str, fn, prog: Progress) -> dict[str, int]:
         return {nom: -1}
 
 
+def _definitiva_de_extras(extras_json: str | None) -> bool | None:
+    """La mitjana és definitiva? El PDF/web de la FCB ho porta a la columna «Def»
+    i el parser ho desa a `extras_json["definitiva"]`. None = no es sap."""
+    try:
+        v = (json.loads(extras_json or "{}")).get("definitiva")
+    except (ValueError, AttributeError):
+        return None
+    return v if isinstance(v, bool) else None
+
+
 def publish_rankings(
     db_path: Path | None = None, on_progress: Progress | None = None
 ) -> dict[str, int]:
@@ -256,12 +267,14 @@ def publish_rankings(
             "mitjana_general": r["mitjana_general"],
             "mitjana_particular": r["mitjana_particular"],
             "partides": r["partides"],
+            "definitiva": _definitiva_de_extras(r["extras_json"]),
         }
         for r in conn.execute(
             """
             SELECT m.codi_fcb AS modalitat_codi, r.num_seq,
                    p.fcb_id AS player_fcb_id, re.posicio,
-                   re.mitjana_general, re.mitjana_particular, re.partides
+                   re.mitjana_general, re.mitjana_particular, re.partides,
+                   re.extras_json
             FROM ranking_entries re
             JOIN rankings r ON r.id = re.ranking_id
             JOIN modalitats m ON m.id = r.modalitat_id
@@ -269,9 +282,24 @@ def publish_rankings(
             """
         )
     ]
-    counts["ranking_entries"] = _upsert(
-        sb, "ranking_entries", entries, "modalitat_codi,num_seq,player_fcb_id", prog
-    )
+    try:
+        counts["ranking_entries"] = _upsert(
+            sb, "ranking_entries", entries, "modalitat_codi,num_seq,player_fcb_id", prog
+        )
+    except Exception as exc:
+        # `definitiva` va arribar amb la migració 0047. Mentre el Data API no
+        # en vegi la columna, els rànquings es publiquen sense.
+        if not esquema_encara_no_hi_es(exc):
+            raise
+        prog(
+            "warn",
+            "ranking_entries: el Data API encara no veu `definitiva` (0047); es publica "
+            "sense. Si dura més d'una hora, la migració no s'ha aplicat.",
+        )
+        entries = [{k: v for k, v in e.items() if k != "definitiva"} for e in entries]
+        counts["ranking_entries"] = _upsert(
+            sb, "ranking_entries", entries, "modalitat_codi,num_seq,player_fcb_id", prog
+        )
     counts["ranking_entries_retirades"] = _retira_entrades_sobrants(sb, entries, prog)
 
     conn.close()
@@ -7118,26 +7146,67 @@ def _enrich_live_payload(
             # El web hi ancora el selector de premis (mostra el mes correcte).
             payload["prize_num_seq"] = used_seq
         rank3b = _ranking_3b_by_fcb_id(sb, used_seq)
-        best_a: tuple[int, dict] | None = None  # banda 61-180
-        best_b: tuple[int, dict] | None = None  # banda 181+ / no rankejat
-        for row in classification:
-            fid = player_ids.get(row.get("player_name", ""))
-            pos3b = rank3b.get(fid) if fid else None
-            if pos3b is not None:
-                row["rank3b"] = pos3b
-            op = row.get("position")
-            if not isinstance(op, int):
-                continue
-            if pos3b is not None and 61 <= pos3b <= 180:
-                if best_a is None or op < best_a[0]:
-                    best_a = (op, row)
-            elif pos3b is None or pos3b >= 181:
-                if best_b is None or op < best_b[0]:
-                    best_b = (op, row)
-        if best_a is not None:
-            best_a[1]["prize"] = "Millor 61-180"
-        if best_b is not None:
-            best_b[1]["prize"] = "Millor 181+"
+        definitiva = _definitiva_3b_by_fcb_id(sb, used_seq)
+        _assigna_premis_per_banda(classification, player_ids, rank3b, definitiva)
+
+
+def _assigna_premis_per_banda(
+    classification: list[dict],
+    player_ids: dict[str, str],
+    rank3b: dict[str, int],
+    definitiva: dict[str, bool],
+) -> None:
+    """Posa `rank3b` a cada fila i `prize` als guanyadors de «Millor 61-180» i
+    «Millor 181+».
+
+    Reglament d'Opens, Art. XIX.10: qui té caràcter de rànquing provisional no té
+    dret a cap dels dos premis. Si `definitiva` no diu res d'un jugador (columna
+    encara no publicada o sense entrada), no s'exclou: comportament d'abans.
+    Els sense posició (`pos3b` None) que són definitius es queden a «181+».
+    """
+    best_a: tuple[int, dict] | None = None  # banda 61-180
+    best_b: tuple[int, dict] | None = None  # banda 181+ / no rankejat
+    for row in classification:
+        fid = player_ids.get(row.get("player_name", ""))
+        pos3b = rank3b.get(fid) if fid else None
+        if pos3b is not None:
+            row["rank3b"] = pos3b
+        op = row.get("position")
+        if not isinstance(op, int):
+            continue
+        if fid and definitiva.get(fid) is False:
+            continue
+        if pos3b is not None and 61 <= pos3b <= 180:
+            if best_a is None or op < best_a[0]:
+                best_a = (op, row)
+        elif (pos3b is None or pos3b >= 181) and (best_b is None or op < best_b[0]):
+            best_b = (op, row)
+    if best_a is not None:
+        best_a[1]["prize"] = "Millor 61-180"
+    if best_b is not None:
+        best_b[1]["prize"] = "Millor 181+"
+
+
+def _definitiva_3b_by_fcb_id(sb, num_seq: int | None) -> dict[str, bool]:
+    """{player_fcb_id: definitiva} del rànquing 3B. Buit si la columna encara no
+    és al núvol (migració 0047) o no hi ha seqüència."""
+    if num_seq is None:
+        return {}
+    try:
+        res = (
+            sb.table("ranking_entries")
+            .select("player_fcb_id,definitiva")
+            .eq("modalitat_codi", 1)
+            .eq("num_seq", num_seq)
+            .execute()
+        )
+    except Exception:
+        return {}
+    return {
+        r["player_fcb_id"]: r["definitiva"]
+        for r in res.data or []
+        if r.get("player_fcb_id") and isinstance(r.get("definitiva"), bool)
+    }
 
 
 def _latest_3b_num_seq(sb) -> int | None:
