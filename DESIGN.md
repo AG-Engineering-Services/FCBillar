@@ -31,7 +31,7 @@ La carambola es juga amb tres boles: la blanca, la groga i la vermella. Són els
 | Color | Ús | Clar | Fosc |
 | --- | --- | --- | --- |
 | Drap | Capçalera, enllaços, pestanya activa, botó principal | `#0F5C3A` | `#5FBF8F` |
-| Groga | Fila del C.B. Banyoles i dels seguits; pestanya activa de la capçalera | `#F6EBC4` (fons) · `#F6D55C` (línia) | `#3A3220` (fons) |
+| Groga | Fila dels jugadors que segueix qui mira (rànquing, copa, lliga, directe dels opens); pestanya activa de la capçalera | `#F6EBC4` (fons) · `#F6D55C` (línia) | `#3A3220` (fons) |
 | Vermella | Només estat: en joc, error | `#B3261E` | `#F0857D` |
 | Fons | Pàgina | `#F2F3F0` | `#141715` |
 | Targeta | Llistes i grups | `#FFFFFF` | `#1A1F1C` |

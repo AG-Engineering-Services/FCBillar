@@ -8,7 +8,7 @@
 		type RankingRow,
 		type ProvisionalRow
 	} from '$lib/db';
-	import { clubKey, clubMatches, playerMatches } from '$lib/search';
+	import { clubMatches, playerMatches } from '$lib/search';
 	import { follows } from '$lib/follows';
 
 	type SearchScope = 'tot' | 'jugador' | 'club';
@@ -108,7 +108,7 @@
 	});
 
 	// La bola groga (DESIGN.md): fons de fila per al club i per als seguits.
-	const marcada = (r: Row) => clubKey(r.club ?? '') === 'banyoles' || $follows.includes(r.player_fcb_id);
+	const marcada = (r: Row) => $follows.includes(r.player_fcb_id);
 
 	// Pestanya subratllada: la de les seccions, en petit. Res de píndoles.
 	const pestanya = (actiu: boolean) =>

@@ -9,6 +9,7 @@
 		type LligaInscrit,
 		type EncontreCalendari
 	} from '$lib/db';
+	import { follows } from '$lib/follows';
 	import { titulars, ENCONTRES_PER_FIAR_SE } from '$lib/titulars';
 	import { clubDeLEquip } from '$lib/clubEquip';
 	import { clauDivisio, clauGrup, clauNomGrup, comparaGrups } from '$lib/divisions';
@@ -646,7 +647,7 @@
 			</div>
 			<ul>
 				{#each divPlayers as r, i (r.player_fcb_id)}
-					<li class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 px-3 py-2 last:border-0">
+					<li class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 px-3 py-2 last:border-0{$follows.includes(String(r.player_fcb_id)) ? ' bg-amber-100 dark:bg-amber-950' : ''}">
 						<span class="w-6 shrink-0 text-center text-sm font-semibold tabular-nums {i === 0 ? 'text-slate-900 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400'}">{i + 1}</span>
 						<div class="min-w-0 flex-1">
 							<a href="/jugador/{r.player_fcb_id}" class="block truncate text-sm font-medium leading-tight active:underline">{r.jugador}</a>
@@ -741,7 +742,7 @@
 					</div>
 					<ul>
 						{#each playerRows(g.grup_id) as r (r.player_fcb_id)}
-							<li class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 px-3 py-2 last:border-0">
+							<li class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 px-3 py-2 last:border-0{$follows.includes(String(r.player_fcb_id)) ? ' bg-amber-100 dark:bg-amber-950' : ''}">
 								<span class="w-5 shrink-0 text-center text-sm font-semibold tabular-nums {r.posicio === 1 ? 'text-slate-900 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400'}">{r.posicio}</span>
 								<div class="min-w-0 flex-1">
 									<a href="/jugador/{r.player_fcb_id}" class="block truncate text-sm font-medium leading-tight active:underline">{r.jugador}</a>

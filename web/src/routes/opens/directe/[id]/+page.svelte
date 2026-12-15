@@ -11,6 +11,7 @@
 	import ClubsOpens from '$lib/components/ClubsOpens.svelte';
 	import { inscritsDelDirecte } from '$lib/clubsOpens';
 	import { onMount, onDestroy } from 'svelte';
+	import { follows } from '$lib/follows';
 	import { page } from '$app/stores';
 	import { db, isWalkover, isDecided, type OpenLivePhase, type OpenLiveGroup, type OpenLiveMatch, type OpenLiveScore, type OpenLiveClassRow } from '$lib/db';
 
@@ -302,6 +303,12 @@
 	$effect(() => {
 		if (selectedPhase !== null) phaseCache.set(divisionId, selectedPhase);
 	});
+
+	// Fons groc per als jugadors que segueix qui mira (llista de cada dispositiu).
+	function seguit(name: string | null | undefined): boolean {
+		const id = name ? payload?.player_ids?.[name] : null;
+		return id != null && $follows.includes(String(id));
+	}
 
 	function playerHref(name: string): string | null {
 		const id = payload?.player_ids?.[name];
@@ -692,7 +699,7 @@
 							{@const aW = (sc.car_a ?? 0) > (sc.car_b ?? 0)}
 							{@const bW = (sc.car_b ?? 0) > (sc.car_a ?? 0)}
 							{@const warm = sc.car_a == null && sc.car_b == null}
-							<li class="flex items-center gap-3 py-1.5 text-sm">
+							<li class="flex items-center gap-3 py-1.5 text-sm{seguit(sc.player_a) || seguit(sc.player_b) ? ' bg-amber-100 dark:bg-amber-950' : ''}">
 								<span class="w-6 shrink-0 text-center text-xs text-slate-500 dark:text-slate-400" title="Grup">{grp.replace('Grup ', '')}</span>
 								{@render playerShort(sc.player_a ?? '—', 'min-w-0 flex-1 truncate font-bold ' + (aW ? 'text-slate-900 dark:text-slate-100' : bW ? 'font-normal text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'))}
 								{#if warm}<span class="shrink-0 text-xs text-slate-500 dark:text-slate-400">escalfant</span>{:else}<span class="fcb-marcador shrink-0 text-xl font-bold tabular-nums">{sc.car_a}<span class="px-0.5 text-slate-400">–</span>{sc.car_b}</span>{/if}
@@ -729,7 +736,7 @@
 						{#each quals as q, i}
 							{@const grp = phase.groups.find((gg) => gg.label === q.group_label)}
 							{@const sure = q.position_in_group > 1 ? phaseComplete : !!grp && groupClosed(grp)}
-							<li class="flex items-center gap-2 border-b border-slate-200 px-1 py-1 text-sm last:border-0 dark:border-slate-800">
+							<li class="flex items-center gap-2 border-b border-slate-200 px-1 py-1 text-sm last:border-0 dark:border-slate-800{seguit(q.player_name) ? ' bg-amber-100 dark:bg-amber-950' : ''}">
 								<span class="w-4 shrink-0 text-right font-mono text-xs text-slate-500 dark:text-slate-400">{i + 1}</span>
 								<span class="w-6 shrink-0 text-center text-xs text-slate-500 dark:text-slate-400">{q.group_label.replace('Grup ', '')}</span>
 								<span class="flex min-w-0 flex-1 items-center gap-1">
@@ -775,7 +782,7 @@
 							<ol class="border-t border-slate-300 dark:border-slate-700">
 								{#each g.standings as s, idx}
 									{@const pos = provPos(phase, g.label, s.player_name)}
-									<li class="flex items-center gap-2 border-b border-slate-200 px-1 py-1 last:border-0 dark:border-slate-800 {pos ? 'font-semibold' : ''}">
+									<li class="flex items-center gap-2 border-b border-slate-200 px-1 py-1 last:border-0 dark:border-slate-800 {pos ? 'font-semibold' : ''}{seguit(s.player_name) ? ' bg-amber-100 dark:bg-amber-950' : ''}">
 										<span class="w-4 text-center text-xs tabular-nums {pos ? 'text-sky-700 dark:text-sky-300' : 'text-slate-500 dark:text-slate-400'}" title={pos ? 'Classificat per a la ronda següent' : undefined}>{pos === 1 ? '▸' : idx + 1}</span>
 										<span class="flex min-w-0 flex-1 items-center gap-1">
 											{@render player(s.player_name, 'truncate text-sm' + (s.incoming ? ' text-sky-700 dark:text-sky-300' : ''))}
@@ -877,7 +884,7 @@
 							{@const aW = (sc.car_a ?? 0) > (sc.car_b ?? 0)}
 							{@const bW = (sc.car_b ?? 0) > (sc.car_a ?? 0)}
 							{@const warm = sc.car_a == null && sc.car_b == null}
-							<li class="flex items-center gap-3 py-1.5 text-sm">
+							<li class="flex items-center gap-3 py-1.5 text-sm{seguit(sc.player_a) || seguit(sc.player_b) ? ' bg-amber-100 dark:bg-amber-950' : ''}">
 								{@render playerShort(sc.player_a ?? '—', 'min-w-0 flex-1 truncate font-bold ' + (aW ? 'text-slate-900 dark:text-slate-100' : bW ? 'font-normal text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'))}
 								{#if warm}<span class="shrink-0 text-xs text-slate-500 dark:text-slate-400">escalfant</span>{:else}<span class="fcb-marcador shrink-0 text-xl font-bold tabular-nums">{sc.car_a}<span class="px-0.5 text-slate-400">–</span>{sc.car_b}</span>{/if}
 								{@render playerShort(sc.player_b ?? '—', 'min-w-0 flex-1 truncate text-right font-bold ' + (bW ? 'text-slate-900 dark:text-slate-100' : aW ? 'font-normal text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'))}
@@ -898,7 +905,7 @@
 					</div>
 					<ol>
 						{#each seeds as s, i}
-							<li class="flex items-center gap-2 border-b border-slate-200 px-1 py-1 text-sm last:border-0 dark:border-slate-800">
+							<li class="flex items-center gap-2 border-b border-slate-200 px-1 py-1 text-sm last:border-0 dark:border-slate-800{seguit(s.name) ? ' bg-amber-100 dark:bg-amber-950' : ''}">
 								<span class="w-4 shrink-0 text-right text-xs tabular-nums text-slate-500 dark:text-slate-400">{i + 1}</span>
 								<span class="flex min-w-0 flex-1 items-center gap-1">
 									{@render player(s.name, 'truncate')}
@@ -962,7 +969,7 @@
 					</h3>
 					<ol>
 						{#each tram.rows as r (r.posicio)}
-							<li class="flex items-center gap-2 text-sm">
+							<li class="flex items-center gap-2 text-sm{seguit(r.player_name) ? ' bg-amber-100 dark:bg-amber-950' : ''}">
 								<span class="w-8 shrink-0 text-right font-mono text-xs text-slate-500 dark:text-slate-400">{r.posicio}</span>
 								<span class="flex min-w-0 flex-1 flex-col leading-tight sm:flex-row sm:items-baseline sm:gap-2">
 									{@render player(r.player_name, 'truncate')}
@@ -1046,7 +1053,7 @@
 						{#each tier.rows as r (r.player_name)}
 							{@const ec = effClass(r)}
 							{@const deRonda = perRonda(tier.round) && r.mitjana_ronda != null}
-							<li class="flex items-center gap-2 text-sm">
+							<li class="flex items-center gap-2 text-sm{seguit(r.player_name) ? ' bg-amber-100 dark:bg-amber-950' : ''}">
 								<span class="w-8 shrink-0 text-right font-mono text-xs text-slate-500 dark:text-slate-400">{r.position}{#if r.is_provisional_position}<span class="text-amber-500 dark:text-amber-400" title="Posició provisional">*</span>{/if}</span>
 								<span class="flex min-w-0 flex-1 items-baseline gap-1 truncate">
 									<!-- Sense la mitjana del rànquing al costat del nom: la de la columna
