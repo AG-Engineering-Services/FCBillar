@@ -10,6 +10,7 @@
 <script lang="ts">
 	import ClubsOpens from '$lib/components/ClubsOpens.svelte';
 	import { inscritsDelDirecte } from '$lib/clubsOpens';
+	import { premisPerBanda } from '$lib/premisBanda';
 	import { onMount, onDestroy } from 'svelte';
 	import { page } from '$app/stores';
 	import { db, isWalkover, isDecided, type OpenLivePhase, type OpenLiveGroup, type OpenLiveMatch, type OpenLiveScore, type OpenLiveClassRow } from '$lib/db';
@@ -80,6 +81,7 @@
 	let rankSeqs = $state<RankSeq[]>([]);
 	let selectedSeq = $state<number | null>(null);
 	let posByFcbId = $state<Map<string, number>>(new Map());
+	let definitivaByFcbId = $state<Map<string, boolean>>(new Map());
 	// Mitjana general del rànquing de la modalitat de l'open, per fcb_id. Per a
 	// tres bandes, la de la seqüència triada; per a la resta, la del darrer rànquing.
 	let mitjRankByFcbId = $state<Map<string, number>>(new Map());
@@ -127,19 +129,24 @@
 	}
 	
 	async function loadRankEntries(seq: number) {
-		const { data } = await db
-			.from('ranking_entries')
-			.select('player_fcb_id, posicio, mitjana_general')
-			.eq('modalitat_codi', 1)
-			.eq('num_seq', seq);
+		// `definitiva` va arribar amb la migració 0047: si el núvol encara no la té, la
+		// consulta falla sencera i es repeteix sense (cap premi no s'exclou).
+		const consulta = (cols: string) =>
+			db.from('ranking_entries').select(cols).eq('modalitat_codi', 1).eq('num_seq', seq);
+		let res = await consulta('player_fcb_id, posicio, mitjana_general, definitiva');
+		if (res.error) res = await consulta('player_fcb_id, posicio, mitjana_general');
+		const data = res.data;
+		const df = new Map<string, boolean>();
 		const m = new Map<string, number>();
 		const mj = new Map<string, number>();
-		for (const r of (data ?? []) as { player_fcb_id: string | null; posicio: number | null; mitjana_general: number | null }[]) {
+		for (const r of (data ?? []) as unknown as { player_fcb_id: string | null; posicio: number | null; mitjana_general: number | null; definitiva?: boolean | null }[]) {
 			if (r.player_fcb_id == null) continue;
+			if (typeof r.definitiva === 'boolean') df.set(String(r.player_fcb_id), r.definitiva);
 			if (r.posicio != null) m.set(String(r.player_fcb_id), Number(r.posicio));
 			if (r.mitjana_general != null) mj.set(String(r.player_fcb_id), Number(r.mitjana_general));
 		}
 		posByFcbId = m;
+		definitivaByFcbId = df;
 		mitjRankByFcbId = mj;
 	}
 
@@ -180,27 +187,8 @@
 	// Reprodueix la lògica del publicador (cloud_sync._enrich_live_payload): millor
 	// classificat (posició més petita) de la banda 61-180 i de la 181+/sense rànquing.
 	const prizeByPlayer = $derived.by(() => {
-		const out = new Map<string, { rank3b?: number; prize?: string }>();
-		if (!is3b || posByFcbId.size === 0) return out;
-		const ids = payload?.player_ids ?? {};
-		let bestA: { pos: number; name: string } | null = null;
-		let bestB: { pos: number; name: string } | null = null;
-		for (const r of payload?.classification ?? []) {
-			const fid = ids[r.player_name];
-			const pos3b = fid != null ? posByFcbId.get(String(fid)) : undefined;
-			const entry: { rank3b?: number; prize?: string } = {};
-			if (pos3b != null) entry.rank3b = pos3b;
-			out.set(r.player_name, entry);
-			if (typeof r.position !== 'number') continue;
-			if (pos3b != null && pos3b >= 61 && pos3b <= 180) {
-				if (bestA === null || r.position < bestA.pos) bestA = { pos: r.position, name: r.player_name };
-			} else if (pos3b == null || pos3b >= 181) {
-				if (bestB === null || r.position < bestB.pos) bestB = { pos: r.position, name: r.player_name };
-			}
-		}
-		if (bestA) out.get(bestA.name)!.prize = 'Millor 61-180';
-		if (bestB) out.get(bestB.name)!.prize = 'Millor 181+';
-		return out;
+		if (!is3b || posByFcbId.size === 0) return new Map<string, { rank3b?: number; prize?: string }>();
+		return premisPerBanda(payload?.classification ?? [], payload?.player_ids ?? {}, posByFcbId, definitivaByFcbId);
 	});
 	
 	// Valors a mostrar: recalculats si tenim rànquing triat, si no els del payload.
