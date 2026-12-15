@@ -67,6 +67,21 @@ def _norm(s: str) -> str:
     return re.sub(r"[^A-Z0-9]", "", s)
 
 
+def clau_ronda(nom: str) -> str:
+    """El nom d'una ronda sense accents, guions ni el «FASE» del davant.
+
+    «PRÈVIA» i «PREVIA» són la mateixa ronda, i «FASE FINAL» és la «FINAL». SQLite
+    no treu accents, i per això aquestes comparacions es fan aquí i no al SQL.
+    """
+    clau = _norm(nom)
+    return clau[4:] if clau.startswith("FASE") and len(clau) > 4 else clau
+
+
+def mateixa_ronda(a: str, b: str) -> bool:
+    """Dos noms de fase o de ronda, són la mateixa ronda?"""
+    return bool(clau_ronda(a)) and clau_ronda(a) == clau_ronda(b)
+
+
 def ronda_de_fase(nom_fase: str) -> str | None:
     """Quina ronda de la seqüència és aquesta fase. `None` si no n'és cap.
 
@@ -74,14 +89,13 @@ def ronda_de_fase(nom_fase: str) -> str | None:
     campionat es diu «FASE FINAL» i no «FINAL», i n'hi ha que acaben amb
     «QUALIFICACIÓ» o «GRUP UNIC», que no són cap ronda de la seqüència.
 
-    Es busca el nom de ronda més llarg que hi càpiga a dins, i l'ordre importa:
-    «PRE-PRÈVIA» conté «PRÈVIA», i qui mana és la llarga.
+    El nom ha de ser exactament el d'una ronda (sense accents ni «FASE»): una
+    «SEMIFINALS» no és la «FINAL» només perquè en conté la paraula.
     """
-    clau = _norm(nom_fase)
-    if not clau:
+    if not clau_ronda(nom_fase):
         return None
-    for ronda in sorted(ORDRE_RONDES, key=lambda r: -len(_norm(r))):
-        if _norm(ronda) in clau:
+    for ronda in ORDRE_RONDES:
+        if mateixa_ronda(nom_fase, ronda):
             return ronda
     return None
 
@@ -196,15 +210,15 @@ def ja_publicada(conn: sqlite3.Connection, torneig_id: int, nom_ronda: str) -> b
     desa a `torneig_fase_grups` i això torna cert: la projecció es retira i el que
     s'ensenya és el que diu ella.
     """
-    fila = conn.execute(
+    noms = conn.execute(
         """
-        SELECT COUNT(*) FROM torneig_fase_grups g
+        SELECT DISTINCT f.nom FROM torneig_fase_grups g
           JOIN torneig_fases f ON f.id = g.fase_id
-         WHERE f.torneig_id = ? AND UPPER(f.nom) = UPPER(?)
+         WHERE f.torneig_id = ?
         """,
-        (torneig_id, nom_ronda),
-    ).fetchone()
-    return bool(fila and fila[0])
+        (torneig_id,),
+    ).fetchall()
+    return any(mateixa_ronda(n[0] or "", nom_ronda) for n in noms)
 
 
 #: El sorteig oficial d'una ronda, quan se sap per una altra via que els grups del
@@ -269,14 +283,13 @@ def ja_sortejada(conn: sqlite3.Connection, torneig_id: int, nom_ronda: str) -> b
     if ja_publicada(conn, torneig_id, nom_ronda):
         return True
     try:
-        fila = conn.execute(
-            "SELECT 1 FROM torneig_sorteig_oficial "
-            "WHERE torneig_id = ? AND UPPER(ronda) = UPPER(?) LIMIT 1",
-            (torneig_id, nom_ronda),
-        ).fetchone()
+        files = conn.execute(
+            "SELECT DISTINCT ronda FROM torneig_sorteig_oficial WHERE torneig_id = ?",
+            (torneig_id,),
+        ).fetchall()
     except sqlite3.OperationalError:
         return False  # una base on encara no s'ha llegit cap full
-    return fila is not None
+    return any(mateixa_ronda(r[0] or "", nom_ronda) for r in files)
 
 
 def desa(
