@@ -889,10 +889,38 @@ def projecta_ronda_seguent(conn: sqlite3.Connection, torneig_id: int) -> dict:
         (torneig_id,),
     ).fetchall()
 
+    # La seqüència de noms és fixa (PRE-PRÈVIA, PRÈVIA, FINAL) però la real no ho
+    # és: moltes PRÈVIA no acaben a la FINAL sinó a QUALIFICACIÓ. Si la fase de
+    # grups IMMEDIATAMENT posterior no és cap ronda de la llista, la ronda següent
+    # és aquella i no es projecta res que no se sap.
+    #
+    # Només la immediata, i només de grups. El portal llista les fases per
+    # endavant: al 3159 hi havia QUARTS, SEMIFINALS i FINAL buides des del
+    # principi, i mirant qualsevol fase posterior ni es projectava la PRÈVIA ni
+    # se'n retirava la projecció quan sortia el sorteig.
+    totes = conn.execute(
+        "SELECT nom, ordre, tipus FROM torneig_fases WHERE torneig_id = ?", (torneig_id,)
+    ).fetchall()
+
+    def _seguent(nom_fase: str | None) -> str | None:
+        ronda = PR.ronda_seguent(nom_fase or "")
+        if ronda is None:
+            return None
+        ordre = next((o for n, o, _t in totes if n == nom_fase), None)
+        if ordre is None:
+            return ronda
+        posteriors = sorted((o, n, t) for n, o, t in totes if o is not None and o > ordre)
+        if not posteriors:
+            return ronda
+        _o, nom_seguent, tipus_seguent = posteriors[0]
+        if tipus_seguent == "grups" and PR.ronda_de_fase(nom_seguent or "") is None:
+            return None
+        return ronda
+
     # 1) Fora les projeccions que la federació ja ha substituït.
     retirades = 0
     for fase_id, nom_fase, _regla, _places in fases:
-        ronda = PR.ronda_seguent(nom_fase or "")
+        ronda = _seguent(nom_fase)
         # «Publicat» vol dir amb sorteig oficial: els grups al portal, o el full
         # de la final en PDF, que surt dies abans (`PR.ja_sortejada`).
         if ronda and PR.ja_sortejada(conn, torneig_id, ronda):
@@ -908,7 +936,7 @@ def projecta_ronda_seguent(conn: sqlite3.Connection, torneig_id: int) -> dict:
 
     # 2) I la projecció de la ronda que ve, si es pot.
     for fase_id, nom_fase, _regla, places in fases:
-        ronda = PR.ronda_seguent(nom_fase or "")
+        ronda = _seguent(nom_fase)
         if ronda is None or PR.ja_sortejada(conn, torneig_id, ronda):
             continue
         membres = conn.execute(

@@ -314,6 +314,13 @@ export function torneigTipus(nom: string): "open" | "campionat" {
   if (OPEN_MARKERS.some((m) => u.includes(m))) return "open";
   return "campionat";
 }
+// Quatre campionats de 2012-2014 (opens 386-389) que la federació va publicar sense
+// categoria: 1.209 files sense posició, club ni mitjana. Es amaguen de les llistes
+// (la pàgina de detall continua existint); no s'esborren de la base de dades.
+export const esCategoriaNoPublicada = (o: { nom: string }): boolean =>
+  o.nom.toUpperCase().includes("CATEGORIA NO PUBLICADA");
+export const visibles = <T extends { nom: string }>(os: T[]): T[] =>
+  os.filter((o) => !esCategoriaNoPublicada(o));
 export const tipusOf = (o: Open): "open" | "campionat" =>
   o.tipus ?? torneigTipus(o.nom);
 // ---------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import AvisError from '$lib/components/AvisError.svelte';
 	import { onMount } from 'svelte';
-	import { db, tipusOf, type Open } from '$lib/db';
+	import { db, tipusOf, visibles, type Open } from '$lib/db';
 
 	let opens = $state<Open[]>([]);
 	let q = $state('');
@@ -39,7 +39,7 @@
 		try {
 			const { data, error: e } = await db.from('opens').select('*').order('nom');
 			if (e) throw e;
-			opens = (data ?? []) as Open[];
+			opens = visibles((data ?? []) as Open[]);
 		} catch (e) {
 			error = (e as Error).message;
 		} finally {

@@ -2,6 +2,7 @@
 	import AvisError from '$lib/components/AvisError.svelte';
 	import ClubsOpens from '$lib/components/ClubsOpens.svelte';
 	import { esOpen3B, puntsOpen } from '$lib/clubsOpens';
+	import { mitjana3 } from '$lib/formats';
 	import { page } from '$app/stores';
 	import {
 		db,
@@ -209,7 +210,7 @@
 								</div>
 								<span class="w-14 shrink-0 text-center text-xs text-slate-500 dark:text-slate-400">{r.grup_nom ?? '—'}</span>
 								<span class="w-8 shrink-0 text-right font-mono text-sm font-bold tabular-nums">{r.punts ?? 0}</span>
-								<span class="w-12 shrink-0 text-right font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">{r.mitjana != null ? r.mitjana.toFixed(3) : '—'}</span>
+								<span class="w-12 shrink-0 text-right font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">{mitjana3(r.mitjana)}</span>
 							</li>
 						{/each}
 					</ul>
@@ -254,7 +255,7 @@
 								{#if r.club}<div class="truncate text-xs text-slate-500 dark:text-slate-400">{r.club}</div>{/if}
 							</div>
 							<span class="w-7 shrink-0 text-center text-sm tabular-nums text-slate-500 dark:text-slate-400">{r.partides}</span>
-							<span class="w-12 shrink-0 text-right font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">{r.mitjana_general != null ? r.mitjana_general.toFixed(3) : '—'}</span>
+							<span class="w-12 shrink-0 text-right font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">{mitjana3(r.mitjana_general)}</span>
 							<span class="w-8 shrink-0 text-right font-mono text-sm font-bold tabular-nums">{r.punts}</span>
 						</button>
 						{#if expanded === r.jugador}

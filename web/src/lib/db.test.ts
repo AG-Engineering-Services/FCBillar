@@ -7,7 +7,7 @@ vi.mock('$env/dynamic/public', () => ({
 	}
 }));
 
-const { viaCau } = await import('./db');
+const { viaCau, esCategoriaNoPublicada, visibles } = await import('./db');
 const base = 'https://neon.test/neondb/rest/v1';
 
 describe('viaCau', () => {
@@ -36,5 +36,16 @@ describe('viaCau', () => {
 		expect(viaCau(`${base}/players`, { method: 'HEAD' })).toBeNull();
 		expect(viaCau(`${base}/rpc/elimina_video`)).toBeNull();
 		expect(viaCau('https://altre.test/players')).toBeNull();
+	});
+});
+
+describe('categoria no publicada', () => {
+	it('reconeix els quatre campionats de 2012-2014', () => {
+		for (const nom of ['Tres Bandes - CATEGORIA NO PUBLICADA', 'Quadre 47/2 - categoria no publicada'])
+			expect(esCategoriaNoPublicada({ nom })).toBe(true);
+	});
+	it('deixa passar la resta', () => {
+		const os = [{ nom: 'Lliure - 1a Categoria' }, { nom: 'Banda - CATEGORIA NO PUBLICADA' }];
+		expect(visibles(os)).toEqual([{ nom: 'Lliure - 1a Categoria' }]);
 	});
 });

@@ -14,6 +14,7 @@ ranking_entries). Idempotent via upsert sobre claus naturals.
 from __future__ import annotations
 
 import functools
+import json
 import sqlite3
 from collections.abc import Callable, Iterable
 from datetime import UTC
@@ -181,6 +182,16 @@ def publica_si_hi_es(nom: str, fn, prog: Progress) -> dict[str, int]:
         return {nom: -1}
 
 
+def _definitiva_de_extras(extras_json: str | None) -> bool | None:
+    """La mitjana és definitiva? El PDF/web de la FCB ho porta a la columna «Def»
+    i el parser ho desa a `extras_json["definitiva"]`. None = no es sap."""
+    try:
+        v = (json.loads(extras_json or "{}")).get("definitiva")
+    except (ValueError, AttributeError):
+        return None
+    return v if isinstance(v, bool) else None
+
+
 def publish_rankings(
     db_path: Path | None = None, on_progress: Progress | None = None
 ) -> dict[str, int]:
@@ -256,12 +267,14 @@ def publish_rankings(
             "mitjana_general": r["mitjana_general"],
             "mitjana_particular": r["mitjana_particular"],
             "partides": r["partides"],
+            "definitiva": _definitiva_de_extras(r["extras_json"]),
         }
         for r in conn.execute(
             """
             SELECT m.codi_fcb AS modalitat_codi, r.num_seq,
                    p.fcb_id AS player_fcb_id, re.posicio,
-                   re.mitjana_general, re.mitjana_particular, re.partides
+                   re.mitjana_general, re.mitjana_particular, re.partides,
+                   re.extras_json
             FROM ranking_entries re
             JOIN rankings r ON r.id = re.ranking_id
             JOIN modalitats m ON m.id = r.modalitat_id
@@ -269,9 +282,24 @@ def publish_rankings(
             """
         )
     ]
-    counts["ranking_entries"] = _upsert(
-        sb, "ranking_entries", entries, "modalitat_codi,num_seq,player_fcb_id", prog
-    )
+    try:
+        counts["ranking_entries"] = _upsert(
+            sb, "ranking_entries", entries, "modalitat_codi,num_seq,player_fcb_id", prog
+        )
+    except Exception as exc:
+        # `definitiva` va arribar amb la migració 0047. Mentre el Data API no
+        # en vegi la columna, els rànquings es publiquen sense.
+        if not esquema_encara_no_hi_es(exc):
+            raise
+        prog(
+            "warn",
+            "ranking_entries: el Data API encara no veu `definitiva` (0047); es publica "
+            "sense. Si dura més d'una hora, la migració no s'ha aplicat.",
+        )
+        entries = [{k: v for k, v in e.items() if k != "definitiva"} for e in entries]
+        counts["ranking_entries"] = _upsert(
+            sb, "ranking_entries", entries, "modalitat_codi,num_seq,player_fcb_id", prog
+        )
     counts["ranking_entries_retirades"] = _retira_entrades_sobrants(sb, entries, prog)
 
     conn.close()
@@ -2203,6 +2231,90 @@ def _retira_sobrants(
     return fora
 
 
+def bd_fresca() -> bool:
+    """Si la publicació surt de la BD fresca del Release (`reingest-nologin`).
+
+    Les retirades que esborren el que la BD no porta només són segures des
+    d'aquesta BD: des d'una de local vella, el que el núvol té de més nou «sobra»
+    i s'esborraria. El workflow posa `FCBILLAR_BD_FRESCA=1`; des del PC no hi és, i
+    aquestes retirades no s'executen.
+    """
+    import os
+
+    return os.environ.get("FCBILLAR_BD_FRESCA") == "1"
+
+
+def _retira_el_que_no_es_publica(
+    sb,
+    taula: str,
+    claus: tuple[str, ...],
+    vius: set[tuple],
+    prog: Progress,
+    *,
+    abast: dict[str, object] | None = None,
+) -> int:
+    """Esborra de `taula` les files que l'última publicació ja no porta.
+
+    L'upsert només escriu: quan una fila canvia de clau (un jugador que passa de
+    `name:X` a la seva llicència, un nom de club corregit) la vella es queda i
+    surt duplicada. `abast` limita la retirada a una lliga o edició: les altres
+    no s'han publicat i no es toquen.
+
+    Mateixa guarda que `_retira_entrades_sobrants`: sense cap fila publicada no
+    se sap res, i si sobra més d'un 10% (mínim 20) és més probable una
+    publicació a mitges que una correcció, i no s'esborra res. La lectura va amb
+    ordre total per la clau perquè PostgREST talla a mil files.
+
+    NOMÉS es pot cridar des d'una BD fresca (la del Release, `reingest-nologin`),
+    MAI des d'una BD local vella. La retirada esborra tot el que la BD de la qual
+    surt no té, i una BD vella no té el que la fresca ha corregit o afegit: com que
+    el que és al núvol i no és a la local «sobra», s'esborra la dada bona. Casos de
+    la revisió: `player_clubs` ('1105', '2026-2027') i la fitxa 381 de la copa
+    (`copa_player_rankings`) existien al núvol però no a una BD local anterior a
+    la reingesta, i la retirada se les hauria endut. La guarda del 10% no ho
+    atura si la BD vella només difereix en unes poques files.
+    """
+    if not bd_fresca():
+        prog("info", f"{taula}: no és la BD del Release (FCBILLAR_BD_FRESCA), no retiro res")
+        return 0
+    if not vius:
+        prog("warn", f"{taula}: res publicat, no en retiro cap fila del núvol")
+        return 0
+    columnes = ",".join(claus)
+
+    def consulta():
+        q = sb.table(taula).select(columnes)
+        for c, v in (abast or {}).items():
+            q = q.eq(c, v)
+        for c in claus:
+            q = q.order(c)
+        return q
+
+    try:
+        al_nuvol = _totes_amb(consulta)
+    except Exception as e:
+        prog("warn", f"{taula}: no s'ha pogut llegir per retirar ({e})")
+        return 0
+    sobrants = [f for f in al_nuvol if tuple(f[c] for c in claus) not in vius]
+    if len(sobrants) > max(20, len(vius) // 10):
+        prog(
+            "warn",
+            f"{taula}: {len(sobrants)} files del núvol no es publiquen; massa per "
+            "retirar-les sense mirar: NO s'ha retirat res.",
+        )
+        return 0
+    for f in sobrants:
+        q = sb.table(taula).delete(returning=_MINIM)
+        for c, v in (abast or {}).items():
+            q = q.eq(c, v)
+        for c in claus:
+            q = q.eq(c, f[c])
+        q.execute()
+    if sobrants:
+        prog("ok", f"{taula}: {len(sobrants)} files retirades (ja no es publiquen)")
+    return len(sobrants)
+
+
 def publish_lliga_standings_hist(
     db_path: Path | None = None, on_progress: Progress | None = None
 ) -> dict[str, int]:
@@ -2527,6 +2639,10 @@ def publish_opens(
     if en_joc:
         prog("ok", f"{len(en_joc)} torneigs s'estan jugant: no en publico la classificació")
 
+    from fcbillar.db.repository import Repository
+
+    repo_clubs = Repository(conn)
+    cache_clubs: dict = {}
     seen: set[tuple[int, str]] = set()
     classifs = []
     for r in conn.execute(
@@ -2552,7 +2668,7 @@ def publish_opens(
                 "posicio": r["posicio"],
                 "player_fcb_id": r["player_fcb_id"],
                 "jugador": _disp(r["jugador"]),
-                "club": real_club(r["club"]),
+                "club": real_club(_club_publicat(repo_clubs, r["club"], cache_clubs)),
                 "partides": r["partides"],
                 "punts": r["punts"],
                 "caramboles": r["caramboles"],
@@ -2680,23 +2796,72 @@ def _retira_classificacions_que_sobren(sb, classifs: list[dict], prog: Progress)
 
 
 def _prune_orphan_opens(sb, local_ids: set[int], prog: Progress) -> int:
-    """Esborra de Supabase els opens (i les seves classificacions) que ja no
-    existeixen a la BD local. Torna quants n'ha tret."""
+    """Esborra de Supabase els opens (i les seves classificacions i partides) que
+    ja no existeixen a la BD local. Torna quants open_id n'ha tret.
+
+    Sense cap open local no es retira res: vol dir «no en sé res», no «no n'hi ha
+    cap». I si sobra més d'un 10% dels opens locals (mínim 20) és més probable una
+    publicació a mitges que una correcció, i tampoc s'esborra.
+    """
+    if not local_ids:
+        prog("warn", "cap open a la BD local: no en retiro cap del núvol")
+        return 0
+    marge = max(20, len(local_ids) // 10)
     try:
-        remote: list[dict] = []
-        for off in range(0, 100_000, 1000):
-            page = sb.table("opens").select("open_id").range(off, off + 999).execute().data or []
-            remote += page
-            if len(page) < 1000:
-                break
+        remote = _totes_amb(lambda: sb.table("opens").select("open_id").order("open_id"))
         ghosts = [r["open_id"] for r in remote if r["open_id"] not in local_ids]
-        if not ghosts:
+
+        # `open_partides` no té clau forana cap a `opens`: no cau en cascada com
+        # open_fases, open_grups i open_ronda_projectada. Se'n quedaven 2.286 files
+        # de 42 opens esborrats, que sortien a la web sense open. Aquests opens ja
+        # no són a la taula `opens` del núvol, o sigui que els fantasmes d'allà no
+        # els troben: es llegeixen també els open_id de les pròpies partides.
+        # Ordre total (open_id, fase_id, ordre): PostgREST talla a mil files.
+        partides = _totes_amb(
+            lambda: (
+                sb.table("open_partides")
+                .select("open_id,fase_id,ordre")
+                .order("open_id")
+                .order("fase_id")
+                .order("ordre")
+            )
+        )
+        if len(ghosts) > marge:
+            prog(
+                "warn",
+                f"opens: {len(ghosts)} opens del núvol no són a la BD local; "
+                "massa per retirar-los sense mirar: NO s'ha retirat res.",
+            )
+            return 0
+        # Les partides orfes tenen la seva pròpia guarda, sobre els open_id que hi
+        # ha a `open_partides`: amb la dels opens locals (10% de 397 = 39), les 42
+        # orfes que hi havia el desembre de 2026 no s'haurien esborrat mai. I només
+        # des de la BD del Release: des d'una de local vella, els opens nous del
+        # núvol semblarien orfes.
+        amb_partides = {r["open_id"] for r in partides}
+        orfes = {o for o in amb_partides if o not in local_ids} - set(ghosts)
+        if orfes and not bd_fresca():
+            prog("info", "open_partides: no és la BD del Release, no en retiro les orfes")
+            orfes = set()
+        if len(orfes) > max(60, len(amb_partides) // 4):
+            prog(
+                "warn",
+                f"open_partides: {len(orfes)} open_id orfes; massa per retirar-los sense "
+                "mirar: NO s'ha retirat cap partida orfa.",
+            )
+            orfes = set()
+        orfes_partides = sorted(orfes | set(ghosts))
+        if not orfes_partides:
             return 0
         # Primer les classificacions (referencien l'open), després l'open.
-        sb.table("open_classifications").delete(returning=_MINIM).in_("open_id", ghosts).execute()
-        sb.table("opens").delete(returning=_MINIM).in_("open_id", ghosts).execute()
-        prog("ok", f"opens: {len(ghosts)} retirats (ja no són a la BD local)")
-        return len(ghosts)
+        sb.table("open_classifications").delete(returning=_MINIM).in_(
+            "open_id", orfes_partides
+        ).execute()
+        sb.table("open_partides").delete(returning=_MINIM).in_("open_id", orfes_partides).execute()
+        if ghosts:
+            sb.table("opens").delete(returning=_MINIM).in_("open_id", ghosts).execute()
+        prog("ok", f"opens: {len(orfes_partides)} retirats (ja no són a la BD local)")
+        return len(orfes_partides)
     except Exception as exc:
         prog("warn", f"no s'han pogut podar els opens obsolets: {exc}")
         return 0
@@ -2780,6 +2945,10 @@ def publish_lliga_player_rankings(
     tota_la_lliga: bool = False,
 ) -> dict[str, int]:
     """Rànquing individual de jugadors per grup de la lliga 3 bandes (punts + mitjana).
+
+    Retira del núvol el que ja no publica: només des d'una BD fresca (la del
+    Release, `reingest-nologin`), mai des d'una BD local vella. Vegeu
+    `_retira_el_que_no_es_publica`.
 
     `lliga_id` serveix per tornar a publicar una temporada passada, que és el que
     cal quan una dada seva canvia -com quan es van unificar els clubs i aquesta
@@ -2933,14 +3102,28 @@ def publish_lliga_player_rankings(
     n = _upsert(
         sb, "lliga_player_rankings", rows, "lliga_id,divisio_id,grup_id,player_fcb_id", prog
     )
+    # Només aquesta lliga: les altres no s'han publicat ara.
+    retirades = _retira_el_que_no_es_publica(
+        sb,
+        "lliga_player_rankings",
+        ("divisio_id", "grup_id", "player_fcb_id"),
+        {(r["divisio_id"], r["grup_id"], r["player_fcb_id"]) for r in rows},
+        prog,
+        abast={"lliga_id": lliga},
+    )
     conn.close()
-    return {"lliga_player_rankings": n}
+    return {"lliga_player_rankings": n, "lliga_player_rankings_retirades": retirades}
 
 
 def publish_copa_player_rankings(
     db_path: Path | None = None, on_progress: Progress | None = None
 ) -> dict[str, int]:
-    """Rànquing individual de jugadors per grup de la Copa (punts + mitjana)."""
+    """Rànquing individual de jugadors per grup de la Copa (punts + mitjana).
+
+    Retira del núvol el que ja no publica: només des d'una BD fresca (la del
+    Release, `reingest-nologin`), mai des d'una BD local vella. Vegeu
+    `_retira_el_que_no_es_publica`.
+    """
     prog: Progress = on_progress or (lambda level, msg: None)
     db_path = db_path or get_settings().db_path
     conn = sqlite3.connect(str(db_path))
@@ -2949,7 +3132,14 @@ def publish_copa_player_rankings(
 
     ed_row = conn.execute("SELECT MAX(edicio_id) AS m FROM copa_classificacio").fetchone()
     edicio = ed_row["m"] if ed_row else None
-    name_to_fcb = {r["nom"]: r["fcb_id"] for r in conn.execute("SELECT nom, fcb_id FROM players")}
+    # Mateix casament que la lliga: sense accents ni majuscules, i la fitxa numerica
+    # abans que la `name:` quan hi ha les dues (la ingesta crea la `name:` amb el nom
+    # de l'acta, i amb l'exacte la triava sempre a ella).
+    name_to_fcb: dict[str, str] = {}
+    for r in conn.execute("SELECT nom, fcb_id FROM players ORDER BY id"):
+        clau = _nm_simple(r["nom"])
+        if clau not in name_to_fcb or str(name_to_fcb[clau]).startswith("name:"):
+            name_to_fcb[clau] = r["fcb_id"]
 
     # Rànquing de TOTA la competició (no per grup): s'agrega per jugador i es
     # desa amb jornada=0, grup_id=0 com a sentinella de "competició sencera".
@@ -2958,18 +3148,26 @@ def publish_copa_player_rankings(
         """
         SELECT cp.local_nom AS ln, cp.local_caramboles AS lc, cp.punts_local AS lp,
                cp.visitant_nom AS vn, cp.visitant_caramboles AS vc, cp.punts_visitant AS vp,
-               cp.entrades AS e
+               cp.entrades AS e, ce.equip_local AS el, ce.equip_visitant AS ev
         FROM copa_partides cp JOIN copa_encontres ce ON ce.id = cp.encontre_copa_id
         WHERE ce.edicio_id = ?
+        ORDER BY ce.jornada, ce.id, cp.id
         """,
         (edicio,),
     ):
         if not r["e"]:
             continue
-        for nom, car, pu in ((r["ln"], r["lc"], r["lp"]), (r["vn"], r["vc"], r["vp"])):
+        for nom, car, pu, equip in (
+            (r["ln"], r["lc"], r["lp"], r["el"]),
+            (r["vn"], r["vc"], r["vp"], r["ev"]),
+        ):
             if not nom or str(nom).strip() in ("0", ""):
                 continue
-            a = acc.setdefault(nom, {"pj": 0, "punts": 0, "car": 0, "ent": 0})
+            fcb = name_to_fcb.get(_nm_simple(nom))
+            if not fcb:
+                continue
+            a = acc.setdefault(fcb, {"pj": 0, "punts": 0, "car": 0, "ent": 0, "nom": nom})
+            a["club"] = equip or a.get("club")
             a["pj"] += 1
             a["punts"] += pu or 0
             a["car"] += car or 0
@@ -2982,10 +3180,7 @@ def publish_copa_player_rankings(
     )
     rows = []
     pos = 0
-    for nom, a in ranked:
-        fcb = name_to_fcb.get(nom)
-        if not fcb:
-            continue
+    for fcb, a in ranked:
         pos += 1
         rows.append(
             {
@@ -2994,8 +3189,8 @@ def publish_copa_player_rankings(
                 "grup_id": 0,
                 "posicio": pos,
                 "player_fcb_id": fcb,
-                "jugador": _disp(nom),
-                "club": None,
+                "jugador": _disp(a["nom"]),
+                "club": a.get("club"),
                 "partides": a["pj"],
                 "punts": a["punts"],
                 "caramboles": a["car"],
@@ -3004,8 +3199,16 @@ def publish_copa_player_rankings(
             }
         )
     n = _upsert(sb, "copa_player_rankings", rows, "edicio_id,jornada,grup_id,player_fcb_id", prog)
+    retirades = _retira_el_que_no_es_publica(
+        sb,
+        "copa_player_rankings",
+        ("jornada", "grup_id", "player_fcb_id"),
+        {(r["jornada"], r["grup_id"], r["player_fcb_id"]) for r in rows},
+        prog,
+        abast={"edicio_id": edicio},
+    )
     conn.close()
-    return {"copa_player_rankings": n}
+    return {"copa_player_rankings": n, "copa_player_rankings_retirades": retirades}
 
 
 def _agrupa_per_jornada(encs, eqname) -> dict[tuple, list]:
@@ -4021,10 +4224,27 @@ def _players_by_norm(conn) -> dict[str, tuple[str, str]]:
         s = "".join(c for c in _ud.normalize("NFD", s or "") if _ud.category(c) != "Mn")
         return " ".join(s.strip().lower().split())
 
-    return {
-        _n(r["nom"]): (r["fcb_id"], r["nom"])
-        for r in conn.execute("SELECT fcb_id, nom FROM players WHERE fcb_id IS NOT NULL")
-    }
+    # Si dues fitxes es normalitzen igual, guanya la numèrica: CUARTAS CÁRDENAS és
+    # el 2516 i també `name:CUARTAS CARDENAS`, i quedant-se l'última que sortia el
+    # club anava a la `name:`.
+    out: dict[str, tuple[str, str]] = {}
+    for r in conn.execute("SELECT fcb_id, nom FROM players WHERE fcb_id IS NOT NULL"):
+        clau = _n(r["nom"])
+        actual = out.get(clau)
+        if actual is None or (
+            actual[0].startswith("name:") and not r["fcb_id"].startswith("name:")
+        ):
+            out[clau] = (r["fcb_id"], r["nom"])
+    return out
+
+
+def _fcb_id_per_nom(by_norm: dict[str, tuple[str, str]], nom: str | None) -> str | None:
+    """El fcb_id d'un nom, amb la regla de `_players_by_norm` (sense accents ni majúscules)."""
+    import unicodedata as _ud
+
+    n = "".join(c for c in _ud.normalize("NFD", nom or "") if _ud.category(c) != "Mn")
+    hit = by_norm.get(" ".join(n.strip().lower().split()))
+    return hit[0] if hit else None
 
 
 def _open_entrants(conn, torneig_id_extern: int, divisio_id_extern: int) -> list[tuple[str, str]]:
@@ -5566,11 +5786,7 @@ def publish_afiliacions(
     by_norm = _players_by_norm(conn)
 
     def _fcb_id(nom: str) -> str | None:
-        import unicodedata as _ud
-
-        n = "".join(c for c in _ud.normalize("NFD", nom or "") if _ud.category(c) != "Mn")
-        hit = by_norm.get(" ".join(n.strip().lower().split()))
-        return hit[0] if hit else None
+        return _fcb_id_per_nom(by_norm, nom)
 
     rows = [
         {
@@ -5599,10 +5815,89 @@ def publish_afiliacions(
     return {"afiliacions": n}
 
 
+#: «C.B.L'AMISTAT MOLLERUSSA» no es converteix en «MOLLERUSSA» fins que
+#: l'usuari decideixi quin dels dos és el nom del club: es publica com ve.
+_CLUBS_SENSE_UNIFICAR = frozenset({"CBLAMISTATMOLLERUSSA"})
+
+
+def _casa_amb_mes_d_un_club(repo, text: str) -> bool:
+    """Si el text és el nom (o un àlies) de dos clubs diferents de la taula.
+
+    «C.B.OLESA» és `clubs.nom` d'un id i, a la vegada, àlies d'un altre («BC
+    OLESA»): el resolutor en tria un o l'altre segons la grafia, i el mateix
+    jugador canviaria de club entre temporades. Millor tornar-lo tal com ve.
+    """
+    from fcbillar.clubs import normalitza
+
+    n = normalitza(text)
+    ids = {
+        cid
+        for cid, nom in repo.conn.execute("SELECT id, nom FROM clubs").fetchall()
+        if normalitza(nom) == n
+    }
+    ids |= {
+        cid
+        for cid, alias in repo.conn.execute(
+            "SELECT club_id, alias_nom FROM club_aliases"
+        ).fetchall()
+        if normalitza(alias) == n
+    }
+    return len(ids) > 1
+
+
+def _club_publicat(repo, text: str | None, cache: dict | None = None) -> str | None:
+    """El nom amb què es publica un club: el de la taula `clubs`, sempre el mateix.
+
+    `torneig_participants.club_text` és el que va escriure el PDF o el web de
+    cada campionat («S.B.FOMENT MOLINS», «C.B. BORGES», «C.B.PUNT D’ATAC») i la
+    fitxa agrupava els trams de club per cadena exacta: un mateix club en deu
+    grafies eren deu trams. Aquí es passa pel mateix resolutor que la resta
+    (`clubs` + `club_aliases`, i `clubs.ALIES` si l'àlies encara no és a la base).
+
+    Només canvia com s'escriu: el que no es resol es torna tal com ve, perquè
+    val més una grafia sense unificar que atribuir-lo a un club que no toca.
+    """
+    if not text or not text.strip():
+        return text
+    if cache is not None and text in cache:
+        return cache[text]
+    from fcbillar.clubs import canonic, normalitza
+
+    if normalitza(text) in _CLUBS_SENSE_UNIFICAR or _casa_amb_mes_d_un_club(repo, text):
+        if cache is not None:
+            cache[text] = text
+        return text
+    cid = repo.resolve_club_id_by_nom(text)
+    if cid is None:
+        cid = repo.resolve_club_id_by_nom(canonic(text))
+    if cid is None:
+        # El resolutor no treu el guionet: «DANY'ELLS C.B.» i «DANY-ELLS C.B.».
+        # Només si en casa un i només un, que és el mateix nom escrit amb altres signes.
+        iguals = [
+            f[0]
+            for f in repo.conn.execute("SELECT id, nom FROM clubs").fetchall()
+            if normalitza(f[1]) == normalitza(text)
+        ]
+        cid = iguals[0] if len(iguals) == 1 else None
+    nom = text
+    if cid is not None:
+        fila = repo.conn.execute("SELECT nom FROM clubs WHERE id = ?", (cid,)).fetchone()
+        if fila and fila[0]:
+            nom = fila[0]
+    if cache is not None:
+        cache[text] = nom
+    return nom
+
+
 def publish_player_clubs(
     db_path: Path | None = None, on_progress: Progress | None = None
 ) -> dict[str, int]:
-    """Històric de clubs per jugador i temporada (de les classificacions d'opens)."""
+    """Històric de clubs per jugador i temporada (de les classificacions d'opens).
+
+    Retira del núvol el que ja no publica: només des d'una BD fresca (la del
+    Release, `reingest-nologin`), mai des d'una BD local vella. Vegeu
+    `_retira_el_que_no_es_publica`.
+    """
     prog: Progress = on_progress or (lambda level, msg: None)
     db_path = db_path or get_settings().db_path
     conn = sqlite3.connect(str(db_path))
@@ -5772,16 +6067,17 @@ def publish_player_clubs(
     conn2 = sqlite3.connect(str(db_path))
     conn2.row_factory = sqlite3.Row
     try:
+        # El mateix resolutor que `publish_afiliacions`: sense accents.
+        by_norm = _players_by_norm(conn2)
         for r in conn2.execute(
-            """SELECT a.temporada, a.competicio, a.modalitat, a.jugador, a.club, p.fcb_id
-               FROM afiliacions a
-               LEFT JOIN players p ON UPPER(p.nom) = UPPER(a.jugador)"""
+            "SELECT temporada, competicio, modalitat, jugador, club FROM afiliacions"
         ):
-            if not r["fcb_id"]:
+            fcb_id = _fcb_id_per_nom(by_norm, r["jugador"])
+            if not fcb_id:
                 continue
             # '2026/2027' (federatiu) -> '2026-2027' (el de `temporades`).
             temp = (r["temporada"] or "").replace("/", "-")
-            clau = (r["fcb_id"], temp)
+            clau = (fcb_id, temp)
             pes = {("LLIGA", "Tres bandes"): 0, ("LLIGA", "4 Modalitats"): 1}.get(
                 (r["competicio"], r["modalitat"]), 2
             )
@@ -5880,15 +6176,28 @@ def publish_player_clubs(
         )
     final = {c: bestof[_smart(inter[c])] for c in allc}
 
+    from fcbillar.db.repository import Repository
+
+    conn_clubs = sqlite3.connect(str(db_path))
+    repo = Repository(conn_clubs)
+    cache_clubs: dict = {}
     for r in rows:
         mc = canon.get(_club_key(r["club"]), _clean_club(r["club"]))
-        r["club"] = final.get(mc, _resolve(mc))
+        r["club"] = _club_publicat(repo, final.get(mc, _resolve(mc)), cache_clubs)
+    conn_clubs.close()
 
     # Filtra els "no club" (Cap / Independent / buit) que vinguin de les altres fonts.
     rows = [r for r in rows if (r["club"] or "").strip().upper() not in _noclub]
 
     n = _upsert(sb, "player_clubs", rows, "player_fcb_id,temporada", prog)
-    return {"player_clubs": n}
+    retirades = _retira_el_que_no_es_publica(
+        sb,
+        "player_clubs",
+        ("player_fcb_id", "temporada"),
+        {(r["player_fcb_id"], r["temporada"]) for r in rows},
+        prog,
+    )
+    return {"player_clubs": n, "player_clubs_retirades": retirades}
 
 
 # --------------------------------------------------------------------------- #
@@ -7118,26 +7427,67 @@ def _enrich_live_payload(
             # El web hi ancora el selector de premis (mostra el mes correcte).
             payload["prize_num_seq"] = used_seq
         rank3b = _ranking_3b_by_fcb_id(sb, used_seq)
-        best_a: tuple[int, dict] | None = None  # banda 61-180
-        best_b: tuple[int, dict] | None = None  # banda 181+ / no rankejat
-        for row in classification:
-            fid = player_ids.get(row.get("player_name", ""))
-            pos3b = rank3b.get(fid) if fid else None
-            if pos3b is not None:
-                row["rank3b"] = pos3b
-            op = row.get("position")
-            if not isinstance(op, int):
-                continue
-            if pos3b is not None and 61 <= pos3b <= 180:
-                if best_a is None or op < best_a[0]:
-                    best_a = (op, row)
-            elif pos3b is None or pos3b >= 181:
-                if best_b is None or op < best_b[0]:
-                    best_b = (op, row)
-        if best_a is not None:
-            best_a[1]["prize"] = "Millor 61-180"
-        if best_b is not None:
-            best_b[1]["prize"] = "Millor 181+"
+        definitiva = _definitiva_3b_by_fcb_id(sb, used_seq)
+        _assigna_premis_per_banda(classification, player_ids, rank3b, definitiva)
+
+
+def _assigna_premis_per_banda(
+    classification: list[dict],
+    player_ids: dict[str, str],
+    rank3b: dict[str, int],
+    definitiva: dict[str, bool],
+) -> None:
+    """Posa `rank3b` a cada fila i `prize` als guanyadors de «Millor 61-180» i
+    «Millor 181+».
+
+    Reglament d'Opens, Art. XIX.10: qui té caràcter de rànquing provisional no té
+    dret a cap dels dos premis. Si `definitiva` no diu res d'un jugador (columna
+    encara no publicada o sense entrada), no s'exclou: comportament d'abans.
+    Els sense posició (`pos3b` None) que són definitius es queden a «181+».
+    """
+    best_a: tuple[int, dict] | None = None  # banda 61-180
+    best_b: tuple[int, dict] | None = None  # banda 181+ / no rankejat
+    for row in classification:
+        fid = player_ids.get(row.get("player_name", ""))
+        pos3b = rank3b.get(fid) if fid else None
+        if pos3b is not None:
+            row["rank3b"] = pos3b
+        op = row.get("position")
+        if not isinstance(op, int):
+            continue
+        if fid and definitiva.get(fid) is False:
+            continue
+        if pos3b is not None and 61 <= pos3b <= 180:
+            if best_a is None or op < best_a[0]:
+                best_a = (op, row)
+        elif (pos3b is None or pos3b >= 181) and (best_b is None or op < best_b[0]):
+            best_b = (op, row)
+    if best_a is not None:
+        best_a[1]["prize"] = "Millor 61-180"
+    if best_b is not None:
+        best_b[1]["prize"] = "Millor 181+"
+
+
+def _definitiva_3b_by_fcb_id(sb, num_seq: int | None) -> dict[str, bool]:
+    """{player_fcb_id: definitiva} del rànquing 3B. Buit si la columna encara no
+    és al núvol (migració 0047) o no hi ha seqüència."""
+    if num_seq is None:
+        return {}
+    try:
+        res = (
+            sb.table("ranking_entries")
+            .select("player_fcb_id,definitiva")
+            .eq("modalitat_codi", 1)
+            .eq("num_seq", num_seq)
+            .execute()
+        )
+    except Exception:
+        return {}
+    return {
+        r["player_fcb_id"]: r["definitiva"]
+        for r in res.data or []
+        if r.get("player_fcb_id") and isinstance(r.get("definitiva"), bool)
+    }
 
 
 def _latest_3b_num_seq(sb) -> int | None:

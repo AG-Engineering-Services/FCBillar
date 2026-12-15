@@ -130,3 +130,25 @@ def test_independent_a_un_open_no_pren_el_club_de_la_lliga(entorn) -> None:
     conn.commit()
     conn.close()
     assert _publicat(entorn)[("591", "2025-2026")] == "C.B.BANYOLES"
+
+
+def test_l_afiliacio_amb_el_nom_sense_accents_hi_arriba_igual(entorn) -> None:
+    """`publish_afiliacions` casa sense accents; aquí també ha de fer-ho.
+
+    El sorteig escriu «MORENO CORTES, ARMANDO» i a `players` és «CORTÉS»: amb la
+    igualtat exacta en majúscules la fila quedava fora de `player_clubs`.
+    """
+    db, _magatzem = entorn
+    conn = cloud_sync.sqlite3.connect(str(db))
+    conn.execute(
+        "INSERT INTO players (id, fcb_id, nom) VALUES (9, '777', 'MORENO CORTÉS, ARMANDO')"
+    )
+    conn.execute(
+        "INSERT INTO afiliacions (temporada, competicio, modalitat, jugador, club, fitxatge, font) "
+        "VALUES ('2026/2027', 'INDIVIDUAL', 'Quadre 71/2', 'MORENO CORTES, ARMANDO', "
+        "'C.B.LLEIDA', 0, 'sorteig_fase')"
+    )
+    conn.commit()
+    conn.close()
+
+    assert _publicat(entorn)[("777", "2026-2027")] == "C.B.LLEIDA"

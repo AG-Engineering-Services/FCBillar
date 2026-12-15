@@ -27,6 +27,7 @@ from fcbillar.db.migrations import ensure_schema
 FIXTURES = Path(__file__).parent / "fixtures"
 SITEMAP = (FIXTURES / "nou" / "wp_sitemap_documents_2026_10.xml").read_text(encoding="utf-8")
 FINAL_QUADRE = FIXTURES / "sorteig" / "final-quadre-47-2-divisio-honor.pdf"
+FINAL_71_2 = FIXTURES / "sorteig" / "final-quadre-71-2-honor.pdf"
 FINAL_3B_1A = FIXTURES / "sorteig" / "final-tres-bandes-1a-divisio-26-27.pdf"
 
 URL_QUADRE = (
@@ -173,6 +174,23 @@ def test_la_final_del_quadre_es_llegeix_sencera() -> None:
         ("PALLISA GONZÁLEZ, JOSEP", "C.B.SANT ADRIÀ", "B"),
         ("ESPINASA SÁNCHEZ, JOAN", "B.C.GRANOLLERS", "A"),
     ]
+
+
+def test_el_prefix_del_club_amb_espai_no_s_enganxa_al_nom() -> None:
+    """Al quadre 71/2 el club s'escriu «B.C. GRANOLLERS», en dues paraules.
+
+    La segona paraula cau a la mateixa `x` a totes les files i es prenia per
+    l'inici de la columna: el prefix («B.C.», «C.B.», «S.B.») quedava al nom i
+    al club només li quedava «GRANOLLERS». Així van arribar a `afiliacions`
+    «ESPINASA SÁNCHEZ, JOAN B.C.» i «TUSET MALLOL, CARLES S.B.».
+    """
+    sorteig = S.llegeix(FINAL_71_2)
+
+    per_nom = {j.jugador: j.club for j in sorteig.jugadors}
+    assert len(per_nom) == 8
+    assert per_nom["TUSET MALLOL, CARLES"] == "S.B. FOMENT MOLINS"
+    assert per_nom["ESPINASA SÁNCHEZ, JOAN"] == "B.C. GRANOLLERS"
+    assert per_nom["MORENO CORTÉS, ARMANDO"] == "C.B. LLEIDA"
 
 
 def test_la_final_de_tres_bandes_amb_els_noms_centrats() -> None:

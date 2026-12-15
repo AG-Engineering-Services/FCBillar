@@ -80,6 +80,9 @@ _MARGE_X = 6.0
 #: perquè 26 és a sis punts de 20 i 194 a dos de 196.
 _MARGE_ANCORA = 2.5
 
+#: Buit mínim, en punts, entre la cel·la del nom i la del club d'una final.
+_BUIT_COLUMNA = 12.0
+
 #: Un títol de grup: «Grup I (Granollers)», «Grup A (Sant Adrià)».
 _RE_GRUP = re.compile(r"^Grup\s+([A-ZÀ-Ú0-9]+)\s*(?:\(([^)]*)\))?\s*$", re.IGNORECASE)
 
@@ -348,12 +351,29 @@ def _llegeix_final(paraules: list[dict]) -> tuple[str, list[JugadorSortejat]] | 
     # sempre queda abans.
     llindar = max(2, int(len(partides) * 0.6))
     candidates = sorted({round(w["x0"]) for resta, _g in partides for w in resta})
+
+    def _continua_paraula(x: int) -> bool:
+        """La paraula d'aquesta `x` és la segona d'un club («B.C. GRANOLLERS»)?
+
+        Entre el nom i el club hi ha un buit de columna; entre dues paraules del
+        club, només un espai. Si a la majoria de files el que hi ha just abans és
+        enganxat, la `x` no és l'inici del club sinó el seu segon mot.
+        """
+        enganxades = total = 0
+        for resta, _g in partides:
+            for k, w in enumerate(resta):
+                if k and abs(w["x0"] - x) <= _MARGE_ANCORA:
+                    total += 1
+                    enganxades += w["x0"] - resta[k - 1]["x1"] < _BUIT_COLUMNA
+        return total > 0 and enganxades > total / 2
+
     x_club = max(
         (
             x
             for x in candidates
             if sum(any(abs(w["x0"] - x) <= _MARGE_ANCORA for w in resta) for resta, _g in partides)
             >= llindar
+            and not _continua_paraula(x)
         ),
         default=None,
     )
