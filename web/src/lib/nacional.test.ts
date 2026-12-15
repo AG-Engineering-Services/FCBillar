@@ -3,14 +3,12 @@ import {
 	agrupaNacional,
 	divisioNacional,
 	equipsDistints,
-	mitjanaNacional,
 	nomProva,
 	normalitzaEquip,
 	posicioProva,
 	ordenaNacional,
 	resultatPartida,
 	resumNacional,
-	temporadaCurta,
 	type NacionalPartidaRow
 } from './nacional';
 
@@ -24,15 +22,7 @@ function fila(o: Partial<NacionalPartidaRow>): NacionalPartidaRow {
 }
 
 describe('lliga nacional', () => {
-	it('escriu la mitjana amb tres decimals i coma', () => {
-		expect(mitjanaNacional(1.194)).toBe('1,194');
-		expect(mitjanaNacional(1.2)).toBe('1,200');
-		expect(mitjanaNacional(null)).toBe('—');
-	});
-
-	it('abrevia la temporada i tradueix la divisió', () => {
-		expect(temporadaCurta('2025-2026')).toBe('2025/26');
-		expect(temporadaCurta('rara')).toBe('rara');
+	it('tradueix la divisió', () => {
 		expect(divisioNacional('honor')).toBe("Divisió d'Honor");
 		expect(divisioNacional('2')).toBe('Segona');
 	});

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import AvisError from '$lib/components/AvisError.svelte';
+	import { mitjana3 } from '$lib/formats';
 	// Un campionat de Catalunya, llegit com es llegeix un campionat.
 	//
 	// I per això té la seva pàgina i no la dels opens. Un campionat NO és un open:
@@ -145,9 +146,6 @@
 	function trenca(i: number): boolean {
 		return i > 0 && rankFase[i - 1].posicio_grup !== rankFase[i].posicio_grup;
 	}
-	function mitj(v: number | null): string {
-		return v != null ? v.toFixed(4) : '—';
-	}
 	const jugada = (p: OpenPartida) =>
 		(p.caramboles_local ?? 0) > 0 || (p.caramboles_visitant ?? 0) > 0;
 </script>
@@ -210,7 +208,7 @@
 									{#if r.club}<span class="block truncate text-2xs text-slate-500 dark:text-slate-400">{r.club}</span>{/if}
 								</div>
 								<span class="w-7 shrink-0 text-right font-mono text-sm font-bold tabular-nums">{r.punts ?? 0}</span>
-								<span class="w-14 shrink-0 text-right font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{mitj(r.mitjana)}</span>
+								<span class="w-14 shrink-0 text-right font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{mitjana3(r.mitjana)}</span>
 								<span class="w-8 shrink-0 text-right font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{r.serie_major ?? '—'}</span>
 							</li>
 						{/each}
@@ -335,7 +333,7 @@
 								</div>
 								<span class="w-14 shrink-0 text-center text-[11px] text-slate-500 dark:text-slate-400">{r.grup_nom ?? '—'}</span>
 								<span class="w-7 shrink-0 text-right font-mono text-sm font-bold tabular-nums">{r.punts ?? 0}</span>
-								<span class="w-14 shrink-0 text-right font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{mitj(r.mitjana)}</span>
+								<span class="w-14 shrink-0 text-right font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{mitjana3(r.mitjana)}</span>
 								<span class="w-8 shrink-0 text-right font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{r.serie_major ?? '—'}</span>
 							</li>
 						{/each}
