@@ -2231,6 +2231,90 @@ def _retira_sobrants(
     return fora
 
 
+def bd_fresca() -> bool:
+    """Si la publicació surt de la BD fresca del Release (`reingest-nologin`).
+
+    Les retirades que esborren el que la BD no porta només són segures des
+    d'aquesta BD: des d'una de local vella, el que el núvol té de més nou «sobra»
+    i s'esborraria. El workflow posa `FCBILLAR_BD_FRESCA=1`; des del PC no hi és, i
+    aquestes retirades no s'executen.
+    """
+    import os
+
+    return os.environ.get("FCBILLAR_BD_FRESCA") == "1"
+
+
+def _retira_el_que_no_es_publica(
+    sb,
+    taula: str,
+    claus: tuple[str, ...],
+    vius: set[tuple],
+    prog: Progress,
+    *,
+    abast: dict[str, object] | None = None,
+) -> int:
+    """Esborra de `taula` les files que l'última publicació ja no porta.
+
+    L'upsert només escriu: quan una fila canvia de clau (un jugador que passa de
+    `name:X` a la seva llicència, un nom de club corregit) la vella es queda i
+    surt duplicada. `abast` limita la retirada a una lliga o edició: les altres
+    no s'han publicat i no es toquen.
+
+    Mateixa guarda que `_retira_entrades_sobrants`: sense cap fila publicada no
+    se sap res, i si sobra més d'un 10% (mínim 20) és més probable una
+    publicació a mitges que una correcció, i no s'esborra res. La lectura va amb
+    ordre total per la clau perquè PostgREST talla a mil files.
+
+    NOMÉS es pot cridar des d'una BD fresca (la del Release, `reingest-nologin`),
+    MAI des d'una BD local vella. La retirada esborra tot el que la BD de la qual
+    surt no té, i una BD vella no té el que la fresca ha corregit o afegit: com que
+    el que és al núvol i no és a la local «sobra», s'esborra la dada bona. Casos de
+    la revisió: `player_clubs` ('1105', '2026-2027') i la fitxa 381 de la copa
+    (`copa_player_rankings`) existien al núvol però no a una BD local anterior a
+    la reingesta, i la retirada se les hauria endut. La guarda del 10% no ho
+    atura si la BD vella només difereix en unes poques files.
+    """
+    if not bd_fresca():
+        prog("info", f"{taula}: no és la BD del Release (FCBILLAR_BD_FRESCA), no retiro res")
+        return 0
+    if not vius:
+        prog("warn", f"{taula}: res publicat, no en retiro cap fila del núvol")
+        return 0
+    columnes = ",".join(claus)
+
+    def consulta():
+        q = sb.table(taula).select(columnes)
+        for c, v in (abast or {}).items():
+            q = q.eq(c, v)
+        for c in claus:
+            q = q.order(c)
+        return q
+
+    try:
+        al_nuvol = _totes_amb(consulta)
+    except Exception as e:
+        prog("warn", f"{taula}: no s'ha pogut llegir per retirar ({e})")
+        return 0
+    sobrants = [f for f in al_nuvol if tuple(f[c] for c in claus) not in vius]
+    if len(sobrants) > max(20, len(vius) // 10):
+        prog(
+            "warn",
+            f"{taula}: {len(sobrants)} files del núvol no es publiquen; massa per "
+            "retirar-les sense mirar: NO s'ha retirat res.",
+        )
+        return 0
+    for f in sobrants:
+        q = sb.table(taula).delete(returning=_MINIM)
+        for c, v in (abast or {}).items():
+            q = q.eq(c, v)
+        for c in claus:
+            q = q.eq(c, f[c])
+        q.execute()
+    if sobrants:
+        prog("ok", f"{taula}: {len(sobrants)} files retirades (ja no es publiquen)")
+    return len(sobrants)
+
+
 def publish_lliga_standings_hist(
     db_path: Path | None = None, on_progress: Progress | None = None
 ) -> dict[str, int]:
@@ -2712,23 +2796,72 @@ def _retira_classificacions_que_sobren(sb, classifs: list[dict], prog: Progress)
 
 
 def _prune_orphan_opens(sb, local_ids: set[int], prog: Progress) -> int:
-    """Esborra de Supabase els opens (i les seves classificacions) que ja no
-    existeixen a la BD local. Torna quants n'ha tret."""
+    """Esborra de Supabase els opens (i les seves classificacions i partides) que
+    ja no existeixen a la BD local. Torna quants open_id n'ha tret.
+
+    Sense cap open local no es retira res: vol dir «no en sé res», no «no n'hi ha
+    cap». I si sobra més d'un 10% dels opens locals (mínim 20) és més probable una
+    publicació a mitges que una correcció, i tampoc s'esborra.
+    """
+    if not local_ids:
+        prog("warn", "cap open a la BD local: no en retiro cap del núvol")
+        return 0
+    marge = max(20, len(local_ids) // 10)
     try:
-        remote: list[dict] = []
-        for off in range(0, 100_000, 1000):
-            page = sb.table("opens").select("open_id").range(off, off + 999).execute().data or []
-            remote += page
-            if len(page) < 1000:
-                break
+        remote = _totes_amb(lambda: sb.table("opens").select("open_id").order("open_id"))
         ghosts = [r["open_id"] for r in remote if r["open_id"] not in local_ids]
-        if not ghosts:
+
+        # `open_partides` no té clau forana cap a `opens`: no cau en cascada com
+        # open_fases, open_grups i open_ronda_projectada. Se'n quedaven 2.286 files
+        # de 42 opens esborrats, que sortien a la web sense open. Aquests opens ja
+        # no són a la taula `opens` del núvol, o sigui que els fantasmes d'allà no
+        # els troben: es llegeixen també els open_id de les pròpies partides.
+        # Ordre total (open_id, fase_id, ordre): PostgREST talla a mil files.
+        partides = _totes_amb(
+            lambda: (
+                sb.table("open_partides")
+                .select("open_id,fase_id,ordre")
+                .order("open_id")
+                .order("fase_id")
+                .order("ordre")
+            )
+        )
+        if len(ghosts) > marge:
+            prog(
+                "warn",
+                f"opens: {len(ghosts)} opens del núvol no són a la BD local; "
+                "massa per retirar-los sense mirar: NO s'ha retirat res.",
+            )
+            return 0
+        # Les partides orfes tenen la seva pròpia guarda, sobre els open_id que hi
+        # ha a `open_partides`: amb la dels opens locals (10% de 397 = 39), les 42
+        # orfes que hi havia el desembre de 2026 no s'haurien esborrat mai. I només
+        # des de la BD del Release: des d'una de local vella, els opens nous del
+        # núvol semblarien orfes.
+        amb_partides = {r["open_id"] for r in partides}
+        orfes = {o for o in amb_partides if o not in local_ids} - set(ghosts)
+        if orfes and not bd_fresca():
+            prog("info", "open_partides: no és la BD del Release, no en retiro les orfes")
+            orfes = set()
+        if len(orfes) > max(60, len(amb_partides) // 4):
+            prog(
+                "warn",
+                f"open_partides: {len(orfes)} open_id orfes; massa per retirar-los sense "
+                "mirar: NO s'ha retirat cap partida orfa.",
+            )
+            orfes = set()
+        orfes_partides = sorted(orfes | set(ghosts))
+        if not orfes_partides:
             return 0
         # Primer les classificacions (referencien l'open), després l'open.
-        sb.table("open_classifications").delete(returning=_MINIM).in_("open_id", ghosts).execute()
-        sb.table("opens").delete(returning=_MINIM).in_("open_id", ghosts).execute()
-        prog("ok", f"opens: {len(ghosts)} retirats (ja no són a la BD local)")
-        return len(ghosts)
+        sb.table("open_classifications").delete(returning=_MINIM).in_(
+            "open_id", orfes_partides
+        ).execute()
+        sb.table("open_partides").delete(returning=_MINIM).in_("open_id", orfes_partides).execute()
+        if ghosts:
+            sb.table("opens").delete(returning=_MINIM).in_("open_id", ghosts).execute()
+        prog("ok", f"opens: {len(orfes_partides)} retirats (ja no són a la BD local)")
+        return len(orfes_partides)
     except Exception as exc:
         prog("warn", f"no s'han pogut podar els opens obsolets: {exc}")
         return 0
@@ -2812,6 +2945,10 @@ def publish_lliga_player_rankings(
     tota_la_lliga: bool = False,
 ) -> dict[str, int]:
     """Rànquing individual de jugadors per grup de la lliga 3 bandes (punts + mitjana).
+
+    Retira del núvol el que ja no publica: només des d'una BD fresca (la del
+    Release, `reingest-nologin`), mai des d'una BD local vella. Vegeu
+    `_retira_el_que_no_es_publica`.
 
     `lliga_id` serveix per tornar a publicar una temporada passada, que és el que
     cal quan una dada seva canvia -com quan es van unificar els clubs i aquesta
@@ -2965,14 +3102,28 @@ def publish_lliga_player_rankings(
     n = _upsert(
         sb, "lliga_player_rankings", rows, "lliga_id,divisio_id,grup_id,player_fcb_id", prog
     )
+    # Només aquesta lliga: les altres no s'han publicat ara.
+    retirades = _retira_el_que_no_es_publica(
+        sb,
+        "lliga_player_rankings",
+        ("divisio_id", "grup_id", "player_fcb_id"),
+        {(r["divisio_id"], r["grup_id"], r["player_fcb_id"]) for r in rows},
+        prog,
+        abast={"lliga_id": lliga},
+    )
     conn.close()
-    return {"lliga_player_rankings": n}
+    return {"lliga_player_rankings": n, "lliga_player_rankings_retirades": retirades}
 
 
 def publish_copa_player_rankings(
     db_path: Path | None = None, on_progress: Progress | None = None
 ) -> dict[str, int]:
-    """Rànquing individual de jugadors per grup de la Copa (punts + mitjana)."""
+    """Rànquing individual de jugadors per grup de la Copa (punts + mitjana).
+
+    Retira del núvol el que ja no publica: només des d'una BD fresca (la del
+    Release, `reingest-nologin`), mai des d'una BD local vella. Vegeu
+    `_retira_el_que_no_es_publica`.
+    """
     prog: Progress = on_progress or (lambda level, msg: None)
     db_path = db_path or get_settings().db_path
     conn = sqlite3.connect(str(db_path))
@@ -3036,8 +3187,16 @@ def publish_copa_player_rankings(
             }
         )
     n = _upsert(sb, "copa_player_rankings", rows, "edicio_id,jornada,grup_id,player_fcb_id", prog)
+    retirades = _retira_el_que_no_es_publica(
+        sb,
+        "copa_player_rankings",
+        ("jornada", "grup_id", "player_fcb_id"),
+        {(r["jornada"], r["grup_id"], r["player_fcb_id"]) for r in rows},
+        prog,
+        abast={"edicio_id": edicio},
+    )
     conn.close()
-    return {"copa_player_rankings": n}
+    return {"copa_player_rankings": n, "copa_player_rankings_retirades": retirades}
 
 
 def _agrupa_per_jornada(encs, eqname) -> dict[tuple, list]:
@@ -5721,7 +5880,12 @@ def _club_publicat(repo, text: str | None, cache: dict | None = None) -> str | N
 def publish_player_clubs(
     db_path: Path | None = None, on_progress: Progress | None = None
 ) -> dict[str, int]:
-    """Històric de clubs per jugador i temporada (de les classificacions d'opens)."""
+    """Històric de clubs per jugador i temporada (de les classificacions d'opens).
+
+    Retira del núvol el que ja no publica: només des d'una BD fresca (la del
+    Release, `reingest-nologin`), mai des d'una BD local vella. Vegeu
+    `_retira_el_que_no_es_publica`.
+    """
     prog: Progress = on_progress or (lambda level, msg: None)
     db_path = db_path or get_settings().db_path
     conn = sqlite3.connect(str(db_path))
@@ -6014,7 +6178,14 @@ def publish_player_clubs(
     rows = [r for r in rows if (r["club"] or "").strip().upper() not in _noclub]
 
     n = _upsert(sb, "player_clubs", rows, "player_fcb_id,temporada", prog)
-    return {"player_clubs": n}
+    retirades = _retira_el_que_no_es_publica(
+        sb,
+        "player_clubs",
+        ("player_fcb_id", "temporada"),
+        {(r["player_fcb_id"], r["temporada"]) for r in rows},
+        prog,
+    )
+    return {"player_clubs": n, "player_clubs_retirades": retirades}
 
 
 # --------------------------------------------------------------------------- #
