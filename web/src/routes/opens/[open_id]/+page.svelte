@@ -150,7 +150,14 @@
 		{open ? open.nom.replace(/\s*-\s*[ÚU]NICA\s*$/i, '').trim() : '…'}
 	</h1>
 	{#if partides.length}
-		<p class="mb-3 text-xs text-slate-500 dark:text-slate-400">Toca un jugador per veure el desglòs de partides.</p>
+		<p class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+			<a
+				href="/opens/{openId}/reproduccio"
+				class="inline-flex min-h-11 items-center rounded bg-sky-600 px-3 text-sm font-semibold text-white hover:bg-sky-700"
+				>Reprodueix l'open</a
+			>
+			<span>Toca un jugador per veure el desglòs de partides.</span>
+		</p>
 	{/if}
 
 	{#if !loading && fasesAmbRanquing.length}
