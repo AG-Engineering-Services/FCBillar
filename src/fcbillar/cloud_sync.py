@@ -2527,6 +2527,10 @@ def publish_opens(
     if en_joc:
         prog("ok", f"{len(en_joc)} torneigs s'estan jugant: no en publico la classificació")
 
+    from fcbillar.db.repository import Repository
+
+    repo_clubs = Repository(conn)
+    cache_clubs: dict = {}
     seen: set[tuple[int, str]] = set()
     classifs = []
     for r in conn.execute(
@@ -2552,7 +2556,7 @@ def publish_opens(
                 "posicio": r["posicio"],
                 "player_fcb_id": r["player_fcb_id"],
                 "jugador": _disp(r["jugador"]),
-                "club": real_club(r["club"]),
+                "club": real_club(_club_publicat(repo_clubs, r["club"], cache_clubs)),
                 "partides": r["partides"],
                 "punts": r["punts"],
                 "caramboles": r["caramboles"],
@@ -5612,6 +5616,80 @@ def publish_afiliacions(
     return {"afiliacions": n}
 
 
+#: «C.B.L'AMISTAT MOLLERUSSA» no es converteix en «MOLLERUSSA» fins que
+#: l'usuari decideixi quin dels dos és el nom del club: es publica com ve.
+_CLUBS_SENSE_UNIFICAR = frozenset({"CBLAMISTATMOLLERUSSA"})
+
+
+def _casa_amb_mes_d_un_club(repo, text: str) -> bool:
+    """Si el text és el nom (o un àlies) de dos clubs diferents de la taula.
+
+    «C.B.OLESA» és `clubs.nom` d'un id i, a la vegada, àlies d'un altre («BC
+    OLESA»): el resolutor en tria un o l'altre segons la grafia, i el mateix
+    jugador canviaria de club entre temporades. Millor tornar-lo tal com ve.
+    """
+    from fcbillar.clubs import normalitza
+
+    n = normalitza(text)
+    ids = {
+        cid
+        for cid, nom in repo.conn.execute("SELECT id, nom FROM clubs").fetchall()
+        if normalitza(nom) == n
+    }
+    ids |= {
+        cid
+        for cid, alias in repo.conn.execute(
+            "SELECT club_id, alias_nom FROM club_aliases"
+        ).fetchall()
+        if normalitza(alias) == n
+    }
+    return len(ids) > 1
+
+
+def _club_publicat(repo, text: str | None, cache: dict | None = None) -> str | None:
+    """El nom amb què es publica un club: el de la taula `clubs`, sempre el mateix.
+
+    `torneig_participants.club_text` és el que va escriure el PDF o el web de
+    cada campionat («S.B.FOMENT MOLINS», «C.B. BORGES», «C.B.PUNT D’ATAC») i la
+    fitxa agrupava els trams de club per cadena exacta: un mateix club en deu
+    grafies eren deu trams. Aquí es passa pel mateix resolutor que la resta
+    (`clubs` + `club_aliases`, i `clubs.ALIES` si l'àlies encara no és a la base).
+
+    Només canvia com s'escriu: el que no es resol es torna tal com ve, perquè
+    val més una grafia sense unificar que atribuir-lo a un club que no toca.
+    """
+    if not text or not text.strip():
+        return text
+    if cache is not None and text in cache:
+        return cache[text]
+    from fcbillar.clubs import canonic, normalitza
+
+    if normalitza(text) in _CLUBS_SENSE_UNIFICAR or _casa_amb_mes_d_un_club(repo, text):
+        if cache is not None:
+            cache[text] = text
+        return text
+    cid = repo.resolve_club_id_by_nom(text)
+    if cid is None:
+        cid = repo.resolve_club_id_by_nom(canonic(text))
+    if cid is None:
+        # El resolutor no treu el guionet: «DANY'ELLS C.B.» i «DANY-ELLS C.B.».
+        # Només si en casa un i només un, que és el mateix nom escrit amb altres signes.
+        iguals = [
+            f[0]
+            for f in repo.conn.execute("SELECT id, nom FROM clubs").fetchall()
+            if normalitza(f[1]) == normalitza(text)
+        ]
+        cid = iguals[0] if len(iguals) == 1 else None
+    nom = text
+    if cid is not None:
+        fila = repo.conn.execute("SELECT nom FROM clubs WHERE id = ?", (cid,)).fetchone()
+        if fila and fila[0]:
+            nom = fila[0]
+    if cache is not None:
+        cache[text] = nom
+    return nom
+
+
 def publish_player_clubs(
     db_path: Path | None = None, on_progress: Progress | None = None
 ) -> dict[str, int]:
@@ -5894,9 +5972,15 @@ def publish_player_clubs(
         )
     final = {c: bestof[_smart(inter[c])] for c in allc}
 
+    from fcbillar.db.repository import Repository
+
+    conn_clubs = sqlite3.connect(str(db_path))
+    repo = Repository(conn_clubs)
+    cache_clubs: dict = {}
     for r in rows:
         mc = canon.get(_club_key(r["club"]), _clean_club(r["club"]))
-        r["club"] = final.get(mc, _resolve(mc))
+        r["club"] = _club_publicat(repo, final.get(mc, _resolve(mc)), cache_clubs)
+    conn_clubs.close()
 
     # Filtra els "no club" (Cap / Independent / buit) que vinguin de les altres fonts.
     rows = [r for r in rows if (r["club"] or "").strip().upper() not in _noclub]
