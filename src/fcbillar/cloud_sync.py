@@ -2203,6 +2203,19 @@ def _retira_sobrants(
     return fora
 
 
+def bd_fresca() -> bool:
+    """Si la publicació surt de la BD fresca del Release (`reingest-nologin`).
+
+    Les retirades que esborren el que la BD no porta només són segures des
+    d'aquesta BD: des d'una de local vella, el que el núvol té de més nou «sobra»
+    i s'esborraria. El workflow posa `FCBILLAR_BD_FRESCA=1`; des del PC no hi és, i
+    aquestes retirades no s'executen.
+    """
+    import os
+
+    return os.environ.get("FCBILLAR_BD_FRESCA") == "1"
+
+
 def _retira_el_que_no_es_publica(
     sb,
     taula: str,
@@ -2233,6 +2246,9 @@ def _retira_el_que_no_es_publica(
     la reingesta, i la retirada se les hauria endut. La guarda del 10% no ho
     atura si la BD vella només difereix en unes poques files.
     """
+    if not bd_fresca():
+        prog("info", f"{taula}: no és la BD del Release (FCBILLAR_BD_FRESCA), no retiro res")
+        return 0
     if not vius:
         prog("warn", f"{taula}: res publicat, no en retiro cap fila del núvol")
         return 0
@@ -2778,16 +2794,31 @@ def _prune_orphan_opens(sb, local_ids: set[int], prog: Progress) -> int:
                 .order("ordre")
             )
         )
-        orfes_partides = sorted(
-            {r["open_id"] for r in partides if r["open_id"] not in local_ids} | set(ghosts)
-        )
-        if len(orfes_partides) > marge:
+        if len(ghosts) > marge:
             prog(
                 "warn",
-                f"opens: {len(orfes_partides)} open_id del núvol no són a la BD local; "
+                f"opens: {len(ghosts)} opens del núvol no són a la BD local; "
                 "massa per retirar-los sense mirar: NO s'ha retirat res.",
             )
             return 0
+        # Les partides orfes tenen la seva pròpia guarda, sobre els open_id que hi
+        # ha a `open_partides`: amb la dels opens locals (10% de 397 = 39), les 42
+        # orfes que hi havia el desembre de 2026 no s'haurien esborrat mai. I només
+        # des de la BD del Release: des d'una de local vella, els opens nous del
+        # núvol semblarien orfes.
+        amb_partides = {r["open_id"] for r in partides}
+        orfes = {o for o in amb_partides if o not in local_ids} - set(ghosts)
+        if orfes and not bd_fresca():
+            prog("info", "open_partides: no és la BD del Release, no en retiro les orfes")
+            orfes = set()
+        if len(orfes) > max(60, len(amb_partides) // 4):
+            prog(
+                "warn",
+                f"open_partides: {len(orfes)} open_id orfes; massa per retirar-los sense "
+                "mirar: NO s'ha retirat cap partida orfa.",
+            )
+            orfes = set()
+        orfes_partides = sorted(orfes | set(ghosts))
         if not orfes_partides:
             return 0
         # Primer les classificacions (referencien l'open), després l'open.

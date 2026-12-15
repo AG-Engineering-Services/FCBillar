@@ -99,6 +99,9 @@ jobs:
       contents: write          # per pujar/baixar assets del release fcb-state
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Publica des de la BD del Release: les retirades que esborren el que la BD
+      # no porta només s'executen amb això (`cloud_sync.bd_fresca`).
+      FCBILLAR_BD_FRESCA: "1"
       NEON_DATA_API_URL: ${{ secrets.NEON_DATA_API_URL }}
       NEON_C3B_DATA_API_URL: ${{ secrets.NEON_C3B_DATA_API_URL }}
       NEON_SERVICE_ROLE_TOKEN: ${{ secrets.NEON_SERVICE_ROLE_TOKEN }}

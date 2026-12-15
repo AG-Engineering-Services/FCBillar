@@ -8,6 +8,8 @@ n'hi havia 2.286 files de 42 opens que ja no existien.
 
 from __future__ import annotations
 
+import pytest
+
 from fcbillar import cloud_sync
 from tests.test_publish_lliga_retirada import ClientFals, TaulaFalsa
 
@@ -25,6 +27,12 @@ class _Client(ClientFals):
 
 def _prog(*_a):
     return None
+
+
+@pytest.fixture(autouse=True)
+def _bd_fresca(monkeypatch) -> None:
+    """Aquests tests fan de `reingest-nologin`, que publica des de la BD del Release."""
+    monkeypatch.setenv("FCBILLAR_BD_FRESCA", "1")
 
 
 def test_retira_el_que_ja_no_es_publica_nomes_de_la_seva_lliga() -> None:
@@ -88,7 +96,39 @@ def test_podar_opens_no_retira_res_sense_opens_locals() -> None:
 def test_podar_opens_no_retira_res_si_sobra_massa() -> None:
     m = {
         "opens": [],
-        "open_partides": [{"open_id": i, "fase_id": 1, "ordre": 1} for i in range(50)],
+        "open_partides": [{"open_id": i, "fase_id": 1, "ordre": 1} for i in range(100)],
     }
     assert cloud_sync._prune_orphan_opens(_Client(m), {1000}, _prog) == 0
-    assert len(m["open_partides"]) == 50
+    assert len(m["open_partides"]) == 100
+
+
+def test_les_42_orfes_del_desembre_s_esborren_amb_397_opens_locals() -> None:
+    """Amb la guarda dels opens locals (39) no s'haurien esborrat mai."""
+    locals_ = set(range(397))
+    m = {
+        "opens": [{"open_id": i} for i in locals_],
+        "open_classifications": [],
+        "open_partides": [
+            {"open_id": i, "fase_id": 1, "ordre": 1}
+            for i in list(locals_) + list(range(3241, 3283))
+        ],
+    }
+    assert cloud_sync._prune_orphan_opens(_Client(m), locals_, _prog) == 42
+    assert {f["open_id"] for f in m["open_partides"]} == locals_
+
+
+def test_des_d_una_bd_que_no_es_la_del_release_no_es_retira_res(monkeypatch) -> None:
+    monkeypatch.delenv("FCBILLAR_BD_FRESCA")
+    m = {"t": [{"k": 1}, {"k": 2}]}
+    assert cloud_sync._retira_el_que_no_es_publica(_Client(m), "t", ("k",), {(1,)}, _prog) == 0
+    assert len(m["t"]) == 2
+    m = {
+        "opens": [{"open_id": 1}],
+        "open_classifications": [],
+        "open_partides": [
+            {"open_id": 1, "fase_id": 1, "ordre": 1},
+            {"open_id": 9, "fase_id": 1, "ordre": 1},
+        ],
+    }
+    assert cloud_sync._prune_orphan_opens(_Client(m), {1}, _prog) == 0
+    assert len(m["open_partides"]) == 2
