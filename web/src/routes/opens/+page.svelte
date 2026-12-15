@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
-	import { db, tipusOf, isDecided, type Open, type OpenLiveRow } from '$lib/db';
+	import { db, tipusOf, visibles, isDecided, type Open, type OpenLiveRow } from '$lib/db';
 	import { ADMIN_EMAIL, esAdminLocal, marcaAdmin } from '$lib/admin';
 	import AvisError from '$lib/components/AvisError.svelte';
 	import ClubsOpens from '$lib/components/ClubsOpens.svelte';
@@ -347,7 +347,7 @@
 		try {
 			const { data, error: e } = await db.from('opens').select('*').order('nom');
 			if (e) throw e;
-			opens = (data ?? []) as Open[];
+			opens = visibles((data ?? []) as Open[]);
 			// open_ranking pot superar el límit de 1000 files: paginem. L'ordre ha
 			// de ser total: només amb la ronda, dues pàgines es trepitjaven (files
 			// repetides i d'altres perdudes, i la ronda deixava de pintar-se).

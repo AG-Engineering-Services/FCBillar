@@ -13,7 +13,8 @@
 		palmaresDelJugador,
 		type PalmaresRow,
 		umbDelJugador,
-		tipusOf
+		tipusOf,
+		esCategoriaNoPublicada
 	} from '$lib/db';
 	import { agrupaUmb, resultatUmb, type UmbProva } from '$lib/internacional';
 	import {
@@ -592,6 +593,7 @@
 				: { data: [] };
 			const openById = new Map((podiumOpens ?? []).map((x) => [x.open_id, x]));
 			palmares = (podiums ?? [])
+				.filter((p) => !esCategoriaNoPublicada(openById.get(p.open_id) ?? { nom: '' }))
 				.map((p) => {
 					const o = openById.get(p.open_id);
 					const rawNom = o?.nom.trim() ?? '';
