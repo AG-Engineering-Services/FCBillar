@@ -12,7 +12,7 @@
 ## Per a què és la web
 
 S'hi ve a mirar com va un jugador o una competició: comparar files, seguir una
-partida mentre es juga i trobar el C.B. Banyoles enmig d'una classificació. Ja
+partida mentre es juga i trobar els jugadors que segueixes enmig d'una classificació. Ja
 no és només la Federació Catalana: hi ha la RFEB, la UMB, Kozoom, el palmarès
 del club i els sistemes. Per això el nom no porta cap federació.
 
