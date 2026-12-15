@@ -23,7 +23,7 @@ export function deMissatge(
 ): AvisRebut {
 	return {
 		id: `${rebut}-${Math.random().toString(36).slice(2, 8)}`,
-		titol: dades.title || 'FCBillar',
+		titol: dades.title || 'Resultats Billar',
 		linies: (dades.body || '').split('\n').filter((l) => l.trim() !== ''),
 		url: dades.url || '/',
 		rebut

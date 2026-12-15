@@ -907,7 +907,7 @@ def avisa_prova(sb, prog: Progress, clau_privada: str | None = None) -> dict[str
         prog("warn", "avisos: cap dispositiu subscrit amb algun tipus marcat")
         return compte
     missatge = {
-        "title": "FCBillar · prova",
+        "title": "Resultats Billar · prova",
         "body": "Si veus això, els avisos de resultats arriben a aquest dispositiu.",
         "url": "/",
         "tag": None,

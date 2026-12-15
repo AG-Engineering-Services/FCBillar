@@ -189,9 +189,17 @@
 		return n ? (ent ? car / ent : 0) : null;
 	}
 	const modMitjanes = $derived(modalitats.map((m) => ({ mod: m, vals: sel.map((s) => modMitjana(s, m)) })));
+
+	// Pestanya subratllada, com a la resta de la web. Res de píndoles.
+	const pestanya = (actiu: boolean) =>
+		`-mb-px min-h-11 shrink-0 whitespace-nowrap border-b-2 px-2.5 text-sm ${
+			actiu
+				? 'border-sky-600 font-semibold text-slate-900 dark:border-sky-400 dark:text-slate-100'
+				: 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
+		}`;
 </script>
 
-<h1 class="mb-3 text-lg font-bold">Comparador de jugadors</h1>
+<h1 class="fcb-titol mb-3 text-2xl font-bold leading-tight">Comparador de jugadors</h1>
 
 {#if error}
 	<AvisError missatge="No s'ha pogut carregar la llista de jugadors." detall={error} onretry={() => location.reload()} />
@@ -233,12 +241,12 @@
 	<!-- Mitjana de joc per modalitat (cadascuna per separat) -->
 	{#if modMitjanes.length}
 		<div class="mb-4 overflow-hidden rounded-xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800">
-			<div class="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-2xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+			<div class="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 px-3 py-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
 				Mitjana de joc per modalitat
 			</div>
 			{#each modMitjanes as row}
 				<div class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 px-3 py-2 last:border-0">
-					<span class="w-24 shrink-0 text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">{MODNOM[row.mod] ?? row.mod}</span>
+					<span class="w-24 shrink-0 text-xs text-slate-500 dark:text-slate-400">{MODNOM[row.mod] ?? row.mod}</span>
 					{#each row.vals as v, i}
 						<span class="flex-1 text-center font-mono text-sm font-bold tabular-nums" style:color={sel[i].color}>{v != null ? v.toFixed(3) : '—'}</span>
 					{/each}
@@ -249,15 +257,9 @@
 
 	<!-- Selector de modalitat per als KPIs detallats -->
 	{#if modalitats.length > 1}
-		<div class="mb-2 flex flex-wrap gap-1">
+		<div class="mb-2 flex overflow-x-auto overflow-y-hidden border-b border-slate-300 dark:border-slate-700">
 			{#each modalitats as m}
-				<button
-					type="button"
-					onclick={() => (selMod = m)}
-					aria-pressed={selMod === m}
-					class="min-h-11 rounded-sm px-2.5 py-1 text-xs font-medium {selMod === m
-						? 'bg-sky-600 text-white dark:bg-sky-500 dark:text-slate-900'
-						: 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'}">{MODNOM[m] ?? m}</button>
+				<button type="button" onclick={() => (selMod = m)} aria-pressed={selMod === m} class={pestanya(selMod === m)}>{MODNOM[m] ?? m}</button>
 			{/each}
 		</div>
 	{/if}
@@ -266,7 +268,7 @@
 	<div class="mb-4 overflow-hidden rounded-xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800">
 		{#each [['Posició rànquing', curPos.map((p) => (p != null ? '#' + p : '—'))], ['Mitjana rànquing', curMit.map((m) => (m != null ? m.toFixed(3) : '—'))], ['Partides', kpis.map((k) => k.n)], ['Sèrie màx', kpis.map((k) => k.sm)], ['% victòries', kpis.map((k) => k.pct + '%')]] as [label, vals]}
 			<div class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 px-3 py-2 last:border-0">
-				<span class="w-24 shrink-0 text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</span>
+				<span class="w-24 shrink-0 text-xs text-slate-500 dark:text-slate-400">{label}</span>
 				{#each vals as v, i}
 					<span class="flex-1 text-center font-mono text-sm font-bold tabular-nums" style:color={sel[i].color}>{v}</span>
 				{/each}
@@ -277,7 +279,7 @@
 	<!-- Cara a cara directe -->
 	{#if h2h.length}
 		<div class="mb-4 rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
-			<div class="mb-2 text-2xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Cara a cara directe</div>
+			<div class="mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">Cara a cara directe</div>
 			{#each h2h as m}
 				<div class="flex items-center justify-between gap-2 py-1 text-sm">
 					<span class="min-w-0 flex-1 truncate text-right">{m.a}</span>
@@ -292,8 +294,8 @@
 	{#if hasChart}
 		<div class="rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
 			<div class="mb-1 flex items-end justify-between">
-				<span class="text-2xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Evolució mitjana rànquing · {MODNOM[selMod] ?? selMod}</span>
-				<span class="text-2xs tabular-nums text-slate-500 dark:text-slate-400">{mitRange[1].toFixed(2)} ↕ {mitRange[0].toFixed(2)}</span>
+				<span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Evolució mitjana rànquing · {MODNOM[selMod] ?? selMod}</span>
+				<span class="text-xs tabular-nums text-slate-500 dark:text-slate-400">{mitRange[1].toFixed(2)} ↕ {mitRange[0].toFixed(2)}</span>
 			</div>
 			<svg viewBox="0 0 {VBW} {VBH}" preserveAspectRatio="none" class="h-28 w-full">
 				{#each [0, 0.25, 0.5, 0.75, 1] as f}

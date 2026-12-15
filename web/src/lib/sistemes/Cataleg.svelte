@@ -113,7 +113,7 @@
 </script>
 
 <div class="mb-4">
-	<h1 class="text-xl font-bold md:text-2xl">Sistemes Coreans</h1>
+	<h1 class="fcb-titol text-2xl font-bold leading-tight">Sistemes coreans</h1>
 	<p class="text-sm text-slate-500 dark:text-slate-400">
 		Sistemes i patrons de billar a tres bandes de canals coreans de YouTube, ordenats de la base
 		als sistemes de càlcul i, dins de cada grup, de més fàcil a més difícil. Obre'n un per llegir-ne
@@ -125,15 +125,16 @@
 	<Explora />
 {/if}
 
-<div class="mb-3 flex flex-wrap items-center gap-2">
+<div class="mb-3 flex overflow-x-auto overflow-y-hidden border-b border-slate-300 dark:border-slate-700">
 	{#each ESTATS as e (e.valor)}
 		<a
 			href={e.valor === 'tots' ? '?' : `?estat=${e.valor}`}
 			data-sveltekit-replacestate
 			data-sveltekit-noscroll
-			class="rounded-sm border px-3 py-1 text-sm {estat === e.valor
-				? 'border-sky-600 text-sky-700 dark:border-sky-400 dark:text-sky-300'
-				: 'border-slate-200 text-slate-500 hover:text-slate-800 dark:border-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}"
+			aria-current={estat === e.valor ? 'page' : undefined}
+			class="-mb-px flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-2.5 text-sm {estat === e.valor
+				? 'border-sky-600 font-semibold text-slate-900 dark:border-sky-400 dark:text-slate-100'
+				: 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'}"
 			>{e.label}</a
 		>
 	{/each}
@@ -165,8 +166,8 @@
 
 {#each grups as g (g.cat)}
 	<section class="mb-6">
-		<h2 class="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-			{g.cat} <span class="font-normal">· {g.items.length}</span>
+		<h2 class="mb-2 text-lg font-bold">
+			{g.cat} <span class="text-sm font-normal text-slate-500 dark:text-slate-400">{g.items.length}</span>
 		</h2>
 		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
 			{#each g.items as s (s.id)}
@@ -197,8 +198,8 @@
 						{/if}
 						<a
 							href={detall(s.id)}
-							class="mt-1 inline-block text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
-							>{s.explicacio ? 'Llegeix l’explicació →' : 'Mira el detall →'}</a
+							class="mt-1 inline-block text-xs font-semibold text-sky-700 hover:underline dark:text-sky-300"
+							>{s.explicacio ? 'Llegeix l’explicació' : 'Mira el detall'}</a
 						>
 						{#if esAdmin}
 							<div class="mt-2 flex gap-2 border-t border-slate-100 pt-2 dark:border-slate-800">

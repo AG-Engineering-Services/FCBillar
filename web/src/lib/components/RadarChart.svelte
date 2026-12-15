@@ -222,7 +222,7 @@
 			{/if}
 		</div>
 		{#if onselect}
-			<p class="mt-1 text-2xs text-slate-500 dark:text-slate-400 print:hidden">Toca una branca per veure'n les partides.</p>
+			<p class="mt-1 text-xs text-slate-500 dark:text-slate-400 print:hidden">Toca una branca per veure'n les partides.</p>
 		{/if}
 	</div>
 {/if}

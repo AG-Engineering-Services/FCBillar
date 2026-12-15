@@ -1421,7 +1421,7 @@
 {:else}
 	<div class="mb-3 flex items-start justify-between gap-3">
 		<div class="min-w-0">
-			<h1 class="text-lg font-bold leading-tight">{nom}</h1>
+			<h1 class="fcb-titol text-2xl font-bold leading-tight">{nom}</h1>
 			{#if club}
 				{#if kiosk}<span class="text-sm text-slate-500 dark:text-slate-400">{club}</span>
 				{:else}<a href="/club/{clubId}" class="text-sm text-slate-500 dark:text-slate-400 active:underline">{club}</a>{/if}
@@ -1448,7 +1448,7 @@
 						? 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 ring-1 ring-slate-300 dark:ring-slate-600'
 						: 'bg-sky-600 text-white dark:bg-sky-500 dark:text-slate-900'}"
 				>
-					{$follows.includes(fcbId) ? '★ Seguint' : '☆ Seguir'}
+					{$follows.includes(fcbId) ? 'Seguint' : 'Seguir'}
 				</button>
 			{/if}
 		</div>
@@ -1488,15 +1488,15 @@
 	{/if}
 
 	{#if ambits.length > 1}
-		<div class="mb-3 grid {ambits.length === 3 ? 'grid-cols-3' : 'grid-cols-2'} overflow-hidden rounded-lg ring-1 ring-slate-300 dark:ring-slate-700 print:hidden" role="group" aria-label="Competicions">
+		<div class="mb-3 flex gap-1 border-b border-slate-300 dark:border-slate-700 print:hidden" role="group" aria-label="Competicions">
 			{#each ambits as [k, etiq] (k)}
 				<button
 					type="button"
 					onclick={() => (ambit = k)}
 					aria-pressed={ambit === k}
-					class="min-h-11 text-sm font-semibold {ambit === k
-						? 'bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900'
-						: 'bg-white text-slate-600 dark:bg-slate-900 dark:text-slate-300'}"
+					class="-mb-px min-h-11 border-b-2 px-2.5 text-sm {ambit === k
+						? 'border-sky-600 font-semibold text-slate-900 dark:border-sky-400 dark:text-slate-100'
+						: 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'}"
 				>{etiq}</button>
 			{/each}
 		</div>
@@ -1559,7 +1559,7 @@
 				{@render targetesIndicadors(kpi, seasonKpi, prevSeasonKpi.n ? prevSeasonKpi : null, true)}
 			{/if}
 			{#if serieFilter}
-				<p class="mb-2 px-1 text-[11px] text-blue-600 dark:text-blue-400">Partides amb la sèrie màxima ({kpi.sm}). Torna a tocar «Sèrie màx» per desfer.</p>
+				<p class="mb-2 px-1 text-xs text-blue-600 dark:text-blue-400">Partides amb la sèrie màxima ({kpi.sm}). Torna a tocar «Sèrie màx» per desfer.</p>
 			{/if}
 
 		{#if !veuEspanya && !veuInternacional && currentPos != null}
@@ -1567,39 +1567,39 @@
 				<!-- La finestra no és 15 a totes les modalitats (tres bandes 15, la resta
 				     10) i els no definitius en tenen menys: el nombre surt de les
 				     partides realment marcades. -->
-				<div class="mb-2 text-2xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Rànquing actual{currentIds.size ? ` · ${currentIds.size} ${currentIds.size === 1 ? 'partida' : 'partides'}` : ''}</div>
+				<div class="mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">Rànquing actual{currentIds.size ? ` · ${currentIds.size} ${currentIds.size === 1 ? 'partida' : 'partides'}` : ''}</div>
 				<div class="grid grid-cols-3 gap-2">
 					<div class="text-center">
 						<div class="font-mono text-base font-bold tabular-nums">#{currentPos}</div>
-						<div class="text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">posició</div>
+						<div class="text-xs text-slate-500 dark:text-slate-400">Posició</div>
 					</div>
 					<div class="text-center">
 						<div class="font-mono text-base font-bold tabular-nums">{lastMitjana != null ? lastMitjana.toFixed(3) : '—'}</div>
-						<div class="text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">mitjana</div>
+						<div class="text-xs text-slate-500 dark:text-slate-400">Mitjana</div>
 					</div>
 					<div class="text-center">
 						<div class="font-mono text-base font-bold tabular-nums">{currentRank15.sm || '—'}</div>
-						<div class="text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">S.M.</div>
+						<div class="text-xs text-slate-500 dark:text-slate-400">S.M.</div>
 					</div>
 					<div class="text-center">
 						<div class="font-mono text-base font-bold tabular-nums text-slate-900 dark:text-slate-100">#{bestPos ?? '—'}</div>
-						<div class="text-2xs uppercase leading-tight tracking-wide text-slate-500 dark:text-slate-400">millor pos. rànquing</div>
+						<div class="text-xs leading-tight text-slate-500 dark:text-slate-400">Millor pos. rànquing</div>
 					</div>
 					<div class="text-center">
 						<div class="font-mono text-base font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{bestMitjana != null ? bestMitjana.toFixed(3) : '—'}</div>
-						<div class="text-2xs uppercase leading-tight tracking-wide text-slate-500 dark:text-slate-400">millor mitjana rànquing</div>
+						<div class="text-xs leading-tight text-slate-500 dark:text-slate-400">Millor mitjana rànquing</div>
 					</div>
 					<div class="text-center">
 						<div class="font-mono text-base font-bold tabular-nums {rank15.hasChanges && lastMitjana != null && rank15.mitjana != null && rank15.mitjana > lastMitjana ? 'text-emerald-600 dark:text-emerald-400' : rank15.hasChanges && lastMitjana != null && rank15.mitjana != null && rank15.mitjana < lastMitjana ? 'text-red-500 dark:text-red-400' : ''}">{rank15.mitjana != null ? rank15.mitjana.toFixed(3) : '—'}</div>
-						<div class="text-2xs uppercase leading-tight tracking-wide text-slate-500 dark:text-slate-400">mitjana proper rànq.</div>
+						<div class="text-xs leading-tight text-slate-500 dark:text-slate-400">Mitjana proper rànq.</div>
 						{#if rank15.hasChanges && rank15.posicio != null}
 							{@const dp = (currentPos ?? 0) - rank15.posicio}
-							<div class="mt-0.5 text-[11px] font-bold tabular-nums {dp > 0 ? 'text-emerald-600 dark:text-emerald-400' : dp < 0 ? 'text-red-500 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}">#{rank15.posicio}{dp > 0 ? ` ▲${dp}` : dp < 0 ? ` ▼${-dp}` : ''}</div>
+							<div class="mt-0.5 text-xs font-bold tabular-nums {dp > 0 ? 'text-emerald-600 dark:text-emerald-400' : dp < 0 ? 'text-red-500 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}">#{rank15.posicio}{dp > 0 ? ` ▲${dp}` : dp < 0 ? ` ▼${-dp}` : ''}</div>
 						{/if}
 					</div>
 				</div>
 				{#if seasonStartRank?.posicio != null || clubRank}
-					<div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 px-1 text-[11px] text-slate-500 dark:text-slate-400">
+					<div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 px-1 text-xs text-slate-500 dark:text-slate-400">
 						{#if seasonStartRank?.posicio != null}
 							{@const dsp = seasonStartRank.posicio - (currentPos ?? seasonStartRank.posicio)}
 							<span>Inici temporada <span class="font-mono font-bold text-slate-700 dark:text-slate-200">#{seasonStartRank.posicio}</span>{#if dsp !== 0}<span class="font-bold {dsp > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}"> {dsp > 0 ? `▲${dsp}` : `▼${-dsp}`}</span>{/if}</span>
@@ -1609,7 +1609,7 @@
 						{/if}
 					</div>
 				{/if}
-				<div class="mt-2 space-y-1 rounded-lg bg-slate-50 dark:bg-slate-800/50 px-2 py-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+				<div class="mt-2 space-y-1 rounded-lg bg-slate-50 dark:bg-slate-800/50 px-2 py-1.5 text-xs text-slate-500 dark:text-slate-400">
 					<p>
 						<span class="font-semibold text-slate-700 dark:text-slate-200">Actual:</span>
 						{currentRank15.won} G · {currentRank15.lost} P{currentRank15.tie ? ` · ${currentRank15.tie} E` : ''}
@@ -1631,11 +1631,11 @@
 
 		{#if compBuckets.length}
 			<div class="mb-4 space-y-1.5 rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
-				<div class="text-2xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Efectivitat per competició</div>
+				<div class="text-xs font-semibold text-slate-500 dark:text-slate-400">Efectivitat per competició</div>
 				{#each compBuckets as c}
 					<div class="flex items-center gap-2 text-sm">
 						<span class="shrink-0 text-slate-600 dark:text-slate-300">{c.tipus}</span>
-						<span class="min-w-0 flex-1 text-right font-mono text-[11px] tabular-nums">
+						<span class="min-w-0 flex-1 text-right font-mono text-xs tabular-nums">
 							<span class="text-emerald-600 dark:text-emerald-400">{c.w}</span><span class="text-slate-500 dark:text-slate-400">-</span><span class="text-amber-600 dark:text-amber-400">{c.e}</span><span class="text-slate-500 dark:text-slate-400">-</span><span class="text-red-500 dark:text-red-400">{c.l}</span>
 						</span>
 						<span class="w-11 shrink-0 text-right font-mono font-bold tabular-nums">{c.pct}%</span>
@@ -1646,23 +1646,23 @@
 
 		{#if !veuEspanya && !veuInternacional && openRank.length}
 			<div class="mb-4 rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
-				<div class="mb-2 text-2xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Rànquing d'Opens 3 Bandes</div>
+				<div class="mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">Rànquing d'Opens 3 Bandes</div>
 				<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
 					<div class="text-center">
 						<div class="font-mono text-lg font-bold tabular-nums">#{openCur?.posicio ?? '—'}</div>
-						<div class="text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">posició actual</div>
+						<div class="text-xs text-slate-500 dark:text-slate-400">Posició actual</div>
 					</div>
 					<div class="text-center">
 						<div class="font-mono text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">#{openBest ?? '—'}</div>
-						<div class="text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">millor posició</div>
+						<div class="text-xs text-slate-500 dark:text-slate-400">Millor posició</div>
 					</div>
 					<div class="text-center">
 						<div class="font-mono text-lg font-bold tabular-nums text-slate-900 dark:text-slate-100">#{openBestResult ?? '—'}</div>
-						<div class="text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">millor en un open</div>
+						<div class="text-xs text-slate-500 dark:text-slate-400">Millor en un open</div>
 					</div>
 					<div class="text-center">
 						<div class="font-mono text-lg font-bold tabular-nums">{openCur?.punts ?? '—'}</div>
-						<div class="text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">punts</div>
+						<div class="text-xs text-slate-500 dark:text-slate-400">Punts</div>
 					</div>
 				</div>
 			</div>
@@ -1670,25 +1670,25 @@
 
 		{#if !veuEspanya && !veuInternacional && openRankFem.length}
 			<div class="mb-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 p-3 ring-1 ring-rose-200 dark:ring-rose-900/50">
-				<div class="mb-2 text-2xs font-bold uppercase tracking-wide text-rose-400 dark:text-rose-400">
+				<div class="mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
 					Rànquing Circuit Català Tres Bandes Femení
 				</div>
 				<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
 					<div class="text-center">
 						<div class="font-mono text-lg font-bold tabular-nums">#{openFemCur?.posicio ?? '—'}</div>
-						<div class="text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">posició actual</div>
+						<div class="text-xs text-slate-500 dark:text-slate-400">Posició actual</div>
 					</div>
 					<div class="text-center">
 						<div class="font-mono text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">#{openFemBest ?? '—'}</div>
-						<div class="text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">millor posició</div>
+						<div class="text-xs text-slate-500 dark:text-slate-400">Millor posició</div>
 					</div>
 					<div class="text-center">
 						<div class="font-mono text-lg font-bold tabular-nums text-slate-900 dark:text-slate-100">#{openFemBestResult ?? '—'}</div>
-						<div class="text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">millor en una prova</div>
+						<div class="text-xs text-slate-500 dark:text-slate-400">Millor en una prova</div>
 					</div>
 					<div class="text-center">
 						<div class="font-mono text-lg font-bold tabular-nums">{openFemCur?.punts ?? '—'}</div>
-						<div class="text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">punts</div>
+						<div class="text-xs text-slate-500 dark:text-slate-400">Punts</div>
 					</div>
 				</div>
 			</div>
@@ -1698,7 +1698,7 @@
 			{@const grups = veuEspanya ? medallesEsp : medallesInt}
 			{@const total = grups.reduce((n, g) => n + g.entries.length, 0)}
 			<div class="mb-4 rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
-				<div class="mb-2 text-2xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+				<div class="mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
 					Palmarès individual · {veuEspanya ? 'Espanya' : 'Internacional'} · {total}
 				</div>
 				{#if total > LLINDAR_RESUM}
@@ -1718,10 +1718,10 @@
 		{#if !veuEspanya && !veuInternacional && palmaresCat.length}
 			{@const total = palmaresCat.reduce((n, g) => n + g.entries.length, 0)}
 			<div class="mb-4 rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
-				<div class="mb-2 text-2xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Palmarès individual · {total}</div>
+				<div class="mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">Palmarès individual · {total}</div>
 				<table class="w-full text-sm">
 					<thead>
-						<tr class="text-2xs text-slate-500 dark:text-slate-400">
+						<tr class="text-xs text-slate-500 dark:text-slate-400">
 							<th scope="col" class="py-1 text-left font-medium"><span class="sr-only">Competició</span></th>
 							<th scope="col" class="w-12 text-right font-medium">1r</th>
 							<th scope="col" class="w-12 text-right font-medium">2n</th>
@@ -1760,20 +1760,20 @@
 				<div class="space-y-3">
 					{#each palmaresCat as season (season.temporada)}
 						<div>
-							<div class="mb-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">{season.temporada}</div>
+							<div class="mb-1 text-xs font-semibold text-slate-500 dark:text-slate-400">{season.temporada}</div>
 							<ul class="space-y-1">
 								{#each season.entries as p}
 									<li class="flex items-center gap-2 rounded-lg px-1.5 py-1 text-sm {p.tipus === 'campionat' ? 'bg-blue-50 dark:bg-blue-950/40 ring-1 ring-blue-100 dark:ring-blue-900/50' : ''}">
 										<span class="w-6 shrink-0 text-center font-mono font-bold {p.posicio <= 3 ? 'text-slate-900 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400'}">{ordinal(p.posicio)}</span>
 										<div class="min-w-0 flex-1">
 											<div class="mb-0.5 flex items-center gap-1.5">
-												<span class="shrink-0 rounded px-1 py-0.5 text-2xs font-bold uppercase tracking-wide {p.tipus === 'campionat' ? 'bg-blue-600 text-white' : p.tipus === 'open' ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'}">{p.tipus === 'campionat' ? 'Camp. Catalunya' : p.tipus === 'open' ? 'Open' : 'Torneig oficial'}</span>
+												<span class="shrink-0 text-xs font-semibold {p.tipus === 'campionat' ? 'text-blue-700 dark:text-blue-300' : 'text-slate-500 dark:text-slate-400'}">{p.tipus === 'campionat' ? 'Camp. Catalunya' : p.tipus === 'open' ? 'Open' : 'Torneig oficial'}</span>
 												{#if kiosk || p.ruta == null}<span class="min-w-0 truncate font-medium">{titolPalmares(p)}</span>
 												{:else}<a href={p.ruta} class="min-w-0 truncate font-medium active:underline">{titolPalmares(p)}</a>{/if}
 											</div>
-											{#if p.categoria}<div class="truncate text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Categoria · {p.categoria}</div>{/if}
+											{#if p.categoria}<div class="truncate text-xs text-slate-500 dark:text-slate-400">Categoria · {p.categoria}</div>{/if}
 										</div>
-										{#if p.club}<span class="max-w-24 shrink-0 truncate text-2xs text-slate-500 dark:text-slate-400">{p.club}</span>{/if}
+										{#if p.club}<span class="max-w-24 shrink-0 truncate text-xs text-slate-500 dark:text-slate-400">{p.club}</span>{/if}
 									</li>
 								{/each}
 							</ul>
@@ -1784,7 +1784,7 @@
 
 		{#if h2h.played.length || h2h.won.length || h2h.lost.length}
 			<div class="mb-4 space-y-2 rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
-				<div class="text-2xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Rivals destacats (històric)</div>
+				<div class="text-xs font-semibold text-slate-500 dark:text-slate-400">Rivals destacats (històric)</div>
 				{#each [['played', 'Rivals habituals'], ['won', 'Més victòries'], ['lost', 'Més derrotes']] as [k, title]}
 					{@const list = h2h[k as 'played' | 'won' | 'lost']}
 					{#if list.length}
@@ -1794,7 +1794,7 @@
 								{#each list as e}
 									<div class="truncate">
 										{#if kiosk}<span>{e.nom}</span>{:else}<a href="/jugador/{e.id}" class="active:underline">{e.nom}</a>{/if}
-										<span class="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{#if k === 'played'}({e.total} / <span class="text-emerald-600 dark:text-emerald-400">{e.won}</span>-<span class="text-amber-600 dark:text-amber-400">{e.draws}</span>-<span class="text-red-500 dark:text-red-400">{e.lost}</span>){:else if k === 'won'}(<span class="text-emerald-600 dark:text-emerald-400">{e.won}G</span>){:else}(<span class="text-red-500 dark:text-red-400">{e.lost}P</span>){/if}</span>
+										<span class="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">{#if k === 'played'}({e.total} / <span class="text-emerald-600 dark:text-emerald-400">{e.won}</span>-<span class="text-amber-600 dark:text-amber-400">{e.draws}</span>-<span class="text-red-500 dark:text-red-400">{e.lost}</span>){:else if k === 'won'}(<span class="text-emerald-600 dark:text-emerald-400">{e.won}G</span>){:else}(<span class="text-red-500 dark:text-red-400">{e.lost}P</span>){/if}</span>
 									</div>
 								{/each}
 							</div>
@@ -1806,14 +1806,14 @@
 
 		{#if !mitjanesBarrejades && kpi.best != null && bestGames.length}
 			<div class="mb-4 rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
-				<div class="mb-2 text-2xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+				<div class="mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
 					Millor partida{bestGames.length > 1 ? ` · ${bestGames.length}` : ''} · mitjana {kpi.best.toFixed(3)}
 				</div>
 				<div class="divide-y divide-slate-100 dark:divide-slate-800">
 					{#each bestGames as g}
 						<div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 py-1.5 text-sm">
 							<span
-								class="rounded px-1 py-0.5 text-2xs font-semibold {g.won
+								class="rounded px-1 py-0.5 text-xs font-semibold {g.won
 									? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
 									: g.tie
 										? 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
@@ -1825,8 +1825,8 @@
 							{:else}<span class="font-medium">{g.opp}</span>{/if}
 							<span class="font-mono text-slate-500 dark:text-slate-400">{g.myCar}–{g.oppCar} · {g.ent} ent.</span>
 							<span class="font-mono font-bold">{(g.myCar / g.ent).toFixed(3)}</span>
-							{#if g.comp}<span class="text-[11px] text-slate-500 dark:text-slate-400">{g.comp}</span>{/if}
-							<span class="ml-auto text-[11px] text-slate-500 dark:text-slate-400"
+							{#if g.comp}<span class="text-xs text-slate-500 dark:text-slate-400">{g.comp}</span>{/if}
+							<span class="ml-auto text-xs text-slate-500 dark:text-slate-400"
 								>{g.date ? g.date.split('-').reverse().join('/') : ''}</span
 							>
 						</div>
@@ -1839,20 +1839,20 @@
 		{#if !veuEspanya && !veuInternacional && selMod != null && ratingBuckets.some((b) => b.wins + b.losses > 0)}
 			<div class="mb-4 rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
 				<div class="mb-1 flex items-center justify-between">
-					<div class="text-2xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+					<div class="text-xs font-semibold text-slate-500 dark:text-slate-400">
 						Rendiment per nivell d'oponent
 					</div>
-					<div class="inline-flex overflow-hidden rounded-md border border-slate-300 dark:border-slate-700 text-2xs print:hidden">
+					<div class="inline-flex gap-1 border-b border-slate-300 dark:border-slate-700 text-sm print:hidden">
 						<button
 							type="button"
 							aria-pressed={radarMode === 'abs'}
-							class="min-h-11 min-w-11 px-2 py-0.5 {radarMode === 'abs' ? 'bg-sky-600 text-white' : 'text-slate-600 dark:text-slate-300'}"
+							class="-mb-px min-h-11 min-w-11 border-b-2 px-2.5 {radarMode === 'abs' ? 'border-sky-600 font-semibold text-slate-900 dark:border-sky-400 dark:text-slate-100' : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'}"
 							onclick={() => (radarMode = 'abs')}>Absolut</button
 						>
 						<button
 							type="button"
 							aria-pressed={radarMode === 'pct'}
-							class="min-h-11 min-w-11 px-2 py-0.5 {radarMode === 'pct' ? 'bg-sky-600 text-white' : 'text-slate-600 dark:text-slate-300'}"
+							class="-mb-px min-h-11 min-w-11 border-b-2 px-2.5 {radarMode === 'pct' ? 'border-sky-600 font-semibold text-slate-900 dark:border-sky-400 dark:text-slate-100' : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'}"
 							onclick={() => (radarMode = 'pct')}>%</button
 						>
 					</div>
@@ -1864,9 +1864,9 @@
 							<div class="rounded-lg bg-slate-50 dark:bg-slate-800/50 p-2">
 								<div class="flex items-baseline gap-2">
 									<span class="font-mono text-lg font-bold tabular-nums">{ratingIndex}</span>
-									<span class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Índex de rendiment</span>
+									<span class="text-xs font-semibold text-slate-600 dark:text-slate-300">Índex de rendiment</span>
 								</div>
-								<p class="text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+								<p class="text-xs leading-snug text-slate-500 dark:text-slate-400">
 									Com el % de victòries, però cada partida pesa segons el nivell del rival:
 									guanyar als forts compta més. De 0 a 100 (~50 = equilibrat).
 								</p>
@@ -1878,9 +1878,9 @@
 									<span class="font-mono text-lg font-bold tabular-nums"
 										>{ratingCrossover.toFixed(2)}</span
 									>
-									<span class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Nivell de competitivitat</span>
+									<span class="text-xs font-semibold text-slate-600 dark:text-slate-300">Nivell de competitivitat</span>
 								</div>
-								<p class="text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+								<p class="text-xs leading-snug text-slate-500 dark:text-slate-400">
 									Mitjana de rival on comences a perdre més partides de les que guanyes (la taxa
 									de victòries creua el 50%). Ets competitiu fins aquest nivell.
 								</p>
@@ -1899,7 +1899,7 @@
 					<span>posició <span class="font-mono font-bold">#{rankHist[selIdx].posicio ?? '—'}</span></span>
 				</div>
 			{:else}
-				<p class="mb-2 text-center text-[11px] text-slate-500 dark:text-slate-400 print:hidden">Toca un gràfic o mou el lliscador per veure els valors d'un rànquing</p>
+				<p class="mb-2 text-center text-xs text-slate-500 dark:text-slate-400 print:hidden">Toca un gràfic o mou el lliscador per veure els valors d'un rànquing</p>
 			{/if}
 			{#if rankHist.length > 1}
 				<label class="block print:hidden">
@@ -1919,20 +1919,20 @@
 			<div class="mb-4 space-y-3">
 				<div class="rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
 					<div class="mb-2 flex items-end justify-between">
-						<span class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"
+						<span class="text-xs font-semibold text-slate-500 dark:text-slate-400"
 							>Mitjana al rànquing</span>
 						<div class="flex gap-4 text-right">
 							<div>
 								<div class="font-mono text-base font-bold leading-none tabular-nums">
 									{lastMitjana != null ? lastMitjana.toFixed(3) : '—'}
 								</div>
-								<div class="text-2xs text-slate-500 dark:text-slate-400">actual</div>
+								<div class="text-xs text-slate-500 dark:text-slate-400">actual</div>
 							</div>
 							<div>
 								<div class="font-mono text-base font-bold leading-none tabular-nums text-emerald-600 dark:text-emerald-400">
 									{mitjanaChart.hi.toFixed(3)}
 								</div>
-								<div class="text-2xs text-slate-500 dark:text-slate-400">millor</div>
+								<div class="text-xs text-slate-500 dark:text-slate-400">millor</div>
 							</div>
 						</div>
 					</div>
@@ -1957,26 +1957,26 @@
 								<circle cx={mitjanaChart.pts[selIdx].x} cy={mitjanaChart.pts[selIdx].y} r="4" fill={cInk} stroke={cHalo} stroke-width="1.5" />
 							{/if}
 					</svg>
-					<div class="flex justify-between px-0.5 text-2xs tabular-nums text-slate-500 dark:text-slate-400">
+					<div class="flex justify-between px-0.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">
 						{#each xTicks as t}<span>{t.label}</span>{/each}
 					</div>
 				</div>
 				<div class="rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
 					<div class="mb-2 flex items-end justify-between">
-						<span class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"
+						<span class="text-xs font-semibold text-slate-500 dark:text-slate-400"
 							>Posició al rànquing</span>
 						<div class="flex gap-4 text-right">
 							<div>
 								<div class="font-mono text-base font-bold leading-none tabular-nums">
 									#{currentPos ?? '—'}
 								</div>
-								<div class="text-2xs text-slate-500 dark:text-slate-400">actual</div>
+								<div class="text-xs text-slate-500 dark:text-slate-400">actual</div>
 							</div>
 							<div>
 								<div class="font-mono text-base font-bold leading-none tabular-nums text-slate-900 dark:text-slate-100">
 									#{bestPos ?? '—'}
 								</div>
-								<div class="text-2xs text-slate-500 dark:text-slate-400">millor</div>
+								<div class="text-xs text-slate-500 dark:text-slate-400">millor</div>
 							</div>
 						</div>
 					</div>
@@ -2002,10 +2002,10 @@
 									<circle cx={posChart.pts[selIdx].x} cy={posChart.pts[selIdx].y} r="4" fill="#f59e0b" stroke={cHalo} stroke-width="1.5" />
 								{/if}
 						</svg>
-						<div class="flex justify-between px-0.5 text-2xs tabular-nums text-slate-500 dark:text-slate-400">
+						<div class="flex justify-between px-0.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">
 							{#each xTicks as t}<span>{t.label}</span>{/each}
 						</div>
-						<p class="mt-1 text-right text-2xs text-slate-500 dark:text-slate-400">{posChart.n} rànquings · amunt = millor</p>
+						<p class="mt-1 text-right text-xs text-slate-500 dark:text-slate-400">{posChart.n} rànquings · amunt = millor</p>
 					{/if}
 				</div>
 			</div>
@@ -2014,16 +2014,16 @@
 		{#if !mitjanesBarrejades && rollChart && roll15.length}
 			<div class="mb-4 rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
 				<div class="mb-1 flex items-end justify-between">
-					<span class="text-2xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Mitjana mòbil · 15 partides</span>
+					<span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Mitjana mòbil · 15 partides</span>
 					{#if rollSel != null && roll15[rollSel]}
 						<div class="text-right">
 							<div class="font-mono text-base font-bold leading-none tabular-nums text-blue-600 dark:text-blue-400">{roll15[rollSel].avg.toFixed(3)}</div>
-							<div class="text-2xs text-slate-500 dark:text-slate-400">{fmtDate(roll15[rollSel].from)} – {fmtDate(roll15[rollSel].to)}</div>
+							<div class="text-xs text-slate-500 dark:text-slate-400">{fmtDate(roll15[rollSel].from)} – {fmtDate(roll15[rollSel].to)}</div>
 						</div>
 					{/if}
 				</div>
 				{#if rollSel != null && roll15[rollSel]}
-					<div class="mb-1 flex items-center justify-between gap-2 rounded-lg bg-slate-900 dark:bg-slate-700 px-2 py-1 text-[11px] text-white">
+					<div class="mb-1 flex items-center justify-between gap-2 rounded-lg bg-slate-900 dark:bg-slate-700 px-2 py-1 text-xs text-white">
 						<span class="min-w-0 truncate">
 							{#if roll15[rollSel].oppId && !kiosk}<a href="/jugador/{roll15[rollSel].oppId}" class="font-medium active:underline">{roll15[rollSel].opp}</a>{:else}<span class="font-medium">{roll15[rollSel].opp}</span>{/if}
 							<span class="text-slate-300">· {fmtDate(roll15[rollSel].date)}</span>
@@ -2047,13 +2047,13 @@
 						<circle cx={rollChart.gpts[li].x} cy={rollChart.gpts[li].y} r="3.5" fill="#475569" stroke={cHalo} stroke-width="1.5" />
 					{/if}
 				</svg>
-				<div class="flex justify-between px-0.5 text-2xs tabular-nums text-slate-500 dark:text-slate-400">
+				<div class="flex justify-between px-0.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">
 					<span>mín {rollChart.lo.toFixed(3)}</span>
 					<span>màx {rollChart.hi.toFixed(3)}</span>
 				</div>
 				{#if roll15.length > 1}
 					<input type="range" min="0" max={roll15.length - 1} step="1" bind:value={rollSel} aria-label="Partida de la mitjana mòbil" class="ag-range mt-2 print:hidden" />
-					<p class="text-center text-2xs text-slate-500 dark:text-slate-400 print:hidden">punt {(rollSel ?? 0) + 1} de {roll15.length} · finestra {rollStart + 1}–{Math.min(rollStart + WIN, roll15.length)}</p>
+					<p class="text-center text-xs text-slate-500 dark:text-slate-400 print:hidden">punt {(rollSel ?? 0) + 1} de {roll15.length} · finestra {rollStart + 1}–{Math.min(rollStart + WIN, roll15.length)}</p>
 				{/if}
 			</div>
 		{/if}
@@ -2062,17 +2062,17 @@
 			<div class="mb-4 rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
 				<div class="mb-1 flex items-end justify-between">
 					<div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-						<span class="text-2xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Distribució de la mitjana · per partida</span>
+						<span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Distribució de la mitjana · per partida</span>
 						{#if histoHasSeason}
-							<div class="flex shrink-0 items-center gap-1 print:hidden">
+							<div class="flex shrink-0 items-center gap-1 border-b border-slate-300 dark:border-slate-700 print:hidden">
 								{#each [['tot', 'Tot'], ['temporada', 'Temporada']] as [val, label]}
 									<button
 										type="button"
 										onclick={() => (histoScope = val as HistoScope)}
 										aria-pressed={histoScope === val}
-										class="min-h-11 rounded-sm px-2 py-0.5 text-2xs font-medium transition-colors {histoScope === val
-											? 'bg-sky-600 text-white dark:bg-sky-500 dark:text-slate-900'
-											: 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'}"
+										class="-mb-px min-h-11 border-b-2 px-2.5 text-sm {histoScope === val
+											? 'border-sky-600 font-semibold text-slate-900 dark:border-sky-400 dark:text-slate-100'
+											: 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'}"
 									>{label}</button>
 								{/each}
 							</div>
@@ -2084,19 +2084,19 @@
 							<span class="font-mono text-base font-bold leading-none tabular-nums">{histo.mitjana.toFixed(3)}</span>
 						</div>
 						<div class="flex items-baseline gap-1">
-							<span class="text-2xs font-semibold text-slate-500 dark:text-slate-400">σ</span>
+							<span class="text-xs font-semibold text-slate-500 dark:text-slate-400">σ</span>
 							<span class="font-mono text-sm font-bold leading-none tabular-nums">{histo.sd.toFixed(3)}</span>
 						</div>
 					</div>
 				</div>
 				{#if histoSel != null && histo.bins[histoSel]}
 					{@const b = histo.bins[histoSel]}
-					<div class="mb-1 flex items-center justify-between gap-2 rounded-lg bg-slate-900 dark:bg-slate-700 px-2 py-1 text-[11px] text-white">
+					<div class="mb-1 flex items-center justify-between gap-2 rounded-lg bg-slate-900 dark:bg-slate-700 px-2 py-1 text-xs text-white">
 						<span>mitjana <span class="font-mono font-bold">{fmtAvg(b.x0, histo.step)}–{fmtAvg(b.x1, histo.step)}</span></span>
 						<span class="font-mono font-bold">{b.count} {b.count === 1 ? 'partida' : 'partides'} · {Math.round((100 * b.count) / histo.n)}%</span>
 					</div>
 				{:else}
-					<p class="mb-1 text-center text-[11px] text-slate-500 dark:text-slate-400 print:hidden">Toca una barra o mou el lliscador per veure el detall</p>
+					<p class="mb-1 text-center text-xs text-slate-500 dark:text-slate-400 print:hidden">Toca una barra o mou el lliscador per veure el detall</p>
 				{/if}
 				<label class="block print:hidden">
 					<span class="sr-only">Franja de mitjana</span>
@@ -2127,19 +2127,19 @@
 						<line x1={histoMeanX} y1="2" x2={histoMeanX} y2={VBH - 2} stroke="#10b981" stroke-width="1.5" stroke-dasharray="3 2" vector-effect="non-scaling-stroke" />
 					{/if}
 				</svg>
-				<div class="flex justify-between px-0.5 text-2xs tabular-nums text-slate-500 dark:text-slate-400">
+				<div class="flex justify-between px-0.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">
 					{#each histoTicks as t}<span>{t}</span>{/each}
 				</div>
-				<p class="mt-1 text-right text-2xs text-slate-500 dark:text-slate-400">{histo.n} partides{histoScope === 'temporada' ? ' de la temporada' : ''} · línia = mitjana · franja = ±1σ</p>
+				<p class="mt-1 text-right text-xs text-slate-500 dark:text-slate-400">{histo.n} partides{histoScope === 'temporada' ? ' de la temporada' : ''} · línia = mitjana · franja = ±1σ</p>
 			</div>
 		{/if}
 
 		{#if !veuEspanya && !veuInternacional && clubGroups.length}
 			<div class="mb-4 rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
-				<div class="mb-2 text-2xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Clubs</div>
+				<div class="mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">Clubs</div>
 				<div class="flex flex-wrap gap-1.5">
 					{#each clubGroups as g}
-						<div class="rounded-lg bg-slate-50 dark:bg-slate-800/50 px-2 py-1 text-[11px] ring-1 ring-slate-200 dark:ring-slate-800">
+						<div class="rounded-lg bg-slate-50 dark:bg-slate-800/50 px-2 py-1 text-xs ring-1 ring-slate-200 dark:ring-slate-800">
 							<span class="font-semibold text-slate-700 dark:text-slate-200">{g.label}</span>
 							<span class="text-slate-500 dark:text-slate-400">· {g.club ?? '—'}</span>
 						</div>
@@ -2154,13 +2154,13 @@
 			     partides de la Lliga Nacional, dels campionats de la RFEB i de la
 			     UMB/CEB, totes juntes com les catalanes. -->
 			{#if veuEspanya && individuals.some((r) => !provesAmbPartides.has(r.prova_id)) && !rivalSel}
-				<p class="mb-2 px-1 text-[11px] text-slate-500 dark:text-slate-400">
+				<p class="mb-2 px-1 text-xs text-slate-500 dark:text-slate-400">
 					De la majoria de Campionats d'Espanya i GPE la RFEB només publica la classificació final, sense les partides: compten a les targetes i a l'efectivitat, però no surten en aquesta llista.
 				</p>
 			{/if}
 			{#if copaPend.length && !rivalSel && !veuEspanya && !veuInternacional}
 				<div class="mb-3 rounded-xl border border-blue-200 dark:border-blue-900/50 bg-blue-50 dark:bg-blue-950/40 p-3">
-					<div class="mb-1.5 text-2xs font-bold uppercase tracking-wide text-blue-700 dark:text-blue-300">
+					<div class="mb-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300">
 						{copaPend.length} {copaPend.length === 1 ? 'partida pendent' : 'partides pendents'} · incloses a la previsió del proper rànquing
 					</div>
 					<ul class="space-y-1.5">
@@ -2169,11 +2169,11 @@
 								<span class="w-5 shrink-0 text-center text-xs font-bold {cp.myCar > cp.oppCar ? 'text-emerald-600 dark:text-emerald-400' : cp.myCar < cp.oppCar ? 'text-red-500 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}">{cp.myCar > cp.oppCar ? 'G' : cp.myCar < cp.oppCar ? 'P' : 'E'}</span>
 								<div class="min-w-0 flex-1">
 									<div class="truncate leading-tight">{cp.opp}</div>
-									<div class="truncate text-2xs uppercase tracking-wide text-blue-600 dark:text-blue-400">{cp.grup}</div>
+									<div class="truncate text-xs text-blue-600 dark:text-blue-400">{cp.grup}</div>
 								</div>
 								<div class="shrink-0 text-right">
 									<div class="font-mono text-sm tabular-nums">{cp.myCar}–{cp.oppCar}</div>
-									<div class="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{cp.ent ? `${(cp.myCar / cp.ent).toFixed(3)} · ${cp.ent} ent.` : '—'}</div>
+									<div class="font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">{cp.ent ? `${(cp.myCar / cp.ent).toFixed(3)} · ${cp.ent} ent.` : '—'}</div>
 								</div>
 							</li>
 						{/each}
@@ -2181,7 +2181,7 @@
 				</div>
 			{/if}
 			{#if (currentIds.size || nextOnlyIds.size) && !veuEspanya && !veuInternacional}
-				<div class="mb-2 space-y-0.5 px-1 text-[11px] text-slate-500 dark:text-slate-400">
+				<div class="mb-2 space-y-0.5 px-1 text-xs text-slate-500 dark:text-slate-400">
 					{#if currentIds.size}
 						<p class="flex items-center gap-1.5">
 							<span class="inline-block h-3 w-3 shrink-0 rounded bg-slate-100 dark:bg-slate-800 ring-1 ring-slate-300 dark:ring-slate-600"></span>
@@ -2203,7 +2203,7 @@
 		{:else}
 		<div class="games-wrap overflow-hidden rounded-xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800">
 			<table class="w-full text-sm">
-				<thead class="print-only bg-slate-50 text-left text-2xs uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+				<thead class="print-only bg-slate-50 text-left text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">
 					<tr>
 						<th class="px-3 py-1.5 font-medium">Res.</th>
 						<th class="px-3 py-1.5 font-medium">Rival · Competició</th>
@@ -2242,15 +2242,15 @@
 									{:else}
 										<div class="truncate text-sm leading-tight">{p.opp}</div>
 									{/if}
-									<div class="truncate text-[11px] text-slate-500 dark:text-slate-400">
-										{#if inCur}<span class="mr-1 rounded bg-slate-200 px-1 py-px text-2xs font-bold uppercase tracking-wide text-slate-700 dark:bg-slate-700 dark:text-slate-200" title="Computa a la mitjana del rànquing vigent">rànquing</span>{:else if inNext}<span class="mr-1 rounded bg-sky-100 px-1 py-px text-2xs font-bold uppercase tracking-wide text-sky-700 dark:bg-sky-900/60 dark:text-sky-300" title="Entrarà al proper rànquing">proper</span>{/if}{fmtDate(p.date)}{#if rivalSel && modalitats.length > 1 && nomModalitat(g.modalitat_codi)} · {nomModalitat(g.modalitat_codi)}{/if}{#if p.comp} · {p.comp}{/if}{#if p.mySerie} · S.M. {p.mySerie}{/if}
+									<div class="truncate text-xs text-slate-500 dark:text-slate-400">
+										{#if inCur}<span class="mr-1 text-xs font-semibold text-slate-700 dark:text-slate-200" title="Computa a la mitjana del rànquing vigent">rànquing</span>{:else if inNext}<span class="mr-1 text-xs font-semibold text-sky-700 dark:text-sky-300" title="Entrarà al proper rànquing">proper</span>{/if}{fmtDate(p.date)}{#if rivalSel && modalitats.length > 1 && nomModalitat(g.modalitat_codi)} · {nomModalitat(g.modalitat_codi)}{/if}{#if p.comp} · {p.comp}{/if}{#if p.mySerie} · S.M. {p.mySerie}{/if}
 									</div>
 									{#if (g as GameRowAmbit).detall}
-										<div class="truncate text-[11px] text-slate-500 dark:text-slate-400">{(g as GameRowAmbit).detall}</div>
+										<div class="truncate text-xs text-slate-500 dark:text-slate-400">{(g as GameRowAmbit).detall}</div>
 									{/if}
 								</td>
 								<td class="whitespace-nowrap px-2 py-2 text-right font-mono text-sm tabular-nums sm:px-3">{p.myCar}–{p.oppCar}</td>
-								<td class="whitespace-nowrap px-2 py-2 text-right text-[11px] tabular-nums text-slate-500 dark:text-slate-400 sm:px-3">
+								<td class="whitespace-nowrap px-2 py-2 text-right text-xs tabular-nums text-slate-500 dark:text-slate-400 sm:px-3">
 									{p.ent ? `${(p.myCar / p.ent).toFixed(3)} · ${p.ent} ent.` : '—'}
 								</td>
 							</tr>
@@ -2270,7 +2270,7 @@
 				Carregar més ({shown} de {modGames.length})
 			</button>
 		{:else if modGames.length > 60}
-			<p class="px-1 py-3 text-center text-[11px] text-slate-500 dark:text-slate-400 print:hidden">{modGames.length} partides</p>
+			<p class="px-1 py-3 text-center text-xs text-slate-500 dark:text-slate-400 print:hidden">{modGames.length} partides</p>
 		{/if}
 
 			</div>
@@ -2282,7 +2282,7 @@
 	<dl class="grid grid-cols-3 gap-2 text-center">
 		{#each [['Primers', r.primers], ['Segons', r.segons], ['Tercers', r.tercers]] as [nom, n]}
 			<div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 px-2 py-2">
-				<dt class="text-2xs text-slate-500 dark:text-slate-400">{nom} llocs</dt>
+				<dt class="text-xs text-slate-500 dark:text-slate-400">{nom} llocs</dt>
 				<dd class="font-mono text-xl font-bold tabular-nums">{n}</dd>
 			</div>
 		{/each}
@@ -2291,7 +2291,7 @@
 
 {#snippet perModalitat(ms: MedallaResumible[])}
 	{#each resumPerModalitat(ms) as g (g.modalitat)}
-		<div class="mb-1 mt-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+		<div class="mb-1 mt-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
 			{g.modalitat} · {g.resum.primers} 1r · {g.resum.segons} 2n · {g.resum.tercers} 3r
 		</div>
 		{@render taulaResum(g.resum)}
@@ -2301,7 +2301,7 @@
 {#snippet taulaResum(r: ResumMedalles)}
 	<table class="mb-3 w-full text-sm">
 		<thead>
-			<tr class="text-2xs text-slate-500 dark:text-slate-400">
+			<tr class="text-xs text-slate-500 dark:text-slate-400">
 				<th scope="col" class="py-1 text-left font-medium">Competició</th>
 				<th scope="col" class="w-9 text-right font-medium">1r</th>
 				<th scope="col" class="w-9 text-right font-medium">2n</th>
@@ -2325,7 +2325,7 @@
 	<div class="space-y-3">
 		{#each grups as g}
 			<div>
-				<div class="mb-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">{quadreHonor ? g.entries[0].edicio : g.any}</div>
+				<div class="mb-1 text-xs font-semibold text-slate-500 dark:text-slate-400">{quadreHonor ? g.entries[0].edicio : g.any}</div>
 				<ul class="space-y-1">
 					{#each g.entries as m}
 						<li class="flex items-center gap-2 px-1.5 py-1 text-sm">
@@ -2333,12 +2333,12 @@
 							<div class="min-w-0 flex-1">
 								<div class="truncate font-medium">{m.competicio}{m.categoria !== 'absolut' ? ` · ${m.categoria}` : ''}</div>
 								{#if quadreHonor}
-									{#if m.lloc}<div class="truncate text-2xs text-slate-500 dark:text-slate-400">{m.lloc}</div>{/if}
+									{#if m.lloc}<div class="truncate text-xs text-slate-500 dark:text-slate-400">{m.lloc}</div>{/if}
 								{:else}
-									<div class="truncate text-2xs text-slate-500 dark:text-slate-400">Edició {m.edicio}{m.lloc ? ` · ${m.lloc}` : ''}</div>
+									<div class="truncate text-xs text-slate-500 dark:text-slate-400">Edició {m.edicio}{m.lloc ? ` · ${m.lloc}` : ''}</div>
 								{/if}
 							</div>
-							{#if !quadreHonor && m.mitjana != null}<span class="shrink-0 font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{m.mitjana.toLocaleString('ca', { maximumFractionDigits: 3 })}{m.competicio.startsWith('Art') ? ' %' : ''}</span>{/if}
+							{#if !quadreHonor && m.mitjana != null}<span class="shrink-0 font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">{m.mitjana.toLocaleString('ca', { maximumFractionDigits: 3 })}{m.competicio.startsWith('Art') ? ' %' : ''}</span>{/if}
 						</li>
 					{/each}
 				</ul>
@@ -2348,26 +2348,26 @@
 {/snippet}
 
 {#snippet selectorModalitat(opcions: { id: string | number | null; nom: string }[], triada: string | number | null, tria: (id: string | number | null) => void)}
-	<div class="-mx-3 mb-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] print:hidden">
+	<div class="-mx-3 mb-3 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-300 px-3 [scrollbar-width:none] dark:border-slate-700 print:hidden">
 		{#each opcions as m (m.id)}
 			<button
 				type="button"
 				onclick={() => tria(m.id)}
 				aria-pressed={m.id === triada}
-				class="min-h-11 shrink-0 rounded-sm px-3 py-1 text-sm font-medium {m.id === triada
-					? 'bg-sky-600 text-white dark:bg-sky-500 dark:text-slate-900'
-					: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-slate-800'}"
+				class="-mb-px min-h-11 shrink-0 border-b-2 px-2.5 text-sm {m.id === triada
+					? 'border-sky-600 font-semibold text-slate-900 dark:border-sky-400 dark:text-slate-100'
+					: 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'}"
 			>{m.nom}</button>
 		{/each}
 	</div>
 {/snippet}
 
 {#snippet peuTargeta(k: TargetaKpi)}
-	<p class="mt-2 px-1 text-[11px] text-slate-500 dark:text-slate-400">
+	<p class="mt-2 px-1 text-xs text-slate-500 dark:text-slate-400">
 		{#if !k.n && !k.nomesMitjana}Cap partida en aquest període.{:else}{k.w} G · {k.l} P{k.t ? ` · ${k.t} E` : ''}{/if}{#if k.pendents}{` · inclou ${k.pendents} ${k.pendents === 1 ? 'partida pendent' : 'partides pendents'} (encara no consolidades)`}{/if}
 	</p>
 	{#if k.nomesMitjana}
-		<p class="mt-1 px-1 text-[11px] text-slate-500 dark:text-slate-400">
+		<p class="mt-1 px-1 text-xs text-slate-500 dark:text-slate-400">
 			{k.nomesMitjana} {k.nomesMitjana === 1 ? 'campionat sense partides publicades compta' : 'campionats sense partides publicades compten'} només per a la mitjana.
 		</p>
 	{/if}
@@ -2378,19 +2378,19 @@
 	{@const mit = (x: TargetaKpi) => (x.mitjana ? x.mitjana.toFixed(3) : '—')}
 	{@const pct = (x: TargetaKpi) => (x.w + x.t + x.l ? x.pct + '%' : '—')}
 	<div class="mb-4 rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
-		<div class="mb-2 text-2xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Històric</div>
+		<div class="mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">Històric</div>
 		<div class="grid grid-cols-5 gap-2">
 			{#each [['Partides', k.n, ''], ['Mitjana', mit(k), ''], ['Sèrie màx', k.sm ?? '—', 'sm'], ['% vict.', pct(k), ''], [k.bestN > 1 ? `Millor mitj. ×${k.bestN}` : 'Millor mitj.', k.best != null ? k.best.toFixed(3) : '—', '']] as [label, val, key]}
 				{#if key === 'sm' && serieBtn}
 					<!-- L'única xifra que fa alguna cosa: filtra les partides amb la sèrie màxima -->
 					<button type="button" onclick={() => (serieFilter = !serieFilter)} aria-pressed={serieFilter} class="min-h-11 rounded-lg py-0.5 text-center underline decoration-dotted underline-offset-4 {serieFilter ? 'ring-2 ring-blue-500' : ''}">
 						<div class="font-mono text-base font-bold tabular-nums">{val}</div>
-						<div class="text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</div>
+						<div class="text-xs text-slate-500 dark:text-slate-400">{label}</div>
 					</button>
 				{:else}
 					<div class="py-0.5 text-center">
 						<div class="font-mono text-base font-bold tabular-nums">{val}</div>
-						<div class="text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</div>
+						<div class="text-xs text-slate-500 dark:text-slate-400">{label}</div>
 					</div>
 				{/if}
 			{/each}
@@ -2398,12 +2398,12 @@
 		{@render peuTargeta(k)}
 	</div>
 	<div class="mb-4 rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
-		<div class="mb-2 text-2xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Temporada actual</div>
+		<div class="mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">Temporada actual</div>
 		<div class="grid grid-cols-4 gap-2">
 			{#each [['Partides', s.n], ['Mitjana', mit(s)], ['Sèrie màx', s.sm ?? '—'], ['% vict.', pct(s)]] as [label, val]}
 				<div class="text-center">
 					<div class="font-mono text-base font-bold tabular-nums">{val}</div>
-					<div class="text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</div>
+					<div class="text-xs text-slate-500 dark:text-slate-400">{label}</div>
 				</div>
 			{/each}
 		</div>
@@ -2411,12 +2411,12 @@
 	</div>
 	{#if p}
 		<div class="mb-4 rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
-			<div class="mb-2 text-2xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Temporada anterior</div>
+			<div class="mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">Temporada anterior</div>
 			<div class="grid grid-cols-4 gap-2">
 				{#each [['Partides', p.n], ['Mitjana', mit(p)], ['Sèrie màx', p.sm ?? '—'], ['% vict.', pct(p)]] as [label, val]}
 					<div class="text-center">
 						<div class="font-mono text-base font-bold tabular-nums">{val}</div>
-						<div class="text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</div>
+						<div class="text-xs text-slate-500 dark:text-slate-400">{label}</div>
 					</div>
 				{/each}
 			</div>
@@ -2441,7 +2441,7 @@
 			class="sticky top-0 flex items-start justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900"
 		>
 			<div class="min-w-0">
-				<h2 id="titol-franja" class="font-semibold text-slate-900 dark:text-slate-100">{titolFranja(franjaSel)}</h2>
+				<h2 id="titol-franja" class="text-lg font-bold text-slate-900 dark:text-slate-100">{titolFranja(franjaSel)}</h2>
 				{#if franjaSel.limits}
 					<p class="text-xs text-slate-500 dark:text-slate-400">
 						{nomModalitat(selMod) ?? ''}{nomModalitat(selMod) ? ' · ' : ''}{partidesFranja.length}
@@ -2470,7 +2470,7 @@
 			</p>
 		{:else}
 			<div
-				class="flex items-center gap-2 border-b border-slate-100 px-4 py-1.5 text-2xs uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:text-slate-400"
+				class="flex items-center gap-2 border-b border-slate-100 px-4 py-1.5 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400"
 			>
 				<span class="w-5"></span>
 				<span class="flex-1">Rival</span>
@@ -2498,22 +2498,22 @@
 							{:else}
 								<div class="truncate text-sm leading-tight">{p.opp}</div>
 							{/if}
-							<div class="truncate text-[11px] text-slate-500 dark:text-slate-400">
+							<div class="truncate text-xs text-slate-500 dark:text-slate-400">
 								{fmtDate(p.date)}{#if p.comp} · {p.comp}{/if}
 							</div>
 						</div>
 						<div class="w-16 shrink-0 text-right">
 							<div class="font-mono text-sm tabular-nums">{p.myCar}–{p.oppCar}</div>
-							<div class="text-[11px] tabular-nums text-slate-500 dark:text-slate-400">{p.ent ? `${p.ent} ent.` : ''}</div>
+							<div class="text-xs tabular-nums text-slate-500 dark:text-slate-400">{p.ent ? `${p.ent} ent.` : ''}</div>
 						</div>
 						<div class="w-16 shrink-0 text-right">
 							<div class="font-mono text-sm tabular-nums">{niv?.v.toFixed(3)}</div>
-							<div class="text-[11px] text-slate-500 dark:text-slate-400">{niv?.deRanquing ? 'rànquing' : 'partida'}</div>
+							<div class="text-xs text-slate-500 dark:text-slate-400">{niv?.deRanquing ? 'rànquing' : 'partida'}</div>
 						</div>
 					</li>
 				{/each}
 			</ul>
-			<p class="px-4 py-3 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+			<p class="px-4 py-3 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
 				Mitj. rival: la del rànquing que tenia quan es va jugar la partida. Si encara no en tenia, la que va fer en
 				aquella partida (marcada «partida»).
 			</p>

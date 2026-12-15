@@ -74,7 +74,7 @@
 	const total = $derived(groups.reduce((n, g) => n + g.items.length, 0));
 </script>
 
-<h1 class="mb-3 text-lg font-bold">Campionats de Catalunya</h1>
+<h1 class="fcb-titol mb-3 text-2xl font-bold leading-tight">Campionats de Catalunya</h1>
 
 <input
 	bind:value={q}
@@ -93,7 +93,7 @@
 {:else}
 	{#each groups as g (g.temporada)}
 		<section class="mb-4">
-			<h2 class="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+			<h2 class="mb-1.5 px-1 text-lg font-bold">
 				Temporada {g.temporada}
 			</h2>
 			<ul class="overflow-hidden rounded-xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800">
@@ -108,5 +108,5 @@
 			</ul>
 		</section>
 	{/each}
-	<p class="px-1 py-3 text-center text-[11px] text-slate-500 dark:text-slate-400">{total} campionats</p>
+	<p class="px-1 py-3 text-center text-xs text-slate-500 dark:text-slate-400">{total} campionats</p>
 {/if}

@@ -130,6 +130,13 @@
 	function primerDelSeuLloc(r: OpenFaseRanquing, i: number): boolean {
 		return i === 0 || ranquingDeLaFase[i - 1].posicio_grup !== r.posicio_grup;
 	}
+	// Pestanya subratllada, com a la resta de la web. Res de píndoles.
+	const pestanya = (actiu: boolean) =>
+		`-mb-px min-h-11 shrink-0 whitespace-nowrap border-b-2 px-2.5 text-sm ${
+			actiu
+				? 'border-sky-600 font-semibold text-slate-900 dark:border-sky-400 dark:text-slate-100'
+				: 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'
+		}`;
 </script>
 
 <a href="/opens" class="mb-2 inline-flex items-center gap-1 text-sm text-slate-500 dark:text-slate-400">
@@ -139,30 +146,29 @@
 {#if error}
 	<AvisError missatge="No s'ha pogut carregar l'open." detall={error} onretry={() => location.reload()} />
 {:else}
-	<h1 class="mb-1 text-base font-bold leading-tight">
+	<h1 class="fcb-titol mb-1 text-2xl font-bold leading-tight">
 		{open ? open.nom.replace(/\s*-\s*[ÚU]NICA\s*$/i, '').trim() : '…'}
 	</h1>
 	{#if partides.length}
-		<p class="mb-3 text-[11px] text-slate-500 dark:text-slate-400">Toca un jugador per veure el desglòs de partides.</p>
+		<p class="mb-3 text-xs text-slate-500 dark:text-slate-400">Toca un jugador per veure el desglòs de partides.</p>
 	{/if}
 
 	{#if !loading && fasesAmbRanquing.length}
 		<section class="mb-4">
-			<h2 class="mb-1 text-sm font-semibold">Rondes</h2>
-			<p class="mb-2 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+			<h2 class="mb-1 text-lg font-bold">Rondes</h2>
+			<p class="mb-2 text-xs leading-snug text-slate-500 dark:text-slate-400">
 				Els grups d'una ronda es juguen per separat i la federació no publica cap
 				ordre entre ells. Aquí van ordenats com ella els ordena: primer la posició
 				dins del grup, després els punts de la ronda, i a igualtat de tots dos la
 				mitjana. Serveix per veure qui passa quan se n'emporten «els millors
 				segons».
 			</p>
-			<div class="mb-2 flex flex-wrap gap-1">
+			<div class="mb-2 flex overflow-x-auto overflow-y-hidden border-b border-slate-300 dark:border-slate-700">
 				{#each fasesAmbRanquing as f (f.fase_id)}
 					<button
 						onclick={() => (faseOberta = f.fase_id)}
-						class="rounded-full px-2.5 py-1 text-[11px] font-medium {faseOberta === f.fase_id
-							? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-							: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}"
+						aria-pressed={faseOberta === f.fase_id}
+						class={pestanya(faseOberta === f.fase_id)}
 					>
 						{f.nom}
 					</button>
@@ -173,7 +179,7 @@
 					class="overflow-hidden rounded-xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800"
 				>
 					<div
-						class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 px-3 py-1.5 text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400"
+						class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400"
 					>
 						<span class="w-5 text-center">#</span>
 						<span class="flex-1">Jugador</span>
@@ -185,7 +191,7 @@
 						{#each ranquingDeLaFase as r, i (r.jugador)}
 							{#if primerDelSeuLloc(r, i) && i > 0}
 								<li
-									class="border-y border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-3 py-1 text-2xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400"
+									class="border-y border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-3 py-1 text-xs font-semibold text-slate-500 dark:text-slate-400"
 								>
 									{r.posicio_grup}a posició de grup
 								</li>
@@ -200,16 +206,16 @@
 									{:else}
 										<span class="block truncate text-sm font-medium leading-tight">{r.jugador}</span>
 									{/if}
-									{#if r.club}<span class="block truncate text-2xs text-slate-500 dark:text-slate-400">{r.club}</span>{/if}
+									{#if r.club}<span class="block truncate text-xs text-slate-500 dark:text-slate-400">{r.club}</span>{/if}
 								</div>
-								<span class="w-14 shrink-0 text-center text-[11px] text-slate-500 dark:text-slate-400">{r.grup_nom ?? '—'}</span>
+								<span class="w-14 shrink-0 text-center text-xs text-slate-500 dark:text-slate-400">{r.grup_nom ?? '—'}</span>
 								<span class="w-8 shrink-0 text-right font-mono text-sm font-bold tabular-nums">{r.punts ?? 0}</span>
 								<span class="w-12 shrink-0 text-right font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">{mitjana3(r.mitjana)}</span>
 							</li>
 						{/each}
 					</ul>
 				</div>
-				<p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+				<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
 					{ranquingDeLaFase.length} jugadors en {grupsDeLaFase} grups. Qui no ha jugat cap
 					partida hi surt sense mitjana.
 				</p>
@@ -232,7 +238,7 @@
 			/>
 		{/if}
 		<div class="overflow-hidden rounded-xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800">
-			<div class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 px-3 py-1.5 text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+			<div class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
 				<span class="w-5 text-center">#</span>
 				<span class="flex-1">Jugador</span>
 				<span class="w-7 text-center">PJ</span>
@@ -246,7 +252,7 @@
 							<span class="w-5 shrink-0 text-center text-sm font-semibold tabular-nums {r.posicio === 1 ? 'text-slate-900 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400'}">{r.posicio}</span>
 							<div class="min-w-0 flex-1">
 								<div class="truncate text-sm font-medium leading-tight">{r.jugador}</div>
-								{#if r.club}<div class="truncate text-[11px] text-slate-500 dark:text-slate-400">{r.club}</div>{/if}
+								{#if r.club}<div class="truncate text-xs text-slate-500 dark:text-slate-400">{r.club}</div>{/if}
 							</div>
 							<span class="w-7 shrink-0 text-center text-sm tabular-nums text-slate-500 dark:text-slate-400">{r.partides}</span>
 							<span class="w-12 shrink-0 text-right font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">{mitjana3(r.mitjana_general)}</span>
@@ -255,16 +261,16 @@
 						{#if expanded === r.jugador}
 							<div class="border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/60 px-3 py-2">
 								{#each gamesOf(r.jugador ?? '') as g}
-									<div class="flex items-center gap-2 py-0.5 text-[11px]">
+									<div class="flex items-center gap-2 py-0.5 text-xs">
 										<span class="flex-1 truncate">vs {g.opp}</span>
 										<span class="font-mono tabular-nums {g.my > g.oppc ? 'font-bold text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}">{g.my}–{g.oppc}</span>
 										<span class="w-12 text-right text-slate-500 dark:text-slate-400">{g.ent} ent</span>
 									</div>
 								{:else}
-									<p class="py-1 text-[11px] text-slate-500 dark:text-slate-400">No hi ha partides desglossades disponibles per aquest jugador.</p>
+									<p class="py-1 text-xs text-slate-500 dark:text-slate-400">No hi ha partides desglossades disponibles per aquest jugador.</p>
 								{/each}
 								{#if r.player_fcb_id}
-									<a href="/jugador/{r.player_fcb_id}" class="mt-1 inline-block text-[11px] text-slate-500 dark:text-slate-400 underline">Fitxa completa →</a>
+									<a href="/jugador/{r.player_fcb_id}" class="mt-1 inline-block text-xs text-slate-500 dark:text-slate-400 underline">Fitxa completa →</a>
 								{/if}
 							</div>
 						{/if}

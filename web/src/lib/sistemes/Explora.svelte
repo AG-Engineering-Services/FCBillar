@@ -125,7 +125,7 @@
 
 		{#if historial.length}
 			<div class="mt-4">
-				<h3 class="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+				<h3 class="mb-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
 					Historial ({historial.length})
 				</h3>
 				<ul class="max-h-60 space-y-1 overflow-y-auto text-sm">

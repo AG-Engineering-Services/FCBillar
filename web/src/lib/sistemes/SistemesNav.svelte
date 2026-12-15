@@ -19,14 +19,14 @@
 	const path = $derived($page.url.pathname);
 </script>
 
-<nav aria-label="Sistemes" class="mb-4 flex flex-wrap gap-2">
+<nav aria-label="Sistemes" class="mb-4 flex overflow-x-auto overflow-y-hidden border-b border-slate-300 dark:border-slate-700">
 	{#each seccions as s (s.href)}
 		<a
 			href={s.href}
 			aria-current={s.match(path) ? 'page' : undefined}
-			class="inline-flex min-h-11 items-center rounded-sm px-3 py-1 text-sm {s.match(path)
-				? 'bg-sky-600 text-white dark:bg-sky-500 dark:text-slate-900'
-				: 'bg-slate-100 text-slate-600 hover:text-slate-900 dark:bg-slate-800 dark:text-slate-300 dark:hover:text-white'}"
+			class="-mb-px inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-2.5 text-sm {s.match(path)
+				? 'border-sky-600 font-semibold text-slate-900 dark:border-sky-400 dark:text-slate-100'
+				: 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100'}"
 			>{s.label}</a
 		>
 	{/each}

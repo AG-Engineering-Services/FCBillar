@@ -407,14 +407,14 @@
 	}
 </script>
 
-<h1 class="mb-3 text-base font-bold">★ Seguiment</h1>
+<h1 class="fcb-titol mb-3 text-2xl font-bold leading-tight">Seguiment</h1>
 
 {#if loading}
 	<p class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Carregant…</p>
 {:else if error}
 	<AvisError missatge="No s'han pogut carregar els seguits." detall={error} onretry={() => location.reload()} />
 {:else}
-	<h2 class="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Clubs</h2>
+	<h2 class="mb-1 text-lg font-bold">Clubs</h2>
 	<input
 		bind:value={clubQ}
 		placeholder="Afegeix un club…"
@@ -445,9 +445,9 @@
 				<button type="button" onclick={() => toggleClubCollapse(clubId)} aria-expanded={!collapsedClubs.has(clubId)} class="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left">
 					<span aria-hidden="true" class="text-slate-500 dark:text-slate-400 transition-transform {collapsedClubs.has(clubId) ? '' : 'rotate-90'}">›</span>
 					<span class="truncate text-sm font-bold">{clubsMap.get(clubId) ?? clubId}</span>
-					<span class="shrink-0 text-[11px] font-normal text-slate-500 dark:text-slate-400">{clubPlayers(clubId).length}</span>
+					<span class="shrink-0 text-xs font-normal text-slate-500 dark:text-slate-400">{clubPlayers(clubId).length}</span>
 				</button>
-				<button type="button" onclick={() => toggleClubFollow(clubId)} aria-label="Deixa de seguir {clubsMap.get(clubId) ?? 'el club'}" class="min-h-11 shrink-0 px-2 text-xs text-amber-600 dark:text-amber-400">★ treure</button>
+				<button type="button" onclick={() => toggleClubFollow(clubId)} aria-label="Deixa de seguir {clubsMap.get(clubId) ?? 'el club'}" class="min-h-11 shrink-0 px-2 text-xs text-amber-700 dark:text-amber-400">★ treure</button>
 			</header>
 			{#if !collapsedClubs.has(clubId)}
 				<ul>
@@ -469,7 +469,7 @@
 								aria-pressed={$follows.includes(String(p.fcb_id))}
 								aria-label="Segueix {p.nom}"
 								class="grid min-h-11 min-w-11 shrink-0 place-items-center text-base {$follows.includes(String(p.fcb_id))
-									? 'text-amber-600 dark:text-amber-400'
+									? 'text-amber-700 dark:text-amber-400'
 									: 'text-slate-500 dark:text-slate-400'}">{$follows.includes(String(p.fcb_id)) ? '★' : '☆'}</button
 							>
 						</li>
@@ -479,10 +479,10 @@
 		</section>
 	{/each}
 	{#if $clubFollows.length === 0}
-		<p class="mb-4 text-[11px] text-slate-500 dark:text-slate-400">Cap club seguit. Cerca'n un a dalt.</p>
+		<p class="mb-4 text-xs text-slate-500 dark:text-slate-400">Cap club seguit. Cerca'n un a dalt.</p>
 	{/if}
 
-	<h2 class="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Jugadors</h2>
+	<h2 class="mb-2 mt-5 text-lg font-bold">Jugadors</h2>
 	<input
 		bind:value={jugQ}
 		type="search"
@@ -498,7 +498,7 @@
 					<li class="flex items-center gap-2 border-b border-slate-100 px-3 py-1 last:border-0 dark:border-slate-800">
 						<span class="min-w-0 flex-1">
 							<span class="block truncate text-sm font-medium">{p.nom}</span>
-							<span class="block truncate text-[11px] text-slate-500 dark:text-slate-400"
+							<span class="block truncate text-xs text-slate-500 dark:text-slate-400"
 								>{clubsMap.get(p.club_fcb_id ?? '') ?? p.club_fcb_id ?? ''}{#if p.rank}{` · #${p.rank.posicio} · ${p.rank.mitjana?.toFixed(3)}`}{/if}</span
 							>
 						</span>
@@ -509,13 +509,13 @@
 							aria-label="Segueix {p.nom}"
 							class="min-h-11 shrink-0 px-2 text-xs font-medium {seguit
 								? 'text-amber-700 dark:text-amber-400'
-								: 'text-slate-900 dark:text-slate-100'}">{seguit ? '★ seguit' : '+ seguir'}</button
+								: 'text-slate-900 dark:text-slate-100'}">{seguit ? 'Seguint' : 'Seguir'}</button
 						>
 					</li>
 				{/each}
 			</ul>
 		{:else}
-			<p class="mb-3 text-[11px] text-slate-500 dark:text-slate-400">Cap jugador amb «{jugQ.trim()}».</p>
+			<p class="mb-3 text-xs text-slate-500 dark:text-slate-400">Cap jugador amb «{jugQ.trim()}».</p>
 		{/if}
 	{/if}
 	{#if admin}
@@ -542,7 +542,7 @@
 	{/if}
 	{#if series.length === 0}
 		<div class="rounded-xl bg-white dark:bg-slate-900 p-5 text-center text-sm text-slate-500 dark:text-slate-400 ring-1 ring-slate-200 dark:ring-slate-800">
-			Cap jugador seguit. Entra a una fitxa i toca <b>☆ Seguir</b>.
+			Cap jugador seguit. Entra a una fitxa i toca <b>Seguir</b>.
 		</div>
 	{:else}
 		{#if hasHist}
@@ -583,9 +583,9 @@
 					{@const yTop = inv ? vr[0] : vr[1]}
 					{@const yBot = inv ? vr[1] : vr[0]}
 					<div class="rounded-xl bg-white dark:bg-slate-900 p-3 ring-1 ring-slate-200 dark:ring-slate-800">
-						<div class="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{title}</div>
+						<div class="mb-1 text-xs font-semibold text-slate-500 dark:text-slate-400">{title}</div>
 						<div class="flex gap-1">
-							<div class="flex w-9 flex-col justify-between py-0.5 text-right text-2xs tabular-nums text-slate-500 dark:text-slate-400">
+							<div class="flex w-9 flex-col justify-between py-0.5 text-right text-xs tabular-nums text-slate-500 dark:text-slate-400">
 								<span>{inv ? '#' + Math.round(yTop) : yTop.toFixed(2)}</span>
 								<span>{inv ? '#' + Math.round(yBot) : yBot.toFixed(2)}</span>
 							</div>
@@ -608,7 +608,7 @@
 								{/if}
 							</svg>
 						</div>
-						<div class="flex justify-between pl-10 text-2xs tabular-nums text-slate-500 dark:text-slate-400">
+						<div class="flex justify-between pl-10 text-xs tabular-nums text-slate-500 dark:text-slate-400">
 							{#each xTicksSeg as seq}<span>{dateShort(seq)}</span>{/each}
 						</div>
 					</div>
@@ -626,10 +626,10 @@
 					{#if s.posicio != null}
 						<div class="shrink-0 text-right">
 							<div class="font-mono text-sm font-bold tabular-nums">#{s.posicio}</div>
-							<div class="text-2xs text-slate-500 dark:text-slate-400">{s.mitjana?.toFixed(3) ?? ''}</div>
+							<div class="text-xs text-slate-500 dark:text-slate-400">{s.mitjana?.toFixed(3) ?? ''}</div>
 						</div>
 					{/if}
-					<button type="button" onclick={() => toggleFollow(s.fcb_id)} class="min-h-11 min-w-11 shrink-0 rounded-sm px-2 py-1 text-xs text-amber-600 dark:text-amber-400" aria-label="Deixa de seguir {s.nom}">★</button>
+					<button type="button" onclick={() => toggleFollow(s.fcb_id)} class="min-h-11 min-w-11 shrink-0 px-2 py-1 text-xs text-amber-700 dark:text-amber-400" aria-label="Deixa de seguir {s.nom}">★</button>
 				</li>
 			{/each}
 		</ul>
