@@ -1,6 +1,8 @@
 <script lang="ts">
 	import AvisError from '$lib/components/AvisError.svelte';
 	import ClubsOpens from '$lib/components/ClubsOpens.svelte';
+	import FasesOpen from '$lib/components/FasesOpen.svelte';
+	import { clauJugador, construeix, type OpenGrupFila, type Reproduccio } from '$lib/reproduccio';
 	import { esOpen3B, puntsOpen } from '$lib/clubsOpens';
 	import { mitjana3 } from '$lib/formats';
 	import { page } from '$app/stores';
@@ -19,6 +21,9 @@
 	let fases = $state<OpenFase[]>([]);
 	let ranquing = $state<OpenFaseRanquing[]>([]);
 	let faseOberta = $state<number | null>(null);
+	// Sense proxy: `construeix` i el component comparen partides per identitat.
+	let rep = $state.raw<Reproduccio>({ fases: [], passos: [] });
+	let idDe = $state.raw(new Map<string, string>());
 	let expanded = $state<string | null>(null);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
@@ -37,7 +42,7 @@
 		error = null;
 		expanded = null;
 		try {
-			const [{ data: o }, { data: cl, error: e }, op, { data: fs }, { data: rq }] =
+			const [{ data: o }, { data: cl, error: e }, op, { data: fs }, { data: rq }, { data: gr }] =
 				await Promise.all([
 					db.from('opens').select('*').eq('open_id', id).maybeSingle(),
 					db.from('open_classifications').select('*').eq('open_id', id).order('posicio'),
@@ -52,6 +57,11 @@
 						.eq('open_id', id)
 						.order('fase_id')
 						.order('posicio')
+						.range(0, 4999),
+					db
+						.from('open_grups')
+						.select('fase_id,grup_nom,data,jugadors')
+						.eq('open_id', id)
 						.range(0, 4999)
 				]);
 			if (e) throw e;
@@ -60,6 +70,15 @@
 			partides = op;
 			fases = (fs ?? []) as OpenFase[];
 			ranquing = (rq ?? []) as OpenFaseRanquing[];
+			const grups = (gr ?? []) as OpenGrupFila[];
+			rep = construeix(fases, grups, op);
+			const ids = new Map<string, string>();
+			for (const r of [...rows, ...ranquing])
+				if (r.jugador && r.player_fcb_id) ids.set(clauJugador(r.jugador), String(r.player_fcb_id));
+			for (const g of grups)
+				for (const j of g.jugadors ?? [])
+					if (j.jugador && j.player_fcb_id) ids.set(clauJugador(j.jugador), String(j.player_fcb_id));
+			idDe = ids;
 			// S'obre l'última ronda amb rànquing, que és la que algú vol veure:
 			// la que s'acaba de jugar i decideix qui passa.
 			const ambRanquing = fases.filter((f) => ranquing.some((r) => r.fase_id === f.fase_id));
@@ -233,8 +252,13 @@
 	{#if loading}
 		<p class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Carregant…</p>
 	{:else if rows.length === 0}
-		<p class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Sense classificació disponible.</p>
+		<p class="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+			{rep.fases.length
+				? 'La federació encara no ha publicat la classificació final. A sota hi ha com va cada fase.'
+				: 'Sense classificació disponible.'}
+		</p>
 	{:else}
+		<h2 class="mb-2 text-lg font-bold">Classificació</h2>
 		{#if rows.length > 10}
 			<input
 				bind:value={q}
@@ -306,5 +330,15 @@
 				/>
 			</section>
 		{/if}
+	{/if}
+
+	{#if !loading && rep.fases.length}
+		<section class="mt-6">
+			<h2 class="mb-1 text-lg font-bold">Fases</h2>
+			<p class="mb-2 text-xs leading-snug text-slate-500 dark:text-slate-400">
+				Com ha anat l'open, dels primers grups a l'última ronda jugada.
+			</p>
+			<FasesOpen {rep} {idDe} />
+		</section>
 	{/if}
 {/if}

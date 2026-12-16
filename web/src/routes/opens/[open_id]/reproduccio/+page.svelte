@@ -219,7 +219,7 @@
 			{#each fase.grups as g (g.nom)}
 				{@const jugadesGrup = g.partides.filter((p) => jugades.has(p))}
 				{@const files = classificacio(g.jugadors, jugadesGrup)}
-				<section class="fcb-grup border-t-2 {darrer?.grup === g.nom && darrer.fase_id === fase.fase_id ? 'border-sky-600 dark:border-sky-400' : 'border-slate-400 dark:border-slate-500'}">
+				<section class="fcb-grup min-w-0 border-t-2 {darrer?.grup === g.nom && darrer.fase_id === fase.fase_id ? 'border-sky-600 dark:border-sky-400' : 'border-slate-400 dark:border-slate-500'}">
 					<div class="flex items-baseline justify-between py-1">
 						<h2 class="font-bold">{g.nom}</h2>
 						<span class="text-xs text-slate-500 dark:text-slate-400">{jugadesGrup.length} de {g.partides.length} partides</span>
