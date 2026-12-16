@@ -6158,7 +6158,13 @@ def publish_player_clubs(
     # `player_clubs` només admet un club per temporada, i per tant aquí se'n perd
     # la diferència entre competicions. No és cap descuit: qui la necessiti ha de
     # llegir `afiliacions`, que les porta totes.
-    per_afiliacio: dict[tuple[str, str], tuple[str, int]] = {}
+    #
+    # El club de la temporada és el propi, no el d'un fitxatge: qui juga la lliga
+    # cedit a un altre club continua sent del seu. FELIU PI, PERE juga la lliga de
+    # 3 bandes amb el C.B.MOLLET de fitxatge, i la de 4 modalitats i l'individual
+    # amb el C.B.2000 CERDANYOLA, que és el seu: sortia al Mollet perquè la lliga
+    # de 3 bandes manava sobre tot. Primer el club propi, després la competició.
+    per_afiliacio: dict[tuple[str, str], tuple[str, tuple[int, int]]] = {}
     # Una connexió nova: la d'aquesta funció ja s'ha tancat unes línies més amunt.
     conn2 = sqlite3.connect(str(db_path))
     conn2.row_factory = sqlite3.Row
@@ -6166,7 +6172,7 @@ def publish_player_clubs(
         # El mateix resolutor que `publish_afiliacions`: sense accents.
         by_norm = _players_by_norm(conn2)
         for r in conn2.execute(
-            "SELECT temporada, competicio, modalitat, jugador, club FROM afiliacions"
+            "SELECT temporada, competicio, modalitat, jugador, club, fitxatge FROM afiliacions"
         ):
             fcb_id = _fcb_id_per_nom(by_norm, r["jugador"])
             if not fcb_id:
@@ -6174,8 +6180,11 @@ def publish_player_clubs(
             # '2026/2027' (federatiu) -> '2026-2027' (el de `temporades`).
             temp = (r["temporada"] or "").replace("/", "-")
             clau = (fcb_id, temp)
-            pes = {("LLIGA", "Tres bandes"): 0, ("LLIGA", "4 Modalitats"): 1}.get(
-                (r["competicio"], r["modalitat"]), 2
+            pes = (
+                1 if r["fitxatge"] else 0,
+                {("LLIGA", "Tres bandes"): 0, ("LLIGA", "4 Modalitats"): 1}.get(
+                    (r["competicio"], r["modalitat"]), 2
+                ),
             )
             ja = per_afiliacio.get(clau)
             if ja is None or pes < ja[1]:
