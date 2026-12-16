@@ -16,6 +16,7 @@ from __future__ import annotations
 import functools
 import json
 import sqlite3
+import unicodedata
 from collections.abc import Callable, Iterable
 from datetime import UTC
 from pathlib import Path
@@ -4340,6 +4341,45 @@ def _match_unique(nom: str, pool: list[str], threshold: float = 0.8) -> str | No
     return first[0]
 
 
+_OPEN_NO_3B = ("QUADRE", "LLIURE", "BANDA", "QUILLES", "ARTISTIC", "BIATHL", "600", "71/2", "47/2")
+# Proves de zona, provincials i júniors: porten «OPEN» al nom però no són Opens
+# Catalans. El reglament (art. XVIII) només compta «els últims cinc Opens
+# Catalans disputats»; un OPEN ZONA 2 o un OPEN JUNIOR entrava a la finestra i
+# desplaçava un open de debò.
+_OPEN_NO_CATALA = ("ZONA", "PROVINCIAL", "JUNIOR")
+
+
+def es_open_del_ranquing(nom: str | None) -> bool:
+    """Si el torneig és un Open Català de tres bandes (hi puntua al rànquing d'opens).
+
+    Diu OPEN i no porta cap altra modalitat (alguns són «OPEN MATARO» o «OPEN
+    COSTA DAURADA», sense «tres bandes»). Els femenins tenen rànquing propi.
+    """
+    u = "".join(
+        c for c in unicodedata.normalize("NFD", nom or "") if unicodedata.category(c) != "Mn"
+    ).upper()
+    if "OPEN" not in u or "FEMENI" in u:
+        return False
+    return not any(m in u for m in (*_OPEN_NO_3B, *_OPEN_NO_CATALA))
+
+
+def ordre_cronologic(ids: list[int], dates: dict, divisio: dict) -> list[int]:
+    """Opens del més antic al més nou, per la data en què es van jugar.
+
+    L'`id` de divisió de la federació no és cronològic (un open de zona o un de
+    la temporada següent pot tenir un número més baix que un d'anterior). Qui no
+    té data (la ingesta no n'ha pogut lligar cap partida) hereta la de l'open
+    anterior per número de divisió, i així no salta al principi de tot.
+    """
+    per_divisio = sorted(ids, key=lambda t: divisio.get(t) or 0)
+    efectiva: dict = {}
+    darrera = ""
+    for t in per_divisio:
+        darrera = dates.get(t) or darrera
+        efectiva[t] = darrera
+    return sorted(per_divisio, key=lambda t: (efectiva[t], divisio.get(t) or 0))
+
+
 def publish_open_ranking(
     db_path: Path | None = None, on_progress: Progress | None = None
 ) -> dict[str, int]:
@@ -4365,14 +4405,12 @@ def publish_open_ranking(
 
     # Un open és del circuit de 3 bandes si diu OPEN i no porta cap altra modalitat
     # (alguns es diuen "OPEN MATARO"/"OPEN COSTA DAURADA", sense "TRES BANDES").
-    _no3b = ("QUADRE", "LLIURE", "BANDA", "QUILLES", "ARTISTIC", "BIATHL", "600", "71/2", "47/2")
     open_rows = [
         o
         for o in conn.execute(
             "SELECT id, nom, torneig_id_extern, divisio_id_extern FROM torneigs_individuals"
         ).fetchall()
-        if "OPEN" in (o["nom"] or "").upper()
-        and not any(b in (o["nom"] or "").upper() for b in _no3b)
+        if es_open_del_ranquing(o["nom"])
     ]
     if not open_rows:
         conn.close()
@@ -4443,7 +4481,7 @@ def publish_open_ranking(
     club_fallback = club_master(conn)
 
     # GENERAL = opens NO femenins (els femenins tenen taula de punts pròpia, pendent).
-    # Cronologia: divisio_id_extern (la FCB l'assigna creixent per cada open disputat).
+    # Cronologia: per data de l'open (vegeu `ordre_cronologic`).
     divid = {o["id"]: o["divisio_id_extern"] for o in open_rows}
     extern = {o["id"]: (o["torneig_id_extern"], o["divisio_id_extern"]) for o in open_rows}
     gen_ids = [o["id"] for o in open_rows if "FEMENI" not in (o["nom"] or "").upper()]
@@ -4459,7 +4497,7 @@ def publish_open_ranking(
         if fora:
             prog("ok", f"rànquing d'opens: {len(fora)} open(s) en curs fora de les rondes")
         gen_ids = [t for t in gen_ids if t not in fora]
-    ordered = sorted(gen_ids, key=lambda t: divid.get(t, 0))
+    ordered = ordre_cronologic(gen_ids, open_date, divid)
 
     # Desempat #3 (Art. XVIII): mitjana 3 bandes més recent per jugador.
     mitj: dict = {}
