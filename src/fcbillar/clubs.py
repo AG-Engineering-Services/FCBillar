@@ -66,13 +66,18 @@ els teníem.
 
 ## El que NO s'unifica
 
-Vuit clubs de la base de dades no surten al cens oficial i es queden com estan:
-són d'altres temporades —Montmeló, Diamond Barcelona, Casino Olotí, Dany-Ells,
-L'Amistat, La Colmena, Mollerussa— i el **B.C.Olesa**, que és ben viu i juga a
-divisió d'Honor però que la federació no té publicat al seu llistat.
+Sis clubs de la base de dades no surten al cens oficial i es queden com estan:
+són d'altres temporades -Montmeló, Diamond Barcelona, Casino Olotí, La Colmena,
+Mollerussa- i el **B.C.Olesa** (que el cens 2026-27 escriu «BC OLESA»).
+
+La revisió del 16/12/2026 va unificar el que encara sortia partit al núvol:
+«C.B.OLESA» (fitxa buida) amb «BC OLESA»; «VILANOVA» i les «zona 1»/«Z1» de la
+lliga de 4 Modalitats amb el club de debò; les tres grafies de «DANY-ELLS»; i
+«L'AMISTAT» amb «MOLLERUSSA», perquè hi juguen els mateixos jugadors.
 
 I dos que no són clubs: «FEDERACIO CATALANA DE BILLAR», que surt com a
-organitzadora, i «INDEPENDENT», que són els jugadors amb llicència pròpia.
+organitzadora, «INDEPENDENT», que són els jugadors amb llicència pròpia, i
+«Descans», l'equip que reposa en un grup senar.
 """
 
 from __future__ import annotations
@@ -94,10 +99,41 @@ ALIES: dict[str, str] = {
     "PUNT D'ATAC": "C.B.PUNT D'ATAC",
     "SANT ADRIÀ": "C.B.SANT ADRIÀ",
     "SB FOMENT MOLINS": "S.B.F.MOLINS",
+    # Revisió del 16/12/2026, club per club, mirant qui hi apunta al núvol.
+    # El «C.B.OLESA» és una fitxa buida (cap jugador, cap equip); tot el cens
+    # 2026-27 -afiliacions, inscrits, jugadors- diu «BC OLESA».
+    "C.B.OLESA": "BC OLESA",
+    # «VILANOVA» és el nom de la classificació 2018-19 i del sorteig; el cens
+    # 2026-27 (21 afiliacions, 16 inscrits, 14 jugadors) diu «C.B.VILANOVA».
+    "VILANOVA": "C.B.VILANOVA",
+    # La lliga de 4 Modalitats posa «zona 1» o «Z1» al nom de l'equip i el
+    # resolutor en feia un club: sempre és el club de la dreta.
+    "Vilanova zona 1": "C.B.VILANOVA",
+    "Tarragona Z1": "C.B.TARRAGONA",
+    "Mont-roig zona 1": "C.B.MONT-ROIG",
+    "Punt d'Atac Z1": "C.B.PUNT D'ATAC",
+    "Gran Penya zona 1": "S.B.LA GRAN PENYA",
+    "La Gran Penya Z1": "S.B.LA GRAN PENYA",
+    # Tres grafies d'un sol club (el guionet i l'apòstrof no compten); és la
+    # que ja publicaven les afiliacions i els opens.
+    "DANY-ELLS": "DANY-ELLS C.B.",
+    # Les classificacions de lliga l'escriuen sense prefix.
+    "FOMENT MOLINS": "S.B.F.MOLINS",
+    "CASAL CERVERA": "S.E.CASAL CERVERA",
+    "LA UNIÓ CORAL": "B.LA UNIÓ CORAL",
+    "2000 CERDANYOLA": "C.B.2000 CERDANYOLA",
+    # «L'AMISTAT» (tres bandes 2016-19) és el club de Mollerussa: cinc dels sis
+    # jugadors que el 4 Modalitats posa a «MOLLERUSSA» són els mateixos que el
+    # rànquing de lliga posa a «L'AMISTAT» (Cantero, Cusiné, Hernández, Polo,
+    # Tolsa), i la base ja el coneix com «C.B. L'AMISTAT MOLLERUSSA».
+    "L'AMISTAT": "MOLLERUSSA",
+    "C.B.L'AMISTAT MOLLERUSSA": "MOLLERUSSA",
+    "C.B.AMISTAT MOLLERUSSA": "MOLLERUSSA",
 }
 
 #: No són clubs, encara que ocupin una fila a la taula.
-NO_SON_CLUBS = frozenset({"FEDERACIO CATALANA DE BILLAR", "INDEPENDENT"})
+#: «Descans» és l'equip que reposa a la jornada d'un grup senar.
+NO_SON_CLUBS = frozenset({"FEDERACIO CATALANA DE BILLAR", "INDEPENDENT", "Descans"})
 
 
 def normalitza(nom: str) -> str:

@@ -296,7 +296,7 @@ def test_el_club_amb_el_prefix_equivocat_es_resol_pel_nom(tmp_path) -> None:
     cens = [r[0] for r in repo.conn.execute("SELECT nom FROM clubs")]
 
     assert A.resol_club(repo, "C.B.GRANOLLERS", cens) == "B.C.GRANOLLERS"
-    # El que ja és al cens es resol com sempre, sense passar pel sufix.
-    assert A.resol_club(repo, "C.B.OLESA", cens) == "C.B.OLESA"
+    # «C.B.OLESA» és un àlies de `clubs.ALIES` i va a l'oficial, no a la fitxa buida.
+    assert A.resol_club(repo, "C.B.OLESA", cens) == "BC OLESA"
     # I el que casaria amb dos clubs segueix sense triar-se.
     assert A.resol_club(repo, "S.B.OLESA", cens) is None

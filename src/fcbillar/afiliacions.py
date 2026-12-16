@@ -48,6 +48,8 @@ import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from fcbillar.clubs import canonic
+
 log = logging.getLogger(__name__)
 
 #: Les competicions que sap distingir. 'LLIGA' porta la modalitat de la lliga i
@@ -150,6 +152,7 @@ def resol_club(repo, nom: str, cens: list[str]) -> str | None:
     de la final d'Honor de tres bandes de 2026-27 diu «C.B.GRANOLLERS» d'un club
     que es diu «B.C.GRANOLLERS». Val la mateixa regla: si en surt més d'un, cap.
     """
+    nom = canonic(nom)
     cid = repo.resolve_club_id_by_nom(nom)
     if cid is not None:
         fila = repo.conn.execute("SELECT nom FROM clubs WHERE id = ?", (cid,)).fetchone()
