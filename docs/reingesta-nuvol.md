@@ -51,8 +51,8 @@ Release una BD més vella que la del núvol i la trepitjaria.
   transferència de Neon, i els rècords canvien poc. Es pot llançar a mà amb
   `uv run python scripts/publish_records.py` (cal `NEON_DATA_API_URL` i `NEON_SERVICE_ROLE_TOKEN`).
 - L'estat de la darrera passada és al resum del job i a `fcbillar.reingest_requests`
-  (`done`/`error`). La taula `fcbillar.cloud_status` ja no té cap productor ni lector al codi
-  (es va retirar el 16/12/2026) i es pot esborrar del núvol.
+  (`done`/`error`). La taula `fcbillar.cloud_status`, que ja no tenia productor ni lector,
+  es va retirar del codi i esborrar del núvol el 16/12/2026.
 
 ## Secrets i variables
 
