@@ -917,6 +917,23 @@ def clubs_merge_cmd(
     )
 
 
+@app.command("fusiona-fitxes")
+def fusiona_fitxes_cmd() -> None:
+    """Fusiona les fitxes provisionals (`name:…`) amb la federada del mateix jugador.
+
+    Una fitxa provisional neix quan una partida porta un nom que no casa amb cap
+    fitxa: sovint és la mateixa persona escrita d'una altra manera (accents,
+    ordre dels cognoms). Si hi ha una sola fitxa federada amb les mateixes
+    paraules, s'hi passa tot i la provisional s'esborra.
+    """
+    settings = get_settings()
+    conn = ensure_schema(settings.db_path)
+    fetes = Repository(conn).fusiona_fitxes_provisionals()
+    for vell, nou in fetes:
+        console.print(f"  {vell} → {nou}")
+    console.print(f"[green]{len(fetes)} fitxes provisionals fusionades.[/]")
+
+
 @clubs_app.command("unifica")
 def clubs_unifica_cmd(
     aplica: bool = typer.Option(
