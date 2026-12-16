@@ -18,6 +18,23 @@ export interface OpenGrupFila {
 	jugadors: { jugador: string | null; player_fcb_id?: string | null }[] | null;
 }
 
+/**
+ * Si el nom és el d'un grup de debò. La federació publica «RESERVATS» amb la
+ * resta de grups, però són els jugadors de reserva, que no juguen entre ells:
+ * no és un grup ni compta a cap rànquing de fase.
+ */
+export function esGrupReal(nom: string | null | undefined): boolean {
+	return !/^\s*reservats?\s*$/i.test(nom ?? '');
+}
+
+/**
+ * Si algú de la fase ja ha jugat. Un sorteig publicat sense cap partida jugada
+ * porta tothom amb 0 punts i sense mitjana: ordenar-los no vol dir res.
+ */
+export function faseJugada(files: { punts: number | null; mitjana: number | null }[]): boolean {
+	return files.some((r) => r.mitjana != null || (r.punts ?? 0) > 0);
+}
+
 export interface GrupRep {
 	nom: string;
 	data: string | null;
@@ -269,7 +286,7 @@ function grupsDeLaFase(
 	comps: string[][],
 	grupsPublicats: OpenGrupFila[]
 ): GrupRep[] {
-	const publicats = grupsPublicats.filter((g) => g.fase_id === faseId);
+	const publicats = grupsPublicats.filter((g) => g.fase_id === faseId && esGrupReal(g.grup_nom));
 	const perNom = new Map<string, GrupRep>();
 	const afegeix = (nom: string, data: string | null) => {
 		if (!perNom.has(nom)) perNom.set(nom, { nom, data, jugadors: [], partides: [] });

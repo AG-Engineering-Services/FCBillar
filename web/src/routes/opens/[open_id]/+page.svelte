@@ -2,7 +2,14 @@
 	import AvisError from '$lib/components/AvisError.svelte';
 	import ClubsOpens from '$lib/components/ClubsOpens.svelte';
 	import FasesOpen from '$lib/components/FasesOpen.svelte';
-	import { clauJugador, construeix, type OpenGrupFila, type Reproduccio } from '$lib/reproduccio';
+	import {
+		clauJugador,
+		construeix,
+		esGrupReal,
+		faseJugada,
+		type OpenGrupFila,
+		type Reproduccio
+	} from '$lib/reproduccio';
 	import { esOpen3B, puntsOpen } from '$lib/clubsOpens';
 	import { mitjana3 } from '$lib/formats';
 	import { page } from '$app/stores';
@@ -20,6 +27,7 @@
 	let partides = $state<any[]>([]);
 	let fases = $state<OpenFase[]>([]);
 	let ranquing = $state<OpenFaseRanquing[]>([]);
+	let grups = $state.raw<OpenGrupFila[]>([]);
 	let faseOberta = $state<number | null>(null);
 	// Sense proxy: `construeix` i el component comparen partides per identitat.
 	let rep = $state.raw<Reproduccio>({ fases: [], passos: [] });
@@ -69,8 +77,8 @@
 			rows = (cl ?? []) as OpenClassification[];
 			partides = op;
 			fases = (fs ?? []) as OpenFase[];
-			ranquing = (rq ?? []) as OpenFaseRanquing[];
-			const grups = (gr ?? []) as OpenGrupFila[];
+			ranquing = ((rq ?? []) as OpenFaseRanquing[]).filter((r) => esGrupReal(r.grup_nom));
+			grups = (gr ?? []) as OpenGrupFila[];
 			rep = construeix(fases, grups, op);
 			const ids = new Map<string, string>();
 			for (const r of [...rows, ...ranquing])
@@ -81,8 +89,11 @@
 			idDe = ids;
 			// S'obre l'última ronda amb rànquing, que és la que algú vol veure:
 			// la que s'acaba de jugar i decideix qui passa.
-			const ambRanquing = fases.filter((f) => ranquing.some((r) => r.fase_id === f.fase_id));
-			faseOberta = ambRanquing.at(-1)?.fase_id ?? null;
+			// Si la darrera ronda és sorteig pur, s'obre la darrera que ja té resultats.
+			const jugades = fasesAmbRanquing.filter((f) =>
+				faseJugada(ranquing.filter((r) => r.fase_id === f.fase_id))
+			);
+			faseOberta = (jugades.at(-1) ?? fasesAmbRanquing.at(-1))?.fase_id ?? null;
 		} catch (e) {
 			error = (e as Error).message;
 		} finally {
@@ -133,6 +144,11 @@
 		fases.filter((f) => ranquing.some((r) => r.fase_id === f.fase_id))
 	);
 	const ranquingDeLaFase = $derived(ranquing.filter((r) => r.fase_id === faseOberta));
+	/** Una ronda sortejada però sense cap partida jugada no té rànquing que ensenyar. */
+	const faseSenseJugar = $derived(ranquingDeLaFase.length > 0 && !faseJugada(ranquingDeLaFase));
+	const grupsSorteig = $derived(
+		grups.filter((g) => g.fase_id === faseOberta && esGrupReal(g.grup_nom))
+	);
 	/** Quants grups té la fase oberta: serveix per dir quants primers, quants segons… */
 	const grupsDeLaFase = $derived(
 		new Set(ranquingDeLaFase.map((r) => r.grup_nom).filter(Boolean)).size
@@ -200,7 +216,22 @@
 					</button>
 				{/each}
 			</div>
-			{#if ranquingDeLaFase.length}
+			{#if faseSenseJugar}
+				<p class="rounded-xl bg-slate-50 px-3 py-3 text-sm text-slate-600 ring-1 ring-slate-200 dark:bg-slate-800/60 dark:text-slate-300 dark:ring-slate-700">
+					Aquesta ronda encara no s'ha jugat: no hi ha cap partida amb resultat, així que no hi ha rànquing. Hi ha {ranquingDeLaFase.length} jugadors{grupsDeLaFase ? ` repartits en ${grupsDeLaFase} grups` : ''}.
+				</p>
+				{#if grupsSorteig.length}
+					<ul class="mt-2 grid gap-x-4 sm:grid-cols-2">
+						{#each grupsSorteig as g (g.grup_nom)}
+							<li class="border-b border-slate-200 py-1.5 text-sm dark:border-slate-800">
+								<span class="font-semibold">{g.grup_nom}</span>
+								{#if g.data}<span class="text-xs text-slate-500 dark:text-slate-400"> · {g.data.slice(0, 10).split('-').reverse().join('/')}</span>{/if}
+								<span class="block text-xs text-slate-600 dark:text-slate-300">{(g.jugadors ?? []).map((j) => j.jugador?.split(',')[0]).filter(Boolean).join(' · ')}</span>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			{:else if ranquingDeLaFase.length}
 				<div
 					class="overflow-hidden rounded-xl bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800"
 				>
