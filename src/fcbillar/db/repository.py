@@ -29,6 +29,20 @@ from fcbillar.models import (
 _RE_LLETRA_EQUIP = re.compile(r"""\s*["'«]?\s*[A-Z]\s*["'»]?\s*$""")
 
 
+def clau_paraules(nom: str | None) -> frozenset[str]:
+    """Les paraules d'un nom, sense accents, majúscules, puntuació ni ordre."""
+    sense = unicodedata.normalize("NFD", nom or "")
+    net = "".join(c for c in sense if unicodedata.category(c) != "Mn").lower()
+    return frozenset(re.findall(r"[a-z0-9]+", net))
+
+
+def _te_taula(conn: sqlite3.Connection, nom: str) -> bool:
+    fila = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (nom,)
+    ).fetchone()
+    return fila is not None
+
+
 class Repository:
     def __init__(self, conn: sqlite3.Connection) -> None:
         self.conn = conn
@@ -362,7 +376,94 @@ class Repository:
         rows = self.conn.execute("SELECT fcb_id FROM players WHERE nom = ?", (nom,)).fetchall()
         if len(rows) == 1:
             return rows[0][0]
-        return None
+        if rows:
+            return None
+        return self._fitxa_real_per_paraules(nom)
+
+    def _fitxa_real_per_paraules(self, nom: str) -> str | None:
+        """La fitxa federada amb les mateixes paraules que `nom`, si n'hi ha una sola.
+
+        La federació no sempre escriu un nom igual: «CUARTAS CARDENAS, MARINO» a
+        les partides i «CUARTAS CÁRDENAS, MARINO» al rànquing, o «GONZALEZ
+        TORRUBIA, JOSE» i «TORRUBIA GONZÁLEZ, JOSÉ». Sense això, cada grafia
+        nova creava una fitxa `name:` que partia les partides d'una persona en
+        dues. Es comparen les paraules sense accents ni majúscules ni ordre, i
+        només contra fitxes amb llicència; si n'hi ha dues, no se'n tria cap.
+        """
+        clau = clau_paraules(nom)
+        if len(clau) < 2:
+            return None
+        trobades = [
+            fcb_id
+            for fcb_id, altre in self.conn.execute(
+                "SELECT fcb_id, nom FROM players WHERE fcb_id NOT LIKE ?",
+                (f"{self.PLACEHOLDER_PREFIX}%",),
+            )
+            if clau_paraules(altre) == clau
+        ]
+        return trobades[0] if len(trobades) == 1 else None
+
+    def fusiona_fitxes_provisionals(self) -> list[tuple[str, str]]:
+        """Fusiona cada fitxa `name:` amb la federada de les mateixes paraules.
+
+        Les partides, les classificacions dels individuals, les entrades de
+        rànquing i els socis de club virtual passen a la fitxa federada, i la
+        provisional s'esborra. On la federada ja hi era (la mateixa classificació
+        amb totes dues), es queda la de la federada. Si una partida havia entrat
+        per totes dues bandes, ara surt dues vegades: la junta `dedup_games`, que
+        a la reingesta va just després. Torna `[(provisional, federada)]`.
+        """
+        p = self.PLACEHOLDER_PREFIX
+        reals: dict[frozenset[str], list[tuple[int, str]]] = {}
+        for pid, fcb_id, nom in self.conn.execute(
+            "SELECT id, fcb_id, nom FROM players WHERE fcb_id NOT LIKE ?", (f"{p}%",)
+        ):
+            reals.setdefault(clau_paraules(nom), []).append((pid, fcb_id))
+
+        fetes: list[tuple[str, str]] = []
+        provisionals = self.conn.execute(
+            "SELECT id, fcb_id, nom FROM players WHERE fcb_id LIKE ?", (f"{p}%",)
+        ).fetchall()
+        for vell, fcb_vell, nom in provisionals:
+            clau = clau_paraules(nom)
+            candidats = reals.get(clau, []) if len(clau) >= 2 else []
+            if len(candidats) != 1:
+                continue
+            nou, fcb_nou = candidats[0]
+            # Tot o res per a cada fitxa: una fusió a mitges deixaria partides
+            # apuntant a una fitxa esborrada.
+            self.conn.execute("SAVEPOINT fusio_fitxa")
+            try:
+                self._fusiona_fitxa(vell, fcb_vell, nou, fcb_nou)
+            except Exception:
+                self.conn.execute("ROLLBACK TO fusio_fitxa")
+                self.conn.execute("RELEASE fusio_fitxa")
+                raise
+            self.conn.execute("RELEASE fusio_fitxa")
+            fetes.append((fcb_vell, fcb_nou))
+        return fetes
+
+    def _fusiona_fitxa(self, vell: int, fcb_vell: str, nou: int, fcb_nou: str) -> None:
+        for sql in (
+            "UPDATE games SET player1_id = ? WHERE player1_id = ?",
+            "UPDATE games SET player2_id = ? WHERE player2_id = ?",
+            "UPDATE games SET guanyador_id = ? WHERE guanyador_id = ?",
+            "UPDATE OR IGNORE ranking_game_links SET player_id_origen = ? WHERE player_id_origen = ?",
+            "UPDATE OR IGNORE ranking_entries SET player_id = ? WHERE player_id = ?",
+            "UPDATE OR IGNORE torneig_participants SET player_id = ? WHERE player_id = ?",
+            "UPDATE OR IGNORE virtual_club_members SET player_id = ? WHERE player_id = ?",
+        ):
+            self.conn.execute(sql, (nou, vell))
+        # El que no s'ha pogut moure perquè la federada ja hi era.
+        self.conn.execute("DELETE FROM ranking_game_links WHERE player_id_origen = ?", (vell,))
+        for taula in ("ranking_entries", "torneig_participants", "virtual_club_members"):
+            self.conn.execute(f"DELETE FROM {taula} WHERE player_id = ?", (vell,))
+        if _te_taula(self.conn, "club_plantilles"):
+            self.conn.execute(
+                "UPDATE club_plantilles SET player_fcb_id = ? WHERE player_fcb_id = ?",
+                (fcb_nou, fcb_vell),
+            )
+        self.conn.execute("DELETE FROM players WHERE id = ?", (vell,))
 
     def get_player_nom_by_fcb_id(self, fcb_id: str) -> str | None:
         row = self.conn.execute("SELECT nom FROM players WHERE fcb_id = ?", (fcb_id,)).fetchone()

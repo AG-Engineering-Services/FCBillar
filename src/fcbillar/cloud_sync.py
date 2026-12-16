@@ -301,6 +301,9 @@ def publish_rankings(
             sb, "ranking_entries", entries, "modalitat_codi,num_seq,player_fcb_id", prog
         )
     counts["ranking_entries_retirades"] = _retira_entrades_sobrants(sb, entries, prog)
+    counts["players_provisionals_retirades"] = _retira_fitxes_provisionals(
+        sb, {p["fcb_id"] for p in players}, prog
+    )
 
     conn.close()
     return counts
@@ -2242,6 +2245,47 @@ def bd_fresca() -> bool:
     import os
 
     return os.environ.get("FCBILLAR_BD_FRESCA") == "1"
+
+
+def _retira_fitxes_provisionals(sb, publicades: set[str], prog: Progress) -> int:
+    """Esborra del núvol les fitxes `name:` que la BD ja ha fusionat.
+
+    `fusiona-fitxes` passa una fitxa provisional a la federada i l'esborra de la
+    BD, però l'upsert de `players` no esborra: la provisional es quedava al núvol
+    i la cerca la continuava trobant. Només toca fitxes `name:`, i amb les
+    guardes de `_retira_el_que_no_es_publica` (BD fresca, i no més d'un 10%).
+    """
+    if not bd_fresca():
+        prog("info", "players: no és la BD del Release (FCBILLAR_BD_FRESCA), no retiro res")
+        return 0
+    vives = {f for f in publicades if f.startswith("name:")}
+    if not vives:
+        return 0
+    try:
+        al_nuvol = _totes_amb(
+            lambda: sb.table("players").select("fcb_id").like("fcb_id", "name:*").order("fcb_id")
+        )
+    except Exception as e:
+        prog("warn", f"players: no s'han pogut llegir les fitxes provisionals ({e})")
+        return 0
+    sobrants = [f["fcb_id"] for f in al_nuvol if f["fcb_id"] not in vives]
+    if len(sobrants) > max(20, len(vives) // 10):
+        prog(
+            "warn",
+            f"players: {len(sobrants)} fitxes provisionals del núvol no es publiquen; "
+            "massa per retirar-les sense mirar: NO s'ha retirat res.",
+        )
+        return 0
+    retirades = 0
+    for fcb_id in sobrants:
+        try:
+            sb.table("players").delete(returning=_MINIM).eq("fcb_id", fcb_id).execute()
+            retirades += 1
+        except Exception as e:  # una fila d'una altra taula encara hi apunta
+            prog("warn", f"players: no s'ha pogut retirar {fcb_id} ({e})")
+    if retirades:
+        prog("ok", f"players: {retirades} fitxes provisionals retirades (ja fusionades)")
+    return retirades
 
 
 def _retira_el_que_no_es_publica(

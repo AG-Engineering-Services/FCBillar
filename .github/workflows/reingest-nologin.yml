@@ -343,6 +343,12 @@ jobs:
           # d'una classificació que aquesta BD no té.
           run "rfeb-fulls"           uv run --no-dev fcbillar rfeb-fulls --baixa vius --nomes-vius
 
+          # Fitxes provisionals (`name:…`) que són un jugador federat escrit d'una
+          # altra manera: CUARTAS CARDENAS i CUARTAS CÁRDENAS, GONZALEZ TORRUBIA i
+          # TORRUBIA GONZÁLEZ. Les seves partides passen a la fitxa federada; va
+          # abans de `dedup-games`, que junta les que surten repetides en fer-ho.
+          run "fusiona-fitxes"       uv run --no-dev fcbillar fusiona-fitxes
+
           # Partides que hi són dues vegades amb ids diferents (un jugador que
           # ha rebut la llicència i les seves partides velles tornen amb un id
           # nou). Abans de publicar: `publish-cloud` retira del núvol les que ja
