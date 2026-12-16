@@ -5887,8 +5887,6 @@ def publish_afiliacions(
     return {"afiliacions": n}
 
 
-#: «C.B.L'AMISTAT MOLLERUSSA» no es converteix en «MOLLERUSSA» fins que
-#: l'usuari decideixi quin dels dos és el nom del club: es publica com ve.
 def _casa_amb_mes_d_un_club(repo, text: str) -> bool:
     """Si el text és el nom (o un àlies) de dos clubs diferents de la taula.
 
