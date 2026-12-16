@@ -212,12 +212,15 @@ def publish_rankings(
     counts["modalitats"] = _upsert(sb, "modalitats", mods, "codi_fcb", prog)
 
     # 2. clubs
+    destins = _destins_de_club(conn)
     clubs = [
         {"fcb_id": r["fcb_id"], "nom": r["nom"]}
         for r in conn.execute("SELECT fcb_id, nom FROM clubs")
+        if r["fcb_id"] not in destins
     ]
     club_ids = {c["fcb_id"] for c in clubs}
     counts["clubs"] = _upsert(sb, "clubs", clubs, "fcb_id", prog)
+    _reapunta_clubs_retirats(sb, destins, club_ids, prog)
     counts["clubs_retirats"] = _retira_clubs_fusionats(sb, club_ids, prog)
 
     # 3. players (club_fcb_id null si el club no és a la taula → respecta la FK)
@@ -228,7 +231,8 @@ def publish_rankings(
         FROM players p LEFT JOIN clubs c ON c.id = p.club_id
         """
     ):
-        club = r["club_fcb_id"] if r["club_fcb_id"] in club_ids else None
+        club = _club_fcb_publicat(destins, r["club_fcb_id"])
+        club = club if club in club_ids else None
         players.append(
             {
                 "fcb_id": r["fcb_id"],
@@ -1717,6 +1721,7 @@ def publish_lliga(
             (lliga,),
         )
     }
+    destins_club = _destins_de_club(conn)
     equips = {
         r["id"]: (r["nom"], r["fcb_id"], r["lletra"], r["club_id"])
         for r in conn.execute(
@@ -1876,7 +1881,9 @@ def publish_lliga(
                 "grup_id": gid,
                 "posicio": pos,
                 "equip": equip_text if equip_text is not None else _nom_equip(eid, equips),
-                "club_fcb_id": club_fcb if eid is None else equips.get(eid, (None, None))[1],
+                "club_fcb_id": _club_fcb_publicat(
+                    destins_club, club_fcb if eid is None else equips.get(eid, (None, None))[1]
+                ),
                 "pj": s["pj"],
                 "g": s["g"],
                 "e": s["e"],
@@ -2132,6 +2139,75 @@ def _avisa_de_pedacos(sb, vius: set[str], prog) -> int:
     return len(duplicats)
 
 
+def _destins_de_club(conn) -> dict[str, tuple[str, str] | None]:
+    """On va a parar cada fitxa de `clubs` quan es publica.
+
+    `fcb_id` local -> `(nom, fcb_id)` del club que la substitueix, o `None` si
+    no és un club (la federació, «Independent», «Descans»). Les fitxes que no hi
+    surten es publiquen tal com són. Un nom de `clubs.ALIES` només es
+    substitueix si l'oficial és a la taula: val més un duplicat que un club
+    penjat de res.
+    """
+    from fcbillar.clubs import canonic, es_club, normalitza
+
+    files = [(r[0], r[1]) for r in conn.execute("SELECT fcb_id, nom FROM clubs")]
+    per_nom = {normalitza(nom): (nom, fcb) for fcb, nom in files}
+    out: dict[str, tuple[str, str] | None] = {}
+    for fcb, nom in files:
+        if not es_club(nom):
+            out[fcb] = None
+            continue
+        oficial = per_nom.get(normalitza(canonic(nom)))
+        if oficial is not None and oficial[1] != fcb:
+            out[fcb] = oficial
+    return out
+
+
+def _club_fcb_publicat(destins: dict, fcb_id: str | None) -> str | None:
+    """El `club_fcb_id` que es publica per a una fitxa local (`None` si no és club)."""
+    if fcb_id is None:
+        return None
+    if fcb_id in destins:
+        d = destins[fcb_id]
+        return d[1] if d else None
+    return fcb_id
+
+
+def _reapunta_clubs_retirats(sb, destins: dict, publicats: set[str], prog) -> int:
+    """Passa les referències dels clubs duplicats al club que els substitueix.
+
+    Les classificacions antigues de lliga (2018-19...) no es tornen a publicar a
+    cada passada, i es quedaven apuntant a «VILANOVA» per sempre: això en
+    bloquejava la retirada. NOMÉS des d'una BD fresca (com la resta de
+    retirades) i només per als clubs que encara són al núvol.
+    """
+    if not bd_fresca():
+        return 0
+    try:
+        al_nuvol = {r["fcb_id"] for r in _totes_les_files(sb, "clubs", "fcb_id")}
+    except Exception as exc:
+        prog("warn", f"no s'han pogut llegir els clubs del núvol ({exc})")
+        return 0
+    n = 0
+    for vell, d in sorted(destins.items()):
+        nou = d[1] if d else None
+        if vell in publicats or vell not in al_nuvol or (nou is not None and nou not in publicats):
+            continue
+        for taula, columna in _REFERENTS_DE_CLUB:
+            sb.table(taula).update({columna: nou}, returning=_MINIM).eq(columna, vell).execute()
+        n += 1
+        prog("ok", f"clubs: les referències de «{vell}» passen a «{nou}»")
+    return n
+
+
+_REFERENTS_DE_CLUB = (
+    ("players", "club_fcb_id"),
+    ("lliga_standings", "club_fcb_id"),
+    ("lliga_player_rankings", "club_fcb_id"),
+    ("lliga4m_standings", "club_fcb_id"),
+)
+
+
 def _retira_clubs_fusionats(sb, vius: set[str], prog) -> int:
     """Treu del núvol els clubs que ja no són al cens.
 
@@ -2157,12 +2233,7 @@ def _retira_clubs_fusionats(sb, vius: set[str], prog) -> int:
 
     # Qui els referencia. Són poques taules i la llista va explícita: afegir-ne
     # una de nova ha de ser una decisió, no un descuit.
-    referents = [
-        ("players", "club_fcb_id"),
-        ("lliga_standings", "club_fcb_id"),
-        ("lliga_player_rankings", "club_fcb_id"),
-        ("lliga4m_standings", "club_fcb_id"),
-    ]
+    referents = _REFERENTS_DE_CLUB
     # Es pregunta CLUB A CLUB i no tots de cop amb un `in_`. Amb la llista
     # sencera, la resposta la talla PostgREST a mil files: si un club en té mil
     # cinc-centes, les del següent queden fora del tall, aquell sembla lliure i
@@ -3030,8 +3101,9 @@ def publish_lliga_player_rankings(
     # tot, aquesta taula no s'havia tornat a publicar des de la unificació de
     # clubs, o sigui que hi quedaven noms vells («SB FOMENT MOLINS» contra
     # «S.B.F.MOLINS»). Creuar-les per nom deixava cinc clubs sense casar.
+    destins_club = _destins_de_club(conn)
     equip_club = {
-        r["id"]: (r["nom"], r["fcb_id"])
+        r["id"]: destins_club.get(r["fcb_id"], (r["nom"], r["fcb_id"]))
         for r in conn.execute(
             "SELECT e.id, c.nom, c.fcb_id FROM equips e JOIN clubs c ON c.id = e.club_id"
         )
@@ -5911,11 +5983,6 @@ def publish_afiliacions(
     return {"afiliacions": n}
 
 
-#: «C.B.L'AMISTAT MOLLERUSSA» no es converteix en «MOLLERUSSA» fins que
-#: l'usuari decideixi quin dels dos és el nom del club: es publica com ve.
-_CLUBS_SENSE_UNIFICAR = frozenset({"CBLAMISTATMOLLERUSSA"})
-
-
 def _casa_amb_mes_d_un_club(repo, text: str) -> bool:
     """Si el text és el nom (o un àlies) de dos clubs diferents de la taula.
 
@@ -5959,7 +6026,13 @@ def _club_publicat(repo, text: str | None, cache: dict | None = None) -> str | N
         return cache[text]
     from fcbillar.clubs import canonic, normalitza
 
-    if normalitza(text) in _CLUBS_SENSE_UNIFICAR or _casa_amb_mes_d_un_club(repo, text):
+    original = text
+    explicit = canonic(text)
+    if explicit != text:
+        # Equivalència decidida a `clubs.ALIES`: val encara que la base tingui
+        # el nom vell com a fitxa pròpia o com a àlies d'un altre club.
+        text = explicit
+    elif _casa_amb_mes_d_un_club(repo, text):
         if cache is not None:
             cache[text] = text
         return text
@@ -5981,7 +6054,7 @@ def _club_publicat(repo, text: str | None, cache: dict | None = None) -> str | N
         if fila and fila[0]:
             nom = fila[0]
     if cache is not None:
-        cache[text] = nom
+        cache[original] = nom
     return nom
 
 
@@ -8431,8 +8504,10 @@ def publish_calendari(
         if "lliga_inscrits" in taules
         else []
     )
+    destins_club = _destins_de_club(conn)
     for r in inscrits_lliga:
         r["fitxatge"] = bool(r["fitxatge"])  # SQLite el desa com a 0/1
+        r["club_fcb_id"] = _club_fcb_publicat(destins_club, r["club_fcb_id"])
     conn.close()
 
     # Les dates ISO de SQLite ('2026-09-07') ja són vàlides per a `date` a Postgres;

@@ -146,7 +146,11 @@ def _publica_player_clubs(tmp_path, monkeypatch, clubs, aliases, filles):
 
 
 def test_olesa_dues_files_no_canvia_de_club_entre_temporades(tmp_path, monkeypatch) -> None:
-    """`clubs` té «BC OLESA» (46) i «C.B.OLESA» (293), i l'àlies «C.B.OLESA» va a 46."""
+    """`clubs` té «BC OLESA» (46) i «C.B.OLESA» (293), i l'àlies «C.B.OLESA» va a 46.
+
+    La fitxa 293 és buida i el cens 2026-27 diu «BC OLESA»: `clubs.ALIES` ho
+    decideix, i les quatre grafies es publiquen com a «BC OLESA».
+    """
     grafies = ["C.B.OLESA", "BC OLESA", "B.C.OLESA", "C.B. OLESA"]
     magatzem = _publica_player_clubs(
         tmp_path,
@@ -156,13 +160,12 @@ def test_olesa_dues_files_no_canvia_de_club_entre_temporades(tmp_path, monkeypat
         [(g, 1 + i % 2) for i, g in enumerate(grafies)],
     )
     publicats = {f["open_id"]: f["club"] for f in magatzem["open_classifications"]}
-    # Cada grafia es publica tal com ve: cap la porta a l'altre id.
-    assert publicats[10] == "C.B.OLESA"
+    assert publicats[10] == "BC OLESA"
     assert publicats[11] == "BC OLESA"
-    assert publicats[13] == "C.B. OLESA"
+    assert publicats[13] == "BC OLESA"
 
 
-def test_mollerussa_no_es_converteix_en_mollerussa(tmp_path, monkeypatch) -> None:
+def test_l_amistat_mollerussa_es_mollerussa(tmp_path, monkeypatch) -> None:
     magatzem = _publica_player_clubs(
         tmp_path,
         monkeypatch,
@@ -170,4 +173,4 @@ def test_mollerussa_no_es_converteix_en_mollerussa(tmp_path, monkeypatch) -> Non
         [("C.B.L'AMISTAT MOLLERUSSA", 1)],
         [("C.B.L'AMISTAT MOLLERUSSA", 1)],
     )
-    assert magatzem["open_classifications"][0]["club"] == "C.B.L'AMISTAT MOLLERUSSA"
+    assert magatzem["open_classifications"][0]["club"] == "MOLLERUSSA"
