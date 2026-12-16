@@ -7,7 +7,7 @@
   automatitzar al núvol (GitHub Actions, disparat per Vercel).
 
 Cada acció encua una o més comandes `uv run …` que s'executen EN SÈRIE (cada pas
-aïllat; si un falla, la resta continua, com weekly_reingest.ps1) amb log en viu.
+aïllat; si un falla, la resta continua) amb log en viu.
 """
 from __future__ import annotations
 

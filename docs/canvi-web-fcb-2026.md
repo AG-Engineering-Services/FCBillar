@@ -639,7 +639,7 @@ a mà.
 | `fcb_opens/scraper/` (4.695 l.) | 🔴 Trencat | 8 mòduls amb `www.fcbillar.cat` a dins |
 | `fcb_opens/scraper/open_live.py` | ✅ **Fet** (octubre) | El seguiment en directe llegeix el portal nou amb `fcbillar.scraper.parsers` (§2.12) |
 | `fcb_opens/lliga/parser.py` | 🔴 Trencat | Marcatge antic |
-| [scripts/weekly_reingest.ps1](../scripts/weekly_reingest.ps1) | 🔴 Trencat | Tots els passos d'ingesta |
+| `scripts/weekly_reingest.ps1` | 🔴 Trencat (retirat el 16/12/2026) | Tots els passos d'ingesta |
 | `web/` (SvelteKit → Neon) | 🟢 **Intacte** | No toca la FCB; segueix servint |
 | `desktop/` (PyQt6 → SQLite) | 🟢 **Intacte** | Llegeix la BD local |
 
@@ -698,7 +698,7 @@ El canvi permet esborrar més codi del que obliga a escriure:
   «sessió caducada» del PWA, que ja no es pot encendre.
 - `url_builder.py` i la lògica de fallback entre `data` i `datahome`.
 - La separació entre «ingesta logada local» i «ingesta no-logada al núvol» de
-  [weekly_reingest.ps1](../scripts/weekly_reingest.ps1): **tot pot anar a
+  `weekly_reingest.ps1` (ja retirat): **tot pot anar a
   GitHub Actions**, sense PC encès ni sessió que caduca.
 
 **Dins**
