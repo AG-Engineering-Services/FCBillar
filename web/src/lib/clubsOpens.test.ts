@@ -148,6 +148,9 @@ describe('esOpen3B', () => {
 		expect(esOpen3B('OPEN LLIURE PUNT D\'ATAC')).toBe(false);
 		expect(esOpen3B("OPEN QUADRE 71/2 PUNT D'ATAC")).toBe(false);
 		expect(esOpen3B('OPEN TRES BANDES FEMENÍ')).toBe(false);
+		expect(esOpen3B('OPEN ZONA 2 3 BANDES - DIVISIÓ A')).toBe(false);
+		expect(esOpen3B('3 BANDES - OPEN JUNIOR SANTS')).toBe(false);
+		expect(esOpen3B('X OPEN PROVINCIAL - OPEN ZONA 1')).toBe(false);
 	});
 });
 

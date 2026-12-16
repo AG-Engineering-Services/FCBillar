@@ -145,9 +145,11 @@ export function classificaClubs(opens: OpenClubs[], maxPerOpen = MAX_PER_OPEN): 
  *  rànquing d'opens (cloud_sync `_no3b`): diu OPEN i no porta cap altra
  *  modalitat; alguns es diuen «OPEN MATARÓ», sense «tres bandes». */
 const NO_3B = ['QUADRE', 'LLIURE', 'BANDA', 'QUILLES', 'ARTISTIC', 'BIATHL', '600', '71/2', '47/2'];
+/** Zonals, provincials i júniors: diuen OPEN però no són Opens Catalans i no puntuen. */
+const NO_CATALA = ['ZONA', 'PROVINCIAL', 'JUNIOR'];
 export function esOpen3B(nom: string): boolean {
 	const u = nom.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/TRES BANDES/g, '');
-	return u.includes('OPEN') && !u.includes('FEMENI') && !NO_3B.some((m) => u.includes(m));
+	return u.includes('OPEN') && !u.includes('FEMENI') && ![...NO_3B, ...NO_CATALA].some((m) => u.includes(m));
 }
 
 /** Nom d'open per comparar: sense accents, sense «- ÚNICA» ni espais de més. */
