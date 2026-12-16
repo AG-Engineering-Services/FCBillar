@@ -3768,6 +3768,17 @@ def publish_open_partides(
     return {"open_partides": n, "open_partides_retirades": retirades}
 
 
+def es_grup_real(grup_nom: str | None) -> bool:
+    """Si el grup és un grup de debò i no la llista de RESERVATS.
+
+    La federació publica «RESERVATS» al costat dels grups (a l'open de Mataró del
+    2026, setze noms), però són jugadors de reserva: no juguen entre ells ni
+    puntuen. Com a grup sortia a la pàgina de l'open, i les seves files al
+    rànquing de la fase s'intercalaven entre les dels grups de debò.
+    """
+    return (grup_nom or "").strip().upper() not in ("RESERVAT", "RESERVATS")
+
+
 def publish_open_fases(
     db_path: Path | None = None, on_progress: Progress | None = None
 ) -> dict[str, int]:
@@ -3848,6 +3859,7 @@ def publish_open_fases(
             """,
             (f["fid"],),
         ).fetchall()
+        files = [x for x in files if es_grup_real(x["grup_nom"])]
         for pos, r in enumerate(files, start=1):
             ranquing_rows.append(
                 {
@@ -3937,6 +3949,8 @@ def publish_open_grups(
         return {"open_grups": 0}
 
     for g in grups:
+        if not es_grup_real(g["grup_nom"]):
+            continue
         membres = conn.execute(
             "SELECT jugador_nom FROM torneig_fase_grups "
             "WHERE fase_id = ? AND grup_nom = ? ORDER BY ordre, jugador_nom",

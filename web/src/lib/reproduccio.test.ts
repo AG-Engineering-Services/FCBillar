@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OpenFase, OpenPartida } from './db';
-import { classificacio, construeix, jugadorsDeLaFase } from './reproduccio';
+import { classificacio, construeix, esGrupReal, faseJugada, jugadorsDeLaFase, type OpenGrupFila } from './reproduccio';
 
 let n = 0;
 const p = (fase_id: number, a: string, ca: number | null, b: string, cb: number | null, extra: Partial<OpenPartida> = {}): OpenPartida => ({
@@ -121,5 +121,33 @@ describe('classificacio', () => {
 	it('una partida sense resultat no compta', () => {
 		const files = classificacio(['A', 'B'], [p(1, 'A', null, 'B', null)]);
 		expect(files.every((f) => f.pj === 0)).toBe(true);
+	});
+});
+
+describe('RESERVATS no és un grup', () => {
+	it('esGrupReal descarta els reservats i deixa els grups', () => {
+		expect(esGrupReal('RESERVATS')).toBe(false);
+		expect(esGrupReal(' Reservats ')).toBe(false);
+		expect(esGrupReal('Grup A')).toBe(true);
+		expect(esGrupReal('GRUP G')).toBe(true);
+		expect(esGrupReal(null)).toBe(true);
+	});
+	it('construeix no en fa cap grup', () => {
+		const grups: OpenGrupFila[] = [
+			{ fase_id: 10, grup_nom: 'Grup A', data: null, jugadors: [{ jugador: 'A' }, { jugador: 'B' }, { jugador: 'C' }] },
+			{ fase_id: 10, grup_nom: 'RESERVATS', data: null, jugadors: [{ jugador: 'Z' }] }
+		];
+		const r = construeix([], grups, [p(10, 'A', 20, 'B', 10), p(10, 'A', 20, 'C', 12), p(10, 'B', 20, 'C', 15)]);
+		expect(r.fases[0].grups.map((g) => g.nom)).not.toContain('RESERVATS');
+	});
+});
+
+describe('faseJugada', () => {
+	it('un sorteig sense partides no és jugat', () => {
+		expect(faseJugada([{ punts: 0, mitjana: null }, { punts: null, mitjana: null }])).toBe(false);
+	});
+	it('amb una mitjana o un punt ja ho és', () => {
+		expect(faseJugada([{ punts: 0, mitjana: null }, { punts: 0, mitjana: 0.4 }])).toBe(true);
+		expect(faseJugada([{ punts: 2, mitjana: null }])).toBe(true);
 	});
 });
