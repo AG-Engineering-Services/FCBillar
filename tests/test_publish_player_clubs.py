@@ -152,3 +152,45 @@ def test_l_afiliacio_amb_el_nom_sense_accents_hi_arriba_igual(entorn) -> None:
     conn.close()
 
     assert _publicat(entorn)[("777", "2026-2027")] == "C.B.LLEIDA"
+
+
+def test_un_fitxatge_de_lliga_no_pren_el_club_propi(entorn) -> None:
+    """FELIU PI: la lliga de 3 bandes amb el Mollet de fitxatge, la resta amb el seu club.
+
+    La lliga de 3 bandes manava sobre tot, i el fitxatge li prenia el club.
+    """
+    db, _magatzem = entorn
+    conn = cloud_sync.sqlite3.connect(str(db))
+    conn.execute("INSERT INTO players (id, fcb_id, nom) VALUES (8, '214', 'FELIU PI, PERE')")
+    for competicio, modalitat, club, fitxatge, font in (
+        ("LLIGA", "Tres bandes", "C.B.MOLLET", 1, "lliga_inscrits"),
+        ("LLIGA", "4 Modalitats", "C.B.BANYOLES", 0, "lliga_inscrits"),
+        ("INDIVIDUAL", "Tres bandes", "C.B.BANYOLES", 0, "sorteig_fase"),
+    ):
+        conn.execute(
+            "INSERT INTO afiliacions (temporada, competicio, modalitat, jugador, club, "
+            "fitxatge, font) VALUES ('2026/2027', ?, ?, 'FELIU PI, PERE', ?, ?, ?)",
+            (competicio, modalitat, club, fitxatge, font),
+        )
+    conn.commit()
+    conn.close()
+
+    assert _publicat(entorn)[("214", "2026-2027")] == "C.B.BANYOLES"
+
+
+def test_si_nomes_hi_ha_el_fitxatge_es_queda_aquest(entorn) -> None:
+    """Sense cap altra afiliació, el club del fitxatge és l'únic que se sap."""
+    db, _magatzem = entorn
+    conn = cloud_sync.sqlite3.connect(str(db))
+    conn.execute(
+        "INSERT INTO players (id, fcb_id, nom) VALUES (8, '907', 'PEREZ ANDREU, ALEJANDRO')"
+    )
+    conn.execute(
+        "INSERT INTO afiliacions (temporada, competicio, modalitat, jugador, club, fitxatge, "
+        "font) VALUES ('2026/2027', 'LLIGA', 'Tres bandes', 'PEREZ ANDREU, ALEJANDRO', "
+        "'C.B.MOLLET', 1, 'lliga_inscrits')"
+    )
+    conn.commit()
+    conn.close()
+
+    assert _publicat(entorn)[("907", "2026-2027")] == "C.B.MOLLET"
