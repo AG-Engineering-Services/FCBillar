@@ -52,7 +52,6 @@ const FRESQUES = new Set([
   "sistema_peticio",
   "reingest_requests",
   "open_projection_requests",
-  "cloud_status",
 ]);
 
 /** Les lectures de taules que no han de ser fresques, cap a la ruta amb memòria cau. */
@@ -89,20 +88,6 @@ export const db = new NeonPostgrestClient({
     },
   },
 });
-
-// Estat de l'última reingesta al núvol (taula fcbillar.cloud_status, una sola fila).
-// Avui NO l'escriu ningú: el workflow reingest-nologin.yml ja no crida `fcbillar state
-// report` (la fila és del 28/06/2026, amb last_run=null i session_ok=true). El PWA la
-// llegeix per avisar l'admin quan cal re-login al PC (session_ok=false), cosa que ja no
-// pot passar: no hi ha sessió federativa.
-export interface CloudStatus {
-  session_ok: boolean;
-  last_run: string | null;
-  last_error: string | null;
-  n_ok: number | null;
-  n_fail: number | null;
-  updated_at: string | null;
-}
 
 export interface Modalitat {
   codi_fcb: number;

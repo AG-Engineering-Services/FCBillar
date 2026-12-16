@@ -8,8 +8,9 @@ federació, publica a Neon i torna a pujar les bases al Release.
 Des del canvi de web de la federació (agost de 2026) tot el que s'ingereix és
 públic: no hi ha login, ni captcha, ni navegador. Vegeu
 [`canvi-web-fcb-2026.md`](canvi-web-fcb-2026.md). Aquest workflow és **l'únic amo**
-de la reingesta: la tasca del PC (`scripts/weekly_reingest.ps1`) no s'ha de tornar a
-engegar, perquè pujaria al Release una BD més vella que la del núvol i la trepitjaria.
+de la reingesta. La tasca del PC (`weekly_reingest.ps1`), els seus watchers i les
+comandes `fcbillar state` (R2) es van retirar el 16/12/2026: tornar-los a engegar pujaria al
+Release una BD més vella que la del núvol i la trepitjaria.
 
 ## Arquitectura
 
@@ -44,12 +45,14 @@ engegar, perquè pujaria al Release una BD més vella que la del núvol i la tre
   workflow amb el `GITHUB_DISPATCH_TOKEN`. En acabar, el workflow tanca les peticions
   pendents (`done`/`error`, amb l'enllaç a l'execució). El `reingest-dispatch.yml`
   que les recollia cada 15 minuts es va retirar el 29/06/2026.
-- `fcbillar.cloud_status` **no l'escriu ningú**: el workflow ja no crida
-  `fcbillar state report` i la fila té `last_run = null` i `updated_at` del 28/06/2026.
-  Com que ja no hi ha sessió federativa, `session_ok` és sempre cert i el banner de
-  «sessió caducada» del PWA no s'encén mai. La taula, la interfície i la comanda es
-  mantenen perquè el web encara les llegeix; si s'eliminen o es tornen a escriure és una
-  decisió pendent.
+- **Rècords**: el pas `publish-records` (`scripts/publish_records.py`) només corre a la
+  passada sencera del **diumenge** (21:17 UTC), després de `publish-cloud`. Llegeix tota la
+  taula `games` (uns 57.000 files, ~16 MB), massa per fer-ho cada nit amb el límit de
+  transferència de Neon, i els rècords canvien poc. Es pot llançar a mà amb
+  `uv run python scripts/publish_records.py` (cal `NEON_DATA_API_URL` i `NEON_SERVICE_ROLE_TOKEN`).
+- L'estat de la darrera passada és al resum del job i a `fcbillar.reingest_requests`
+  (`done`/`error`). La taula `fcbillar.cloud_status` ja no té cap productor ni lector al codi
+  (es va retirar el 16/12/2026) i es pot esborrar del núvol.
 
 ## Secrets i variables
 
@@ -98,8 +101,10 @@ Altres workflows tenen els seus: `NVIDIA_API_KEY` (`traductor.yml`), `DATABASE_U
 
 - El job queda serialitzat per `concurrency: { group: reingest, cancel-in-progress: false }`:
   mai es mata una escriptura del Release a mig fer.
-- `fcbillar state pull/push/status` i `state_sync.py` (R2) són el camí antic, d'abans del
-  Release. No formen part del flux; el workflow no els fa servir.
+- Les comandes `fcbillar state pull/push/status/report`, `state_sync.py` (R2) i els scripts
+  `weekly_reingest.ps1`, `reingest_watcher.ps1` i els seus `register_*_task.ps1` eren el camí
+  antic, d'abans del Release, i s'han retirat. El Release `fcb-state` només el toca aquest
+  workflow.
 - **`session-check` ja no existeix**: era la comanda que comprovava si la sessió
   federativa seguia viva. Codis que retornava, per si els trobeu a scripts antics:
   0 = vàlida · 2 = sense sessió · 3 = caducada · 1 = error transitori.

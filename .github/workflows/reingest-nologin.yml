@@ -15,7 +15,7 @@ name: Reingesta no-logada (núvol)
 #     públic. Aquest job ja no és "el no-logat": és l'únic que hi ha.
 #
 # UN SOL AMO: aquest job. Fins al juliol de 2026 n'hi havia dos -el PC
-#   (weekly_reingest.ps1, LOGAT) ingeria rànquings i partides i pujava la BD al
+#   (weekly_reingest.ps1, LOGAT; retirat) ingeria rànquings i partides i pujava la BD al
 #   release, i el núvol hi afegia lliga, copa i opens- perquè els rànquings
 #   demanaven login. Des de l'agost són públics i la tasca del PC està aturada
 #   (l'última passada bona és del 27 de juliol), però aquí ningú no els anava a
@@ -366,6 +366,16 @@ jobs:
           # van esgotar els 5 GB del pla gratuït de Neon. Va sense cometes a
           # posta: buit no ha de ser un argument.
           run "publish-cloud"        uv run --no-dev fcbillar publish-cloud $LLEUGER
+
+          # Rècords (`fcbillar.records`): els cinc primers de cada KPI i modalitat.
+          # Llegeix tota la taula `games` (uns 57.000 files, ~16 MB per lectura),
+          # que és el que pesa; i els rècords només canvien quan es juga alguna
+          # cosa grossa. Per això només a la passada sencera del diumenge, no
+          # cada nit ni als trets horaris (`$LLEUGER` buit = passada sencera).
+          # Va després de `publish-cloud`: llegeix les partides ja publicades.
+          if [ -z "$LLEUGER" ] && [ "$(date -u +%u)" = "7" ]; then
+            run "publish-records"    uv run --no-dev python scripts/publish_records.py
+          fi
 
           # Avisos push dels resultats nous del Banyoles (lliga, Copa i campionats)
           # als dispositius subscrits. Fora de `run` a posta: no és cap pas de

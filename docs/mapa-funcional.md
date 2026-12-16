@@ -52,12 +52,11 @@ Automatismes:
   publica amb `publish-cloud` (`--lleuger` als trets horaris) i repuja les BD al Release. També hi
   cau el botó «↻ Reingesta» de la PWA, via `/reingesta/avisa`. Vegeu
   [`reingesta-nuvol.md`](reingesta-nuvol.md).
-- `scripts/weekly_reingest.ps1` (Tasca Programada del PC) **és obsolet i no s'ha de tornar a
-  engegar**: pujaria al Release una BD més vella que la del núvol i la trepitjaria.
+- `scripts/weekly_reingest.ps1` (Tasca Programada del PC) i els seus watchers es van **retirar** el
+  16/12/2026: tornar-los a crear pujaria al Release una BD més vella que la del núvol i la trepitjaria.
 - `.github/workflows/publish-live-opens.yml`: refresc d'`open_live` durant les competicions.
-- `scripts/reingest_watcher.ps1` i `scripts/open_projection_watcher.ps1` són els watchers locals
-  antics de les cues `reingest_requests` i `open_projection_requests`; la de reingesta ja no els
-  necessita (la tanca el workflow).
+- `scripts/open_projection_watcher.ps1` és el watcher local de la cua `open_projection_requests`;
+  el de `reingest_requests` es va retirar (la tanca el workflow).
 
 ---
 
@@ -75,10 +74,6 @@ enrere (`popstate`). Punt vermell llampegant a «Opens» quan hi ha competició 
 **Com**
 - Client únic `$lib/db.ts` (Data API de Neon) fixat a `db.schema = 'fcbillar'`, sense sessió.
 - Punt d'«en directe»: `count` de `open_live` amb `captured_at` de fa < 90 min.
-- Avís de sessió federativa caducada (`cloud_status.session_ok = false`) **només** si el
-  dispositiu té `localStorage.fcb_admin = '1'` (el posa el botó de reingesta). Avui no s'encén mai:
-  ja no hi ha sessió federativa i ningú no escriu `cloud_status` (la fila té `session_ok = true`,
-  `last_run = null` i `updated_at` del 28/06/2026; el workflow ja no crida `state report`).
 - `service-worker.js`: cache-first per a assets versionats, network-first per a HTML, i **no toca**
   les crides al Data API (sempre en directe).
 - Tema a `$lib/theme.ts` (classe `dark` a l'arrel); els gràfics SVG llegeixen `$theme` per als colors.
@@ -97,7 +92,7 @@ enrere (`popstate`). Punt vermell llampegant a «Opens» quan hi ha competició 
   Taules a vigilar perquè s'hi acosten: `lliga_player_rankings` (793), `ranking_full` de 3 bandes
   (613 al rànquing 124).
 - Cap secció mostra la data de l'última actualització de dades (excepte l'open en directe).
-  Val la pena exposar `cloud_status.last_run` a tothom, no només a l'admin.
+  (`cloud_status` es va retirar del codi el 16/12/2026.)
 
 ---
 
@@ -454,11 +449,8 @@ concretes** (`?mod=&game=`).
 **Com** — Taula `records` (categoria, ordre, jugador, valor, `detall` en JSON).
 
 **A revisar**
-- ⚠ **La taula `records` no la manté cap automatisme.** L'únic productor és
-  `scripts/publish_records.py`, que **no** apareix ni a `reingest-nologin.yml`, ni a `publish-cloud`,
-  ni a cap workflow (l'única referència al repositori és el seu test). Els 113 rècords publicats
-  quedaran congelats fins que algú executi l'script a mà. Cal afegir-lo a la reingesta setmanal o
-  documentar-ho com a pas manual.
+- La taula `records` la refresca el pas `publish-records` de `reingest-nologin.yml`, només a la
+  passada sencera del diumenge (llegeix ~16 MB de `games`).  Fins al 16/12/2026 estava congelada.
 - No hi ha data de càlcul visible, així que un rècord obsolet no es distingeix d'un de vigent.
 
 ---
@@ -665,7 +657,7 @@ publicació = `publish-cloud` (el `supabase-sync` va sortir de la passada diàri
 - ⚠ La reingesta logada **només fa `backfill 1`** (Tres Bandes), mentre que l'antic `weekly_reingest.ps1`
   feia el backfill de les 5 modalitats (1, 2, 3, 4, 6). Qui llanci la reingesta des de l'escriptori es
   deixarà les partides de lliure, banda i quadres.
-- No executa `scripts/publish_records.py` (vegeu A.13) ni cap pas de verificació de codificació,
+- No executa `scripts/publish_records.py` (ho fa el workflow els diumenges) ni cap pas de verificació de codificació,
   que el script setmanal sí que fa.
 - L'edició de la Copa i l'id de lliga (36) estan fixats a la interfície.
 - No hi ha botó d'aturada de la seqüència en curs.
@@ -694,8 +686,8 @@ Cap de les dues és accessible des de la interfície. Convé esborrar-les o marc
 | Clubs / Fitxa club | `clubs`, `players`, `ranking_full`, `ranking_entries` | `publish_rankings` |
 | Cerca / Comparar / Seguits | `players`, `clubs`, `games`, `ranking_entries`, `copa_partides` | — |
 | Calendari `/calendari` | `calendari_events`, `calendari_revisions`, `calendari_canvis` | `publish_calendari` |
-| Rècords | `records` | `scripts/publish_records.py` ⚠ **manual** |
-| Admin (cues) | `reingest_requests`, `open_projection_requests`, `cloud_status` | `reingest_requests`: el botó de la PWA i `reingest-nologin` (que les tanca) · `cloud_status`: ningú, des del 28/06/2026 |
+| Rècords | `records` | `publish-records` (diumenge) |
+| Admin (cues) | `reingest_requests`, `open_projection_requests` | `reingest_requests`: el botó de la PWA i `reingest-nologin` (que les tanca) |
 
 L'escriptori no passa per Neon: llegeix `data/fcbillar.db` directament. Per tant **pot mostrar
 dades diferents del web** si la publicació ha fallat o si el workflow del núvol ha escrit per sobre.
@@ -711,8 +703,7 @@ dades diferents del web** si la publicació ha fallat o si el workflow del núvo
    compartit en un únic helper.
 2. **`/cerca`, `/comparar` i `/seguiment` només veuen 1.000 dels 1.556 jugadors** (límit de
    PostgREST). Paginar amb `.range()` o fer cerca server-side.
-3. **La pestanya Rècords està congelada**: `scripts/publish_records.py` no s'executa des de cap
-   automatisme. Afegir-lo a `reingest-nologin.yml` (o a `publish-cloud`).
+3. ~~La pestanya Rècords està congelada~~: resolt, `publish-records` corre els diumenges.
 4. **`lliga_history` és una taula òrfena** al núvol (541 files, sense productor ni lector): el web
    ja llegeix `lliga_standings_hist`. Decidir si s'esborra.
 5. **La reingesta logada de l'escriptori només fa `backfill 1`**, no les 5 modalitats.
@@ -735,8 +726,7 @@ dades diferents del web** si la publicació ha fallat o si el workflow del núvo
 12. L'**ordre intern al rànquing** (bump chart del Focus club) segueix sent exclusiu de l'escriptori.
 13. La fitxa de jugador de l'escriptori s'ha quedat molt enrere respecte de la web (sense previsió,
     opens, palmarès, aranya ni histograma).
-14. Cap secció web mostra **quan es van actualitzar les dades**; `cloud_status.last_run` només es
-    consulta per a l'avís d'admin.
+14. Cap secció web mostra **quan es van actualitzar les dades**.
 
 ### Prioritat 4 — Manteniment i neteja
 

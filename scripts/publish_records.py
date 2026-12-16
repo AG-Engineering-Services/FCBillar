@@ -31,14 +31,21 @@ def valid_record_average(codi: int, car1: int | None, car2: int | None, ent: int
 
 
 def fetch_cloud_games():
-    url, anon = _env("SUPABASE_URL"), _env("PUBLIC_SUPABASE_ANON_KEY")
-    h = {"apikey": anon, "Accept-Profile": "fcbillar"}
+    url, token = _env("NEON_DATA_API_URL"), _env("NEON_SERVICE_ROLE_TOKEN")
+    if not url or not token:
+        raise SystemExit("Falten NEON_DATA_API_URL i NEON_SERVICE_ROLE_TOKEN.")
+    url = url.rstrip("/")
+    if not url.endswith("/rest/v1"):
+        url += "/rest/v1"
+    h = {"apikey": token, "Authorization": f"Bearer {token}", "Accept-Profile": "fcbillar"}
     cols = ("id,data_partida,modalitat_codi,player1_fcb_id,player1_nom,caramboles1,serie_max1,"
             "player2_fcb_id,player2_nom,caramboles2,serie_max2,entrades")
     out = []
     for frm in range(0, 80000, 1000):
-        r = httpx.get(f"{url}/rest/v1/games", params={"select": cols},
+        # Ordre total (`id`): sense ell, paginar pot repetir i saltar files.
+        r = httpx.get(f"{url}/games", params={"select": cols, "order": "id"},
                       headers={**h, "Range": f"{frm}-{frm + 999}"}, timeout=40)
+        r.raise_for_status()
         d = r.json()
         if not d:
             break
