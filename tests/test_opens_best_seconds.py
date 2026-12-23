@@ -4,6 +4,7 @@ federació publiqui el sorteig de la ronda següent (Sant Adrià, pre-pre-prèvi
 from __future__ import annotations
 
 from fcb_opens.scraper.open_live import (
+    MILLORS_SEGONS_PREVIA,
     Group,
     GroupStanding,
     MatchResult,
@@ -11,9 +12,10 @@ from fcb_opens.scraper.open_live import (
     OpenStructure,
     PhaseDetail,
     PhaseRef,
+    compute_open_classification,
     compute_provisional_qualifiers,
 )
-from fcbillar.cloud_sync import _add_best_seconds_to_qualifiers
+from fcbillar.cloud_sync import _add_best_seconds_to_qualifiers, _afegeix_segons_de_la_previa
 
 
 def _match(a: str, b: str, *, played: bool = True) -> MatchResult:
@@ -122,3 +124,60 @@ def test_tie_on_best_serie_goes_to_the_second_best_serie():
     assert _add_best_seconds_to_qualifiers(state, {"PPP": 1})
     q = state.phases[0].provisional_qualifiers[-1]
     assert (q.player_name, q.series) == ("S2B", (5, 4))
+
+
+# --- Open 600 Llinars: de la prèvia passen els 1rs i els dos millors 2ns --------
+
+
+def _previa(*groups: Group, segons: int = 2) -> OpenLiveState:
+    ph = PhaseDetail(ref=PhaseRef(label="PRÈVIA", kind="group", url=""), groups=groups)
+    ph = PhaseDetail(
+        ref=ph.ref, groups=groups, provisional_qualifiers=compute_provisional_qualifiers(ph)
+    )
+    ko = PhaseDetail(ref=PhaseRef(label="SETZENS", kind="ko", url=""))
+    return OpenLiveState(
+        structure=OpenStructure(division_id=225, name="OPEN 600", phase_id=1, phases=()),
+        phases=[ph, ko],
+        segons_previa=segons,
+    )
+
+
+def _quatre_grups(*, ultim_tancat: bool = True) -> list[Group]:
+    return [
+        _group("Grup A", [("A1", 4, 0.9), ("A2", 2, 0.4), ("A3", 0, 0.1)]),
+        _group("Grup B", [("B1", 4, 0.9), ("B2", 2, 0.7), ("B3", 0, 0.1)]),
+        _group("Grup C", [("C1", 4, 0.9), ("C2", 2, 0.6), ("C3", 0, 0.1)]),
+        _group("Grup D", [("D1", 4, 0.9), ("D2", 1, 0.8), ("D3", 0, 0.1)], closed=ultim_tancat),
+    ]
+
+
+def _eliminats(state: OpenLiveState) -> set[str]:
+    return {r.player_name for r in compute_open_classification(state) if r.round_label == "PRÈVIA"}
+
+
+def test_l_open_600_de_llinars_passa_dos_segons_de_la_previa():
+    assert MILLORS_SEGONS_PREVIA[225] == 2
+
+
+def test_els_dos_millors_segons_de_la_previa_van_als_setzens():
+    state = _previa(*_quatre_grups())
+    assert _afegeix_segons_de_la_previa(state)
+    assert [n for n, pos in _quals(state) if pos == 2] == ["B2", "C2"]
+    assert {p.name for p in state.phases[1].provisional_players} == {
+        "A1", "B1", "C1", "D1", "B2", "C2",
+    }  # fmt: skip
+    assert _eliminats(state) == {"A2", "D2", "A3", "B3", "C3", "D3"}
+    assert not _afegeix_segons_de_la_previa(state)
+
+
+def test_amb_grups_oberts_nomes_cau_el_segon_que_ja_no_pot_passar():
+    # El grup D és obert: B2 i C2 encara poden passar, A2 ja en té dos al davant.
+    state = _previa(*_quatre_grups(ultim_tancat=False))
+    _afegeix_segons_de_la_previa(state)
+    assert _eliminats(state) == {"A2", "A3", "B3", "C3"}
+
+
+def test_sense_la_regla_de_la_previa_no_passa_cap_segon():
+    state = _previa(*_quatre_grups(), segons=0)
+    assert not _afegeix_segons_de_la_previa(state)
+    assert {"A2", "B2", "C2", "D2"} <= _eliminats(state)

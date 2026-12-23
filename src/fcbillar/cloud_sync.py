@@ -7403,6 +7403,21 @@ def _add_best_seconds_to_qualifiers(state, best_seconds_by_code: dict[str, int])
     return changed
 
 
+def _afegeix_segons_de_la_previa(state) -> bool:
+    """Els millors 2ns de la prèvia, als opens on en passen (`segons_previa`).
+
+    Entren als classificats i també al quadre provisional del primer KO, que surt
+    dels classificats de la prèvia. Muta `state`; retorna si ha canviat res."""
+    from fcb_opens.scraper.open_live import _attach_ko_provisional_players
+
+    if not state.segons_previa:
+        return False
+    if not _add_best_seconds_to_qualifiers(state, {"P": state.segons_previa}):
+        return False
+    state.phases = _attach_ko_provisional_players(state.phases, state.reservats, state.seeding)
+    return True
+
+
 def _seed_unplayed_groups_by_ranking_inicial(state, ranking_inicial: list[dict]) -> bool:
     """Reordena els grups encara no jugats per la Posició del RÀNQUING INICIAL.
     Muta `state` in-place; retorna si ha canviat res.
@@ -8047,6 +8062,7 @@ def publish_live_opens(
             _seed_unplayed_groups_by_ranking_inicial(state, auto["ranking_inicial"])
         if auto and auto.get("best_seconds"):
             _add_best_seconds_to_qualifiers(state, auto["best_seconds"])
+        _afegeix_segons_de_la_previa(state)
 
         payload = _state_payload(state, fetched_at)
         _enrich_live_payload(payload, sb, open_name=state.structure.name, division_id=e.division_id)

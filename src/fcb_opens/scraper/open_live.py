@@ -524,6 +524,17 @@ class OpenLiveState:
     # comptin com a jugadors de la prèvia; ocupen els llocs 1..N de dalt del
     # quadre, ordenats pel `seeding`.
     reservats: tuple[GroupStanding, ...] = ()
+    # Quants millors 2ns passen de la prèvia (vegeu `MILLORS_SEGONS_PREVIA`).
+    segons_previa: int = 0
+
+
+# Opens amb un format propi on de la PRÈVIA també passen els millors 2ns, per
+# `division_id`. Als altres no en passa cap (vegeu `_hi_passen_segons`).
+MILLORS_SEGONS_PREVIA: dict[int, int] = {
+    # Open 600 Llinars 2026-2027: 30 grups i cap reservat. Els 30 primers i els
+    # dos millors 2ns omplen els 32 llocs dels setzens.
+    225: 2,
+}
 
 
 # --------------------------------------------------------------------------- #
@@ -1915,13 +1926,40 @@ def _hi_passen_segons(label: str, state: "OpenLiveState") -> bool:
     fonda és la que absorbeix els eliminats que sobren, i amb un nombre senar
     deixa passar un 2n). Es deriva de les fases de l'open, no del nom: a un open de
     dues fases (N 65-96) la fonda és la pre-prèvia; a un de tres, la pre-pre-prèvia.
-    De la prèvia no passen mai 2ns."""
+    De la prèvia no passen 2ns, tret dels opens de `MILLORS_SEGONS_PREVIA`."""
     mine = _fondaria_fase(label)
     if mine == 0:
         return False
     labels = [p.ref.label for p in state.phases if p.ref.kind == "group"]
     labels += [r.label for r in state.structure.phases if r.kind == "group"]
     return all(_fondaria_fase(other) <= mine for other in labels)
+
+
+def _segons_encara_vius(phase: PhaseDetail, n: int, later_known: set[str]) -> set[str]:
+    """Els 2ns de grups tancats que encara poden ser un dels `n` que passen.
+
+    Un 2n ja és fora quan `n` segons de grups tancats el superen: els grups que
+    falten només en poden afegir més. Si la ronda següent ja porta els `n` segons,
+    mana el sorteig i no en queda cap de pendent."""
+    from ..next_round import RoundWinner, rank_winners
+
+    grups = [g for g in phase.groups if _is_regular_group(g.label) and len(g.standings) > 1]
+    if n <= 0 or sum(g.standings[1].player_name in later_known for g in grups) >= n:
+        return set()
+    segons = [
+        RoundWinner(
+            player_name=g.standings[1].player_name,
+            club=g.standings[1].club,
+            group_label=g.label,
+            punts=g.standings[1].punts,
+            mitjana=g.standings[1].mitjana,
+            serie_major=_group_sm_by_player(g).get(g.standings[1].player_name, 0),
+            series=_group_series_by_player(g).get(g.standings[1].player_name, ()),
+        )
+        for g in grups
+        if _group_closed(g)
+    ]
+    return {w.player_name for w in rank_winners(segons)[:n]}
 
 
 def compute_open_classification(
@@ -1956,6 +1994,7 @@ def compute_open_classification(
     phases = state.phases
     if not phases:
         return ()
+    segons_previa = getattr(state, "segons_previa", 0)
 
     phase_stats: list[dict[str, tuple[float, int, str]]] = [_phase_player_stats(p) for p in phases]
 
@@ -2033,6 +2072,9 @@ def compute_open_classification(
                 # avancen els 1rs (els altres llocs del KO els ocupen reservats), de
                 # manera que 2ns i 3rs queden tots fora. `advancers` aquí són els 1rs.
                 elim = [n for n in phase_stats[i] if n in closed_players and n not in advancers]
+            if _fondaria_fase(phase.ref.label) == 0:
+                vius = _segons_encara_vius(phase, segons_previa, later_known)
+                elim = [n for n in elim if n not in vius]
             punts_lookup = _phase_punts_lookup(phase)
             # Ordena: els NO-PRESENTATS van SEMPRE al final del seu tram (0 punts,
             # mantenen plaça però darrers); després per posició al grup, punts i
@@ -2150,7 +2192,9 @@ def compute_open_classification(
         # darrera fase de grups només els 1rs (els altres llocs del KO són reservats);
         # a les fases anteriors, els que apareixen en fases posteriors.
         if i == deepest_group:
-            advancers_total = len(phase.groups)
+            advancers_total = len(phase.groups) + (
+                segons_previa if _fondaria_fase(phase.ref.label) == 0 else 0
+            )
         else:
             later: set[str] = set()
             for j in range(i + 1, len(phases)):
@@ -2888,4 +2932,5 @@ def fetch_live_state(
         seeding=dict(rank_by_name or {}),
         reservats=reservats_standings,
         last_date=max((r.date for r in phase_refs if r.date), default=None),
+        segons_previa=MILLORS_SEGONS_PREVIA.get(division_id, 0),
     )
