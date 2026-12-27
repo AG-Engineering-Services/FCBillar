@@ -395,3 +395,22 @@ def test_fila_pel_titol_de_llinars() -> None:
     assert fila("", "") is None
     assert fila("EDUARD RODRIGUEZ", "EMILIO JUSTICIA", car_a=40) is None
     assert fila("EDUARD RODRIGUEZ", "EMILIO JUSTICIA", grup="II TORNEIG 600") is None
+
+
+def test_llinars_conserva_el_que_no_es_llegeix(monkeypatch: pytest.MonkeyPatch) -> None:
+    titol = "II TORNEIG 600 - GRUP G - EDUARD RODRIGUEZ vs EMILIO JUSTICIA"
+    camps = {"pausa": False, "escalfament": False, "grafica": False, "nom_a": "", "nom_b": ""}
+    monkeypatch.setattr(md, "fotograma_del_tros", lambda *a: b"")
+    previa = md.Lectura(1, "x", titol, "joc", "EMILIO JUSTICIA", "", 4, 10, 16, esquerra=2)
+
+    def llegeix(**k: int | None) -> md.Lectura | None:
+        monkeypatch.setattr(md, "llegeix_marcador_llinars", lambda jpg: {**camps, **k})
+        return md._llegeix_emissio(1, "x", titol, previa, "yt-dlp", None, lambda *a: None)
+
+    # Noms il·legibles: el costat de la lectura anterior, amb les xifres noves.
+    x = llegeix(car_a=4, car_b=11, entrades=17)
+    assert x is not None and x.esquerra == 2
+    f = md.fila("LLINARS", x, 225, GRUPS_LLINARS)
+    assert f is not None and (f["player_b"], f["car_b"]) == ("RODRIGUEZ, EDUARD", 11)
+    # Una xifra il·legible: la lectura anterior sencera.
+    assert llegeix(car_a=None, car_b=11, entrades=17) == previa

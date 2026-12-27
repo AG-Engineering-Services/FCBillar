@@ -88,6 +88,8 @@ class Lectura:
     # billar (vegeu `REVISA_EMISSIO_S`).
     llistat: str = ""
     club: str = ""
+    # Canal únic: quin dels dos jugadors del títol és a l'esquerra (1 o 2; 0, no se sap).
+    esquerra: int = 0
 
 
 #: Una emissió dura tota la partida, fins a les 50 entrades (com a mínim una hora):
@@ -544,15 +546,32 @@ def _nom_del_grup(nom: str, jugadors: list[str]) -> str | None:
     return punts[0][1]
 
 
+def qui_es_a_l_esquerra(lectura: Lectura) -> int:
+    """1 o 2, segons quin jugador del títol s'assembla al nom de l'esquerra; 0 si no
+    es distingeix."""
+    from difflib import SequenceMatcher
+
+    parella = jugadors_del_titol(lectura.titol)
+    if parella is None:
+        return 0
+
+    def semblanca(a: str, b: str) -> float:
+        return SequenceMatcher(None, _pla(a), _pla(b)).ratio() if a else 0.0
+
+    dret = semblanca(lectura.nom_a, parella[0]) + semblanca(lectura.nom_b, parella[1])
+    girat = semblanca(lectura.nom_a, parella[1]) + semblanca(lectura.nom_b, parella[0])
+    if max(dret, girat) < 0.7 or abs(dret - girat) < 0.3:
+        return 0
+    return 1 if dret > girat else 2
+
+
 def fila_pel_titol(
     lectura: Lectura, division_id: int, grups: dict[str, tuple[str, list[str]]], distancia: int
 ) -> dict | None:
     """La fila de `open_live_scores` quan el títol diu qui juga. Els noms surten del
     títol; el marcador només diu quin dels dos és a l'esquerra, que no sempre és el
-    primer del títol. Si no se sap, no hi ha fila: valdria més cap marcador que un
-    de girat."""
-    from difflib import SequenceMatcher
-
+    primer del títol. Si no se sap, no hi ha fila: val més cap marcador que un de
+    girat."""
     parella = jugadors_del_titol(lectura.titol)
     if parella is None or lectura.car_a is None or lectura.car_b is None:
         return None
@@ -568,14 +587,10 @@ def fila_pel_titol(
         return None
     lletra, (primer, segon) = trobats[0]
 
-    def semblanca(a: str, b: str) -> float:
-        return SequenceMatcher(None, _pla(a), _pla(b)).ratio() if a else 0.0
-
-    dret = semblanca(lectura.nom_a, parella[0]) + semblanca(lectura.nom_b, parella[1])
-    girat = semblanca(lectura.nom_a, parella[1]) + semblanca(lectura.nom_b, parella[0])
-    if max(dret, girat) < 0.7 or abs(dret - girat) < 0.3:
+    esquerra = lectura.esquerra or qui_es_a_l_esquerra(lectura)
+    if not esquerra:
         return None
-    a, b = (primer, segon) if dret > girat else (segon, primer)
+    a, b = (primer, segon) if esquerra == 1 else (segon, primer)
     ko = lletra.startswith(PREFIX_KO)
     if not ko and max(lectura.car_a, lectura.car_b) > distancia:
         return None  # lectura impossible
@@ -838,7 +853,10 @@ def _llegeix_emissio(
         )
     except Exception as exc:  # noqa: BLE001
         prog("warn", f"{titol}: sense fotograma ({exc})")
-    if lectura is None or lectura.estat == "sense_marcador":
+    il_legible = lectura is None or (
+        lectura.estat != "escalfament" and None in (lectura.car_a, lectura.car_b)
+    )
+    if il_legible:
         if previa is not None:
             edat = datetime.now(UTC) - datetime.fromisoformat(previa.capturat)
             if edat.total_seconds() < LECTURA_VIGENT_S:
@@ -846,6 +864,10 @@ def _llegeix_emissio(
         return lectura
     if lectura.entrades is None and previa is not None:
         lectura.entrades = previa.entrades
+    # Els jugadors canvien de costat entre l'escalfament i la partida, però no durant
+    # la partida: si els noms no es llegeixen, val el costat de l'última lectura.
+    if lectura.estat in ("joc", "pausa"):
+        lectura.esquerra = qui_es_a_l_esquerra(lectura) or (previa.esquerra if previa else 0)
     prog("ok", json.dumps(asdict(lectura), ensure_ascii=False))
     return lectura
 
