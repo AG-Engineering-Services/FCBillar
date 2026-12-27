@@ -1736,7 +1736,9 @@ def avisa_reingesta_cmd() -> None:
 
 @app.command("marcadors-directe")
 def marcadors_directe_cmd(
-    club: str = typer.Option("SANT ADRIA", "--club", help="Club organitzador (canals a CANALS)."),
+    club: str = typer.Option(
+        "", "--club", help="Club organitzador (buit = tots els que tenen canal conegut)."
+    ),
     dry_run: bool = typer.Option(False, "--dry-run", help="Llegeix i no escriu res al núvol."),
     estat: Path | None = typer.Option(
         None, "--estat", help="Fitxer JSON amb les lectures anteriors (entrades a la pausa)."
@@ -1764,13 +1766,28 @@ def marcadors_directe_cmd(
     if estat and estat.exists():
         for d in json.loads(estat.read_text()):
             anteriors[d["video_id"]] = md.Lectura(**d)
-    lectures = md.passada(
-        club.upper(),
-        anteriors=anteriors,
-        ytdlp=os.environ.get("YTDLP", "yt-dlp"),
-        proxy=os.environ.get("YTDLP_PROXY") or None,
-        prog=_prog,
-    )
+
+    # Un club que falla no ha de deixar els altres sense marcadors.
+    per_club: dict[str, list] = {}
+    errors = 0
+    for c in [club.upper()] if club else md.CLUBS:
+        try:
+            per_club[c] = md.passada(
+                c,
+                # Sant Adrià busca la lectura anterior pel número de billar, que
+                # cada club repeteix.
+                anteriors={v: x for v, x in anteriors.items() if x.club in ("", c)},
+                ytdlp=os.environ.get("YTDLP", "yt-dlp"),
+                proxy=os.environ.get("YTDLP_PROXY") or None,
+                prog=_prog,
+            )
+        except Exception as exc:  # noqa: BLE001
+            errors += 1
+            _prog("warn", f"{c}: passada fallida: {exc}")
+            continue
+        for x in per_club[c]:
+            x.club = c
+    lectures = [x for xs in per_club.values() for x in xs]
     if estat:
         estat.write_text(json.dumps([asdict(x) for x in lectures], ensure_ascii=False))
     if registre:
@@ -1780,9 +1797,23 @@ def marcadors_directe_cmd(
 
     # Sense cap partida d'open en joc, el codi 4 diu al workflow que pot espaiar
     # la passada següent. Tampoc no cal consultar Neon.
-    if not any("OPEN" in md._pla(x.titol) for x in lectures):
+    en_joc = {c: xs for c, xs in per_club.items() if any(md.es_d_open(x.titol) for x in xs)}
+    if not en_joc:
+        if errors:
+            raise typer.Exit(1)
         console.print("[dim]Cap partida d'open en directe.[/]")
         raise typer.Exit(4)
+    desats = [_desa_marcadors(c, xs, dry_run, _prog) for c, xs in en_joc.items()]
+    if not any(desats):
+        raise typer.Exit(4)
+
+
+def _desa_marcadors(club: str, lectures: list, dry_run: bool, _prog) -> bool:
+    """Lliga les lectures d'un club amb el seu open en directe i les desa. False si
+    el club no té cap open en directe."""
+    import json
+
+    from fcb_opens import marcadors_directe as md
 
     # L'open en directe del club i els seus grups.
     division_id, grups = None, {}
@@ -1812,12 +1843,11 @@ def marcadors_directe_cmd(
                 break
     if division_id is None:
         console.print(f"[yellow]Cap open en directe de {club}: no es desa res.[/]")
-        raise typer.Exit(4)
+        return False
     files = [
         f
         for x in lectures
-        if x.estat in ("joc", "pausa")
-        and (f := md.fila_per_al_grup(x, division_id, grups)) is not None
+        if x.estat in ("joc", "pausa") and (f := md.fila(club, x, division_id, grups)) is not None
     ]
     for f in files:
         console.print(
@@ -1828,7 +1858,7 @@ def marcadors_directe_cmd(
         console.print(
             f"[green]{len(files)} marcadors{' (dry-run, no es desa)' if dry_run else ''}[/]"
         )
-        return
+        return True
     _upsert(sb, "open_live_scores", files, "video_id", _prog)
     # El club torna a engegar sovint l'emissió d'una partida, amb un vídeo nou: la
     # fila del vídeo anterior quedava i la partida sortia dues vegades a «En joc
@@ -1838,6 +1868,7 @@ def marcadors_directe_cmd(
     sb.table("open_live_scores").delete().eq("fcb_division_id", division_id).not_.in_(
         "video_id", vius
     ).execute()
+    return True
 
 
 @app.command("avisa-prova")

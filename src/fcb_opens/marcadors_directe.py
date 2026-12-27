@@ -48,6 +48,16 @@ CANALS: dict[str, dict[int, str]] = {
     },
 }
 
+# Clubs que emeten tots els billars en un sol canal, una emissió per partida, amb el
+# grup i els dos jugadors al títol («II TORNEIG 600 - GRUP G - X vs Y»). El rètol és
+# un altre: vegeu `llegeix_marcador_llinars`.
+CANAL_UNIC: dict[str, str] = {"LLINARS": "UCccfwKIQC1pcvG9ijxVKSIA"}
+
+CLUBS = (*CANALS, *CANAL_UNIC)
+
+#: Caramboles d'una partida de grups. L'Open 600 de Llinars va a 25.
+DISTANCIA: dict[str, int] = {"LLINARS": 25}
+
 # Zones del marcador a la miniatura de 1280x720: (x0, y0, x1, y1).
 # Les de xifres no toquen el quadre de pausa (156-340) ni el text «Ultima entrada»
 # de sota les entrades: tots dos hi afegien xifres de més.
@@ -77,6 +87,7 @@ class Lectura:
     # Quan es va comprovar per última vegada quin vídeo és en directe en aquest
     # billar (vegeu `REVISA_EMISSIO_S`).
     llistat: str = ""
+    club: str = ""
 
 
 #: Una emissió dura tota la partida, fins a les 50 entrades (com a mínim una hora):
@@ -117,6 +128,33 @@ def emissio_en_directe(canal: str, ytdlp: str = "yt-dlp") -> tuple[str, str] | N
         if estat == "is_live":
             return vid, titol
     return None
+
+
+def emissions_en_directe(canal: str, ytdlp: str = "yt-dlp") -> list[tuple[str, str]]:
+    """[(video_id, títol)] de totes les emissions en directe d'un canal."""
+    p = subprocess.run(
+        [
+            *ytdlp.split(),
+            "--flat-playlist",
+            "--playlist-end",
+            "20",
+            "--print",
+            "%(id)s|%(live_status)s|%(title)s",
+            f"https://www.youtube.com/channel/{canal}/streams",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    # Una fallada no és «cap emissió»: amb la llista buida el bucle s'espaiaria.
+    if p.returncode != 0:
+        raise RuntimeError(p.stderr.strip()[-300:] or f"yt-dlp ha sortit amb {p.returncode}")
+    out = []
+    for linia in p.stdout.splitlines():
+        vid, estat, titol = (linia.split("|", 2) + ["", ""])[:3]
+        if estat == "is_live":
+            out.append((vid, titol))
+    return out
 
 
 def miniatura(video_id: str) -> bytes:
@@ -329,6 +367,176 @@ def estat_de(camps: dict) -> str:
     return "pausa" if camps["pausa"] else "joc"
 
 
+# --- El rètol de Llinars --------------------------------------------------------
+
+# Zones dins del marcador, com a fracció de la seva amplada i alçada. El marcador no
+# és al mateix lloc a tots els billars, i al descans i a l'escalfament es mou.
+ZONES_LLINARS = {
+    "car_a": (0.08, 0.255, 0.355, 0.54),
+    "car_b": (0.66, 0.255, 0.935, 0.54),
+    "entrades": (0.41, 0.555, 0.59, 0.69),
+    "nom_a": (0.01, 0.12, 0.31, 0.26),
+    "nom_b": (0.635, 0.12, 0.94, 0.26),
+    "quadre": (0.37, 0.24, 0.63, 0.44),
+    "sota_quadre": (0.38, 0.48, 0.62, 0.57),
+}
+
+
+def _es_fons(p: tuple[int, int, int]) -> bool:
+    """El verd blavós que envolta el marcador."""
+    r, g, b = p
+    return r < 80 and 100 < g < 165 and 95 < b < 160 and g - r > 45 and abs(g - b) < 25
+
+
+def _troba_marcador(im) -> tuple[int, int, int, int] | None:
+    """La caixa del marcador: el primer bloc sense fons, de la mida que toca, a la
+    columna de l'esquerra."""
+    px = im.load()
+    files = [sum(_es_fons(px[x, y]) for x in range(20, 220, 4)) < 8 for y in range(im.height)]
+    y = 60
+    while y < 330:
+        y0 = y
+        while y < im.height and files[y]:
+            y += 1
+        if 95 <= y - y0 <= 260:
+            ys = range(y0 + 5, y - 5, 5)
+            part = [sum(_es_fons(px[x, v]) for v in ys) / len(ys) for x in range(500)]
+            x0 = next((x + 1 for x in range(60) if part[x] > 0.7 >= part[x + 1]), 0)
+            # A la dreta, al billar 2, el fons només fa dos o tres píxels d'ample.
+            x1 = next((x for x in range(200, 500) if part[x] > 0.35), None)
+            # En plena transició entre pantalles la caixa surt tallada (2,5 a 1): les
+            # zones no caurien on toca i es llegirien xifres del compte enrere.
+            if x1 is not None and 1.2 < (x1 - x0) / (y - y0) < 2:
+                return x0, y0, x1, y
+        y += 1
+    return None
+
+
+def llegeix_marcador_llinars(jpg: bytes) -> dict:
+    """Els mateixos camps que `llegeix_marcador`, del rètol de Llinars. Al descans
+    hi ha un compte enrere que tapa les entrades: valen les de l'última lectura."""
+    from PIL import Image
+
+    im = Image.open(io.BytesIO(jpg)).convert("RGB")
+    if im.size != (1280, 720):
+        im = im.resize((1280, 720))
+    out: dict = {
+        "pausa": False,
+        "escalfament": False,
+        "grafica": False,
+        "car_a": None,
+        "car_b": None,
+        "entrades": None,
+        "nom_a": "",
+        "nom_b": "",
+    }
+    caixa = _troba_marcador(im)
+    if caixa is None:
+        return out
+    m = im.crop(caixa)
+
+    def zona(nom: str):
+        x0, y0, x1, y1 = ZONES_LLINARS[nom]
+        return m.crop(
+            (round(x0 * m.width), round(y0 * m.height), round(x1 * m.width), round(y1 * m.height))
+        )
+
+    def part(nom: str, cond) -> float:
+        px = list(zona(nom).get_flattened_data())
+        return sum(1 for p in px if cond(*p)) / max(len(px), 1)
+
+    if part("quadre", lambda r, g, b: b > 90 and r < 60 and g < 60) > 0.3:
+        # Groc o vermell a sota del compte enrere: escalfament. Negre: descans.
+        if part("sota_quadre", lambda r, g, b: r > 180 and b < 80) > 0.5:
+            out["escalfament"] = True
+            return out
+        out["pausa"] = True
+    for camp in ("car_a", "car_b", "entrades"):
+        if camp == "entrades" and out["pausa"]:
+            continue
+        # Les xifres són del mateix tipus de lletra que a Sant Adrià, més petites.
+        z = zona(camp)
+        n = _numero(z.resize((z.width * 3, z.height * 3), Image.Resampling.BICUBIC))
+        out[camp] = n if n is not None and n <= 50 else None
+    for camp in ("nom_a", "nom_b"):
+        text = _ocr(zona(camp), False, 130).upper()
+        out[camp] = re.sub(r"[^A-ZÀ-Ý. ]", "", text).strip(" .")
+    return out
+
+
+def jugadors_del_titol(titol: str) -> tuple[str, str] | None:
+    """«II TORNEIG 600 - GRUP G - EDUARD RODRIGUEZ vs EMILIO JUSTICIA» → els dos noms."""
+    m = re.search(r"([^-/]+?)\s+vs\.?\s+([^-/]+)$", titol.strip(), re.I)
+    return (m.group(1).strip(), m.group(2).strip()) if m else None
+
+
+def _paraules(nom: str) -> set[str]:
+    return {p for p in re.findall(r"[A-Z]+", _pla(nom)) if len(p) >= 3}
+
+
+def _nom_del_grup(nom: str, jugadors: list[str]) -> str | None:
+    """El jugador del grup que comparteix més paraules amb «Nom Cognom»; None si no
+    n'hi ha cap o si n'hi ha dos d'igualats."""
+    punts = sorted(((len(_paraules(nom) & _paraules(j)), j) for j in jugadors), reverse=True)
+    if not punts or punts[0][0] == 0 or (len(punts) > 1 and punts[1][0] == punts[0][0]):
+        return None
+    return punts[0][1]
+
+
+def fila_pel_titol(
+    lectura: Lectura, division_id: int, grups: dict[str, tuple[str, list[str]]], distancia: int
+) -> dict | None:
+    """La fila de `open_live_scores` quan el títol diu qui juga. Els noms surten del
+    títol; el marcador només diu quin dels dos és a l'esquerra, que no sempre és el
+    primer del títol. Si no se sap, no hi ha fila: valdria més cap marcador que un
+    de girat."""
+    from difflib import SequenceMatcher
+
+    parella = jugadors_del_titol(lectura.titol)
+    if parella is None or lectura.car_a is None or lectura.car_b is None:
+        return None
+    trobats = []
+    m = re.search(r"\bGRUP\s+([A-Z]{1,2})\b", _pla(lectura.titol))
+    for lletra in [m.group(1)] if m else [g for g in grups if g.startswith(PREFIX_KO)]:
+        if lletra not in grups:
+            continue
+        noms = [_nom_del_grup(n, grups[lletra][1]) for n in parella]
+        if noms[0] and noms[1] and noms[0] != noms[1]:
+            trobats.append((lletra, noms))
+    if len(trobats) != 1:
+        return None
+    lletra, (primer, segon) = trobats[0]
+
+    def semblanca(a: str, b: str) -> float:
+        return SequenceMatcher(None, _pla(a), _pla(b)).ratio() if a else 0.0
+
+    dret = semblanca(lectura.nom_a, parella[0]) + semblanca(lectura.nom_b, parella[1])
+    girat = semblanca(lectura.nom_a, parella[1]) + semblanca(lectura.nom_b, parella[0])
+    if max(dret, girat) < 0.7 or abs(dret - girat) < 0.3:
+        return None
+    a, b = (primer, segon) if dret > girat else (segon, primer)
+    ko = lletra.startswith(PREFIX_KO)
+    if not ko and max(lectura.car_a, lectura.car_b) > distancia:
+        return None  # lectura impossible
+    fase = grups[lletra][0]
+    return {
+        "video_id": lectura.video_id,
+        "fcb_division_id": division_id,
+        "club": None,
+        "title": lectura.titol,
+        "phase": fase,
+        "group_label": fase if ko else f"Grup {lletra}",
+        "player_a": a,
+        "player_b": b,
+        "car_a": lectura.car_a,
+        "car_b": lectura.car_b,
+        "entrades": lectura.entrades,
+        "finished": (lectura.entrades or 0) >= 50
+        or (not ko and max(lectura.car_a, lectura.car_b) >= distancia),
+        "captured_at": lectura.capturat,
+    }
+
+
 # --- Lligar l'emissió a l'open ------------------------------------------------
 
 
@@ -438,6 +646,14 @@ def fila_per_al_grup(lectura: Lectura, division_id: int, grups: dict[str, tuple[
     }
 
 
+def fila(
+    club: str, lectura: Lectura, division_id: int, grups: dict[str, tuple[str, list[str]]]
+) -> dict | None:
+    if club in CANAL_UNIC:
+        return fila_pel_titol(lectura, division_id, grups, DISTANCIA[club])
+    return fila_per_al_grup(lectura, division_id, grups)
+
+
 # Les partides K.O. van a `grups` com un «grup» de dos jugadors amb aquest prefix:
 # el marcador es casa pels dos noms, i la fila no porta grup.
 PREFIX_KO = "KO:"
@@ -540,6 +756,61 @@ def _llegeix_billar(
     return lectura
 
 
+#: Fins quan val l'última lectura d'una emissió si la d'ara falla.
+LECTURA_VIGENT_S = 600
+
+
+def _llegeix_emissio(
+    n: int, vid: str, titol: str, previa: Lectura | None, ytdlp: str, proxy: str | None, prog
+) -> Lectura | None:
+    """Una emissió d'un canal únic. La miniatura no serveix de res: és la caràtula
+    del billar, sense marcador. Si no hi ha fotograma, val l'última lectura."""
+    lectura = None
+    try:
+        camps = llegeix_marcador_llinars(fotograma(vid, ytdlp, proxy))
+        lectura = Lectura(
+            billar=n,
+            video_id=vid,
+            titol=titol,
+            estat=estat_de(camps),
+            **{k: camps[k] for k in ("nom_a", "nom_b", "car_a", "car_b", "entrades")},
+        )
+    except Exception as exc:  # noqa: BLE001
+        prog("warn", f"{titol}: sense fotograma ({exc})")
+    if lectura is None or lectura.estat == "sense_marcador":
+        if previa is not None:
+            edat = datetime.now(UTC) - datetime.fromisoformat(previa.capturat)
+            if edat.total_seconds() < LECTURA_VIGENT_S:
+                return previa
+        return lectura
+    if lectura.entrades is None and previa is not None:
+        lectura.entrades = previa.entrades
+    prog("ok", json.dumps(asdict(lectura), ensure_ascii=False))
+    return lectura
+
+
+def _passada_canal_unic(
+    canal: str, anteriors: dict[str, Lectura], ytdlp: str, proxy: str | None, prog
+) -> list[Lectura]:
+    from concurrent.futures import ThreadPoolExecutor
+
+    emissions = [(v, t) for v, t in emissions_en_directe(canal, ytdlp) if es_d_open(t)]
+    if not emissions:
+        prog("ok", "cap emissió d'open en directe")
+        return []
+    with ThreadPoolExecutor(max_workers=len(emissions)) as pool:
+        futurs = [
+            pool.submit(_llegeix_emissio, i, v, t, anteriors.get(v), ytdlp, proxy, prog)
+            for i, (v, t) in enumerate(emissions, 1)
+        ]
+        return [x for f in futurs if (x := f.result()) is not None]
+
+
+def es_d_open(titol: str) -> bool:
+    """Llinars en diu «TORNEIG 600» de l'open que la federació té com a «OPEN 600»."""
+    return bool(re.search(r"OPEN|TORNEIG", _pla(titol)))
+
+
 def passada(
     club: str,
     *,
@@ -556,6 +827,8 @@ def passada(
     if shutil.which("tesseract") is None:
         raise RuntimeError("cal tesseract-ocr instal·lat")
     anteriors = anteriors or {}
+    if club in CANAL_UNIC:
+        return _passada_canal_unic(CANAL_UNIC[club], anteriors, ytdlp, proxy, prog)
     per_billar = {x.billar: x for x in anteriors.values()}
     canals = CANALS[club]
     with ThreadPoolExecutor(max_workers=len(canals)) as pool:

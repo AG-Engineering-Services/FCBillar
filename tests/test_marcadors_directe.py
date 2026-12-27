@@ -343,3 +343,55 @@ def test_ko_mana_sobre_grups_acabats_i_no_acaba_a_30():
         "SÁNCHEZ GALLEGO, JOEL",
     )
     assert fila["finished"] is False
+
+
+GRUPS_LLINARS = {
+    "A": ("PRÈVIA", ["TORRENTS CASAS, SERGI", "MARTÍN TOVAR, FRANCISCO", "BUITRAGO, IKER"]),
+    "G": ("PRÈVIA", ["JOSÉ TORRISCO, ENRIQUE", "JUSTICIA RODRÍGUEZ, EMILIO", "RODRIGUEZ, EDUARD"]),
+}
+
+
+@pytest.mark.skipif(shutil.which("tesseract") is None, reason="cal tesseract-ocr")
+def test_llegeix_el_marcador_de_llinars() -> None:
+    def camps(nom: str) -> dict:
+        return md.llegeix_marcador_llinars((FIXTURES / nom).read_bytes())
+
+    joc = camps("llinars_joc.jpg")
+    assert (joc["car_a"], joc["car_b"], joc["entrades"], md.estat_de(joc)) == (6, 1, 3, "joc")
+    billar2 = camps("llinars_billar2.jpg")
+    assert (billar2["car_a"], billar2["car_b"], billar2["entrades"]) == (1, 1, 3)
+    descans = camps("llinars_descans.jpg")
+    assert (descans["car_a"], descans["car_b"], md.estat_de(descans)) == (13, 0, "pausa")
+    assert md.estat_de(camps("llinars_escalfament.jpg")) == "escalfament"
+    assert md.estat_de(camps("llinars_transicio.jpg")) == "sense_marcador"
+
+    # Al títol, Torrents va primer; al marcador, Martín és a l'esquerra.
+    lectura = md.Lectura(
+        1,
+        "x",
+        "II TORNEIG 600 - GRUP A - SERGI TORRENTS vs FRANCISCO MARTÍN",
+        "joc",
+        **{k: joc[k] for k in ("nom_a", "nom_b", "car_a", "car_b", "entrades")},
+    )
+    f = md.fila("LLINARS", lectura, 225, GRUPS_LLINARS)
+    assert f is not None
+    assert (f["player_a"], f["car_a"]) == ("MARTÍN TOVAR, FRANCISCO", 6)
+    assert (f["player_b"], f["car_b"]) == ("TORRENTS CASAS, SERGI", 1)
+    assert f["group_label"] == "Grup A" and not f["finished"]
+
+
+def test_fila_pel_titol_de_llinars() -> None:
+    titol = "II TORNEIG 600 - GRUP G - EDUARD RODRIGUEZ vs EMILIO JUSTICIA"
+
+    def fila(nom_a: str, nom_b: str, car_a: int = 3, grup: str = titol) -> dict | None:
+        lectura = md.Lectura(1, "x", grup, "joc", nom_a, nom_b, car_a, 5, 9)
+        return md.fila("LLINARS", lectura, 225, GRUPS_LLINARS)
+
+    f = fila("EDUARD RODRIGUEZ", "EMILIO JUSTICIA")
+    assert f is not None and f["player_a"] == "RODRIGUEZ, EDUARD"
+    f = fila("EDUARD RODRIGUEZ", "EMILIO JUSTICIA", car_a=25)
+    assert f is not None and f["finished"]
+    # Sense saber qui és a l'esquerra, o amb una lectura impossible, cap fila.
+    assert fila("", "") is None
+    assert fila("EDUARD RODRIGUEZ", "EMILIO JUSTICIA", car_a=40) is None
+    assert fila("EDUARD RODRIGUEZ", "EMILIO JUSTICIA", grup="II TORNEIG 600") is None
