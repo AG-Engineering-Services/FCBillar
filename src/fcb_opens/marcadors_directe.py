@@ -168,17 +168,8 @@ def miniatura(video_id: str) -> bytes:
 #: passada que fallava passava del minut.
 FOTOGRAMA_S = 20
 
-#: En un canal únic no hi ha miniatura de recanvi, i amb les sis taules de Llinars
-#: alhora 20 segons no arribaven per a cap (2026-12-27).
-FOTOGRAMA_CANAL_UNIC_S = 50
 
-
-def fotograma(
-    video_id: str,
-    ytdlp: str = "yt-dlp",
-    proxy: str | None = None,
-    limit_s: int = FOTOGRAMA_S,
-) -> bytes:
+def fotograma(video_id: str, ytdlp: str = "yt-dlp", proxy: str | None = None) -> bytes:
     """Un fotograma actual de l'emissió (JPEG). Des d'un servidor YouTube bloqueja
     la descàrrega («Sign in to confirm you're not a bot»): cal sortir per un proxy
     com Cloudflare WARP, com fa el workflow del traductor. La miniatura només es
@@ -214,10 +205,6 @@ def fotograma(
                 "ffmpeg",
                 "-loglevel",
                 "error",
-                # Per a una sola imatge no cal analitzar els 5 segons d'emissió
-                # que ffmpeg espera per defecte.
-                "-analyzeduration",
-                "1000000",
                 "-i",
                 "pipe:0",
                 "-frames:v",
@@ -230,7 +217,7 @@ def fotograma(
             ],
             stdin=baixa.stdout,
             capture_output=True,
-            timeout=limit_s,
+            timeout=FOTOGRAMA_S,
         )
     finally:
         baixa.kill()
@@ -244,6 +231,67 @@ def fotograma(
         motiu = err.decode(errors="replace").strip() or p.stderr.decode(errors="replace").strip()
         raise RuntimeError(motiu[-300:] or "sense fotograma")
     return p.stdout
+
+
+def _curl(url: str, proxy: str | None, limit_s: int) -> bytes:
+    p = subprocess.run(
+        [
+            "curl",
+            "-sSfL",
+            "--max-time",
+            str(limit_s),
+            *(["--proxy", proxy.replace("socks5://", "socks5h://")] if proxy else []),
+            url,
+        ],
+        capture_output=True,
+        timeout=limit_s + 5,
+    )
+    if p.returncode != 0:
+        raise RuntimeError(p.stderr.decode(errors="replace").strip()[-200:])
+    return p.stdout
+
+
+def fotograma_del_tros(video_id: str, ytdlp: str = "yt-dlp", proxy: str | None = None) -> bytes:
+    """Un fotograma de l'últim tros publicat de l'emissió (JPEG).
+
+    `fotograma` deixa la baixada a l'ffmpeg de yt-dlp, que no sap passar per un
+    proxy SOCKS: demana els trossos des d'una altra IP que la de l'enllaç, i YouTube
+    els rebutja (Llinars, 2026-12-27: cap fotograma a cap passada). Aquí l'enllaç, la
+    llista i el tros van tots pel mateix proxy."""
+    p = subprocess.run(
+        [
+            *ytdlp.split(),
+            *(["--proxy", proxy] if proxy else []),
+            "--quiet",
+            "--no-warnings",
+            "-f",
+            "bv*[protocol^=m3u8][height<=720]/b[protocol^=m3u8][height<=720]",
+            "-g",
+            f"https://www.youtube.com/watch?v={video_id}",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=40,
+    )
+    if p.returncode != 0 or not p.stdout.strip():
+        raise RuntimeError(f"enllaç: {p.stderr.strip()[:200] or 'buit'}")
+    llista = _curl(p.stdout.split()[0], proxy, 15).decode()
+    trossos = [x for x in llista.splitlines() if x.startswith("http")]
+    if not trossos:
+        raise RuntimeError("llista sense trossos")
+    video = _curl(trossos[-1], proxy, 20)
+    f = subprocess.run(
+        [
+            *("ffmpeg", "-loglevel", "error", "-i", "pipe:0", "-frames:v", "1"),
+            *("-f", "image2", "-c:v", "mjpeg", "pipe:1"),
+        ],
+        input=video,
+        capture_output=True,
+        timeout=20,
+    )
+    if not f.stdout:
+        raise RuntimeError(f"ffmpeg: {f.stderr.decode(errors='replace').strip()[-200:]}")
+    return f.stdout
 
 
 # --- Lectura del marcador ------------------------------------------------------
@@ -780,9 +828,7 @@ def _llegeix_emissio(
     del billar, sense marcador. Si no hi ha fotograma, val l'última lectura."""
     lectura = None
     try:
-        camps = llegeix_marcador_llinars(
-            fotograma(vid, ytdlp, proxy, limit_s=FOTOGRAMA_CANAL_UNIC_S)
-        )
+        camps = llegeix_marcador_llinars(fotograma_del_tros(vid, ytdlp, proxy))
         lectura = Lectura(
             billar=n,
             video_id=vid,
