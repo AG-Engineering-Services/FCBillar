@@ -168,8 +168,17 @@ def miniatura(video_id: str) -> bytes:
 #: passada que fallava passava del minut.
 FOTOGRAMA_S = 20
 
+#: En un canal únic no hi ha miniatura de recanvi, i amb les sis taules de Llinars
+#: alhora 20 segons no arribaven per a cap (2026-12-27).
+FOTOGRAMA_CANAL_UNIC_S = 50
 
-def fotograma(video_id: str, ytdlp: str = "yt-dlp", proxy: str | None = None) -> bytes:
+
+def fotograma(
+    video_id: str,
+    ytdlp: str = "yt-dlp",
+    proxy: str | None = None,
+    limit_s: int = FOTOGRAMA_S,
+) -> bytes:
     """Un fotograma actual de l'emissió (JPEG). Des d'un servidor YouTube bloqueja
     la descàrrega («Sign in to confirm you're not a bot»): cal sortir per un proxy
     com Cloudflare WARP, com fa el workflow del traductor. La miniatura només es
@@ -205,6 +214,10 @@ def fotograma(video_id: str, ytdlp: str = "yt-dlp", proxy: str | None = None) ->
                 "ffmpeg",
                 "-loglevel",
                 "error",
+                # Per a una sola imatge no cal analitzar els 5 segons d'emissió
+                # que ffmpeg espera per defecte.
+                "-analyzeduration",
+                "1000000",
                 "-i",
                 "pipe:0",
                 "-frames:v",
@@ -217,7 +230,7 @@ def fotograma(video_id: str, ytdlp: str = "yt-dlp", proxy: str | None = None) ->
             ],
             stdin=baixa.stdout,
             capture_output=True,
-            timeout=FOTOGRAMA_S,
+            timeout=limit_s,
         )
     finally:
         baixa.kill()
@@ -767,7 +780,9 @@ def _llegeix_emissio(
     del billar, sense marcador. Si no hi ha fotograma, val l'última lectura."""
     lectura = None
     try:
-        camps = llegeix_marcador_llinars(fotograma(vid, ytdlp, proxy))
+        camps = llegeix_marcador_llinars(
+            fotograma(vid, ytdlp, proxy, limit_s=FOTOGRAMA_CANAL_UNIC_S)
+        )
         lectura = Lectura(
             billar=n,
             video_id=vid,
@@ -803,7 +818,12 @@ def _passada_canal_unic(
             pool.submit(_llegeix_emissio, i, v, t, anteriors.get(v), ytdlp, proxy, prog)
             for i, (v, t) in enumerate(emissions, 1)
         ]
-        return [x for f in futurs if (x := f.result()) is not None]
+        lectures = [x for f in futurs if (x := f.result()) is not None]
+    # Que no se'n pugui llegir cap no vol dir que no es jugui: amb la llista buida el
+    # bucle esperaria cinc minuts.
+    if not lectures:
+        raise RuntimeError(f"{len(emissions)} emissions en directe i cap fotograma")
+    return lectures
 
 
 def es_d_open(titol: str) -> bool:
