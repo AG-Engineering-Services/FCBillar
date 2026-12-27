@@ -1767,6 +1767,13 @@ def marcadors_directe_cmd(
         for d in json.loads(estat.read_text()):
             anteriors[d["video_id"]] = md.Lectura(**d)
 
+    # Les adreces de les emissions van a part de les lectures: no s'han d'escriure
+    # al registre, que és públic.
+    f_enllacos = estat.with_name("enllacos.json") if estat else None
+    enllacos: dict[str, str] = {}
+    if f_enllacos and f_enllacos.exists():
+        enllacos = json.loads(f_enllacos.read_text())
+
     # Un club que falla no ha de deixar els altres sense marcadors.
     per_club: dict[str, list] = {}
     errors = 0
@@ -1780,6 +1787,7 @@ def marcadors_directe_cmd(
                 ytdlp=os.environ.get("YTDLP", "yt-dlp"),
                 proxy=os.environ.get("YTDLP_PROXY") or None,
                 prog=_prog,
+                enllacos=enllacos,
             )
         except Exception as exc:  # noqa: BLE001
             errors += 1
@@ -1788,6 +1796,8 @@ def marcadors_directe_cmd(
         for x in per_club[c]:
             x.club = c
     lectures = [x for xs in per_club.values() for x in xs]
+    if f_enllacos:
+        f_enllacos.write_text(json.dumps(enllacos))
     if estat:
         estat.write_text(json.dumps([asdict(x) for x in lectures], ensure_ascii=False))
     if registre:

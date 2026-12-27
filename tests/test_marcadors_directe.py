@@ -414,3 +414,32 @@ def test_llinars_conserva_el_que_no_es_llegeix(monkeypatch: pytest.MonkeyPatch) 
     assert f is not None and (f["player_b"], f["car_b"]) == ("RODRIGUEZ, EDUARD", 11)
     # Una xifra il·legible: la lectura anterior sencera.
     assert llegeix(car_a=None, car_b=11, entrades=17) == previa
+
+
+def test_l_enllac_es_demana_un_cop_i_es_respecta_el_bloqueig(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    crides: list[str] = []
+    respostes = {
+        "a": SimpleNamespace(returncode=0, stdout="https://x/llista\n", stderr=""),
+        "b": SimpleNamespace(returncode=1, stdout="", stderr="confirm you're not a bot"),
+    }
+
+    def run(cmd: list[str], **k: object) -> SimpleNamespace:
+        vid = cmd[-1].split("=")[-1]
+        crides.append(vid)
+        return respostes[vid]
+
+    monkeypatch.setattr(md.subprocess, "run", run)
+    enllacos: dict[str, str] = {}
+    for _ in range(3):
+        assert md._enllac("a", "yt-dlp", None, enllacos) == "https://x/llista"
+    assert crides == ["a"]
+    for _ in range(3):
+        with pytest.raises(RuntimeError):
+            md._enllac("b", "yt-dlp", None, enllacos)
+    assert crides == ["a", "b"]
+    # Amb la pausa posada, les emissions que ja tenen enllaç es continuen llegint.
+    assert md._enllac("a", "yt-dlp", None, enllacos) == "https://x/llista"

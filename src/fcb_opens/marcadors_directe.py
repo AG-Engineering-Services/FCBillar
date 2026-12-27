@@ -31,9 +31,10 @@ import json
 import re
 import shutil
 import subprocess
+import threading
 import unicodedata
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import httpx
 
@@ -235,6 +236,9 @@ def fotograma(video_id: str, ytdlp: str = "yt-dlp", proxy: str | None = None) ->
     return p.stdout
 
 
+_PANY_ENLLAC = threading.Lock()
+
+
 def _curl(url: str, proxy: str | None, limit_s: int) -> bytes:
     p = subprocess.run(
         [
@@ -253,31 +257,65 @@ def _curl(url: str, proxy: str | None, limit_s: int) -> bytes:
     return p.stdout
 
 
-def fotograma_del_tros(video_id: str, ytdlp: str = "yt-dlp", proxy: str | None = None) -> bytes:
+#: Si YouTube diu «confirma que no ets un robot», quant s'espera a demanar-li res més.
+PAUSA_BLOQUEIG_S = 600
+
+
+def _enllac(video_id: str, ytdlp: str, proxy: str | None, enllacos: dict[str, str]) -> str:
+    """L'adreça de l'emissió. Es demana un sol cop per vídeo i es guarda: val unes sis
+    hores. Demanant-la a cada passada per a les sis taules, a la mitja hora YouTube
+    ens va tancar la porta (Llinars, 2026-12-27)."""
+    if video_id in enllacos:
+        return enllacos[video_id]
+    with _PANY_ENLLAC:
+        pausa = enllacos.get("_pausa")
+        if pausa and datetime.now(UTC) < datetime.fromisoformat(pausa):
+            raise RuntimeError(f"YouTube ens ha frenat; no li demano res fins a {pausa[11:16]} UTC")
+        p = subprocess.run(
+            [
+                *ytdlp.split(),
+                *(["--proxy", proxy] if proxy else []),
+                "--quiet",
+                "--no-warnings",
+                "-f",
+                "bv*[protocol^=m3u8][height<=720]/b[protocol^=m3u8][height<=720]",
+                "-g",
+                f"https://www.youtube.com/watch?v={video_id}",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=40,
+        )
+        if p.returncode != 0 or not p.stdout.strip():
+            if "not a bot" in p.stderr or "429" in p.stderr:
+                fins = datetime.now(UTC) + timedelta(seconds=PAUSA_BLOQUEIG_S)
+                enllacos["_pausa"] = fins.isoformat()
+            raise RuntimeError(f"enllaç: {p.stderr.strip()[:200] or 'buit'}")
+        enllacos[video_id] = p.stdout.split()[0]
+        return enllacos[video_id]
+
+
+def fotograma_del_tros(
+    video_id: str,
+    ytdlp: str = "yt-dlp",
+    proxy: str | None = None,
+    enllacos: dict[str, str] | None = None,
+) -> bytes:
     """Un fotograma de l'últim tros publicat de l'emissió (JPEG).
 
     `fotograma` deixa la baixada a l'ffmpeg de yt-dlp, que no sap passar per un
     proxy SOCKS: demana els trossos des d'una altra IP que la de l'enllaç, i YouTube
     els rebutja (Llinars, 2026-12-27: cap fotograma a cap passada). Aquí l'enllaç, la
     llista i el tros van tots pel mateix proxy."""
-    p = subprocess.run(
-        [
-            *ytdlp.split(),
-            *(["--proxy", proxy] if proxy else []),
-            "--quiet",
-            "--no-warnings",
-            "-f",
-            "bv*[protocol^=m3u8][height<=720]/b[protocol^=m3u8][height<=720]",
-            "-g",
-            f"https://www.youtube.com/watch?v={video_id}",
-        ],
-        capture_output=True,
-        text=True,
-        timeout=40,
-    )
-    if p.returncode != 0 or not p.stdout.strip():
-        raise RuntimeError(f"enllaç: {p.stderr.strip()[:200] or 'buit'}")
-    llista = _curl(p.stdout.split()[0], proxy, 15).decode()
+    enllacos = {} if enllacos is None else enllacos
+    enllac = _enllac(video_id, ytdlp, proxy, enllacos)
+    try:
+        llista = _curl(enllac, proxy, 15).decode()
+    except RuntimeError as exc:
+        # Caducat o d'una altra IP: a la passada següent se'n demana un de nou.
+        if re.search(r"error: (403|404|410)", str(exc)):
+            enllacos.pop(video_id, None)
+        raise
     trossos = [x for x in llista.splitlines() if x.startswith("http")]
     if not trossos:
         raise RuntimeError("llista sense trossos")
@@ -837,13 +875,20 @@ LECTURA_VIGENT_S = 600
 
 
 def _llegeix_emissio(
-    n: int, vid: str, titol: str, previa: Lectura | None, ytdlp: str, proxy: str | None, prog
+    n: int,
+    vid: str,
+    titol: str,
+    previa: Lectura | None,
+    ytdlp: str,
+    proxy: str | None,
+    prog,
+    enllacos: dict[str, str] | None = None,
 ) -> Lectura | None:
     """Una emissió d'un canal únic. La miniatura no serveix de res: és la caràtula
     del billar, sense marcador. Si no hi ha fotograma, val l'última lectura."""
     lectura = None
     try:
-        camps = llegeix_marcador_llinars(fotograma_del_tros(vid, ytdlp, proxy))
+        camps = llegeix_marcador_llinars(fotograma_del_tros(vid, ytdlp, proxy, enllacos))
         lectura = Lectura(
             billar=n,
             video_id=vid,
@@ -873,7 +918,12 @@ def _llegeix_emissio(
 
 
 def _passada_canal_unic(
-    canal: str, anteriors: dict[str, Lectura], ytdlp: str, proxy: str | None, prog
+    canal: str,
+    anteriors: dict[str, Lectura],
+    ytdlp: str,
+    proxy: str | None,
+    prog,
+    enllacos: dict[str, str],
 ) -> list[Lectura]:
     from concurrent.futures import ThreadPoolExecutor
 
@@ -881,9 +931,12 @@ def _passada_canal_unic(
     if not emissions:
         prog("ok", "cap emissió d'open en directe")
         return []
+    vius = {v for v, _ in emissions}
+    for v in [v for v in enllacos if v != "_pausa" and v not in vius]:
+        del enllacos[v]
     with ThreadPoolExecutor(max_workers=len(emissions)) as pool:
         futurs = [
-            pool.submit(_llegeix_emissio, i, v, t, anteriors.get(v), ytdlp, proxy, prog)
+            pool.submit(_llegeix_emissio, i, v, t, anteriors.get(v), ytdlp, proxy, prog, enllacos)
             for i, (v, t) in enumerate(emissions, 1)
         ]
         lectures = [x for f in futurs if (x := f.result()) is not None]
@@ -906,6 +959,7 @@ def passada(
     ytdlp: str = "yt-dlp",
     proxy: str | None = None,
     prog=lambda nivell, msg: None,
+    enllacos: dict[str, str] | None = None,
 ) -> list[Lectura]:
     """Una lectura per billar amb emissió en directe, els quatre billars alhora (un
     darrere l'altre la passada passava del minut). A la pausa les entrades són
@@ -916,7 +970,9 @@ def passada(
         raise RuntimeError("cal tesseract-ocr instal·lat")
     anteriors = anteriors or {}
     if club in CANAL_UNIC:
-        return _passada_canal_unic(CANAL_UNIC[club], anteriors, ytdlp, proxy, prog)
+        return _passada_canal_unic(
+            CANAL_UNIC[club], anteriors, ytdlp, proxy, prog, {} if enllacos is None else enllacos
+        )
     per_billar = {x.billar: x for x in anteriors.values()}
     canals = CANALS[club]
     with ThreadPoolExecutor(max_workers=len(canals)) as pool:
