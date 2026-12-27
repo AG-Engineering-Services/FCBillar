@@ -544,7 +544,7 @@
 				</div>
 			{/each}
 		</div>
-		<span class="w-12 shrink-0 text-right text-xs tabular-nums text-slate-500 dark:text-slate-400">{#if warm}escalfant{:else if sc.entrades}<span title="Entrades">{sc.entrades} ent.</span>{/if}</span>
+		<span class="w-12 shrink-0 text-right text-xs tabular-nums text-slate-500 dark:text-slate-400">{#if warm}al vídeo{:else if sc.entrades}<span title="Entrades">{sc.entrades} ent.</span>{/if}</span>
 		<a href="https://www.youtube.com/watch?v={sc.video_id}" target="_blank" rel="noopener" title="Veure a YouTube" aria-label="Veure la partida a YouTube" class="-my-2 shrink-0 py-3 pl-1 text-red-600 hover:opacity-80 dark:text-red-400"><svg viewBox="0 0 24 24" class="h-5 w-5" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.11-2.12C21.5 3.55 12 3.55 12 3.55s-9.5 0-11.39.53A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.11 2.12C4.5 20.45 12 20.45 12 20.45s9.5 0 11.39-.53A3 3 0 0 0 23.5 17.8 31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.55 15.57V8.43L15.82 12z"/></svg></a>
 	</li>
 {/snippet}

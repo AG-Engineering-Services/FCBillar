@@ -80,7 +80,7 @@ class Lectura:
     billar: int
     video_id: str
     titol: str
-    estat: str  # joc | pausa | escalfament | sense_marcador
+    estat: str  # joc | pausa | escalfament | sense_marcador | sense_imatge
     nom_a: str = ""
     nom_b: str = ""
     car_a: int | None = None
@@ -622,7 +622,8 @@ def fila_pel_titol(
     primer del títol. Si no se sap, no hi ha fila: val més cap marcador que un de
     girat."""
     parella = jugadors_del_titol(lectura.titol)
-    if parella is None or lectura.car_a is None or lectura.car_b is None:
+    sense_imatge = lectura.estat == "sense_imatge"
+    if parella is None or (not sense_imatge and None in (lectura.car_a, lectura.car_b)):
         return None
     # El grup surt dels noms i no de la lletra del títol: a la tarda del 2026-12-27
     # Llinars hi va deixar les del matí, i cap partida no es casava amb el seu grup.
@@ -644,12 +645,13 @@ def fila_pel_titol(
         return None
     lletra, (primer, segon) = trobats[0]
 
-    esquerra = lectura.esquerra or qui_es_a_l_esquerra(lectura)
+    esquerra = 1 if sense_imatge else lectura.esquerra or qui_es_a_l_esquerra(lectura)
     if not esquerra:
         return None
     a, b = (primer, segon) if esquerra == 1 else (segon, primer)
     ko = lletra.startswith(PREFIX_KO)
-    if not ko and max(lectura.car_a, lectura.car_b) > distancia:
+    mes_alt = max(lectura.car_a or 0, lectura.car_b or 0)
+    if not ko and mes_alt > distancia:
         return None  # lectura impossible
     fase = grups[lletra][0]
     return {
@@ -664,8 +666,7 @@ def fila_pel_titol(
         "car_a": lectura.car_a,
         "car_b": lectura.car_b,
         "entrades": lectura.entrades,
-        "finished": (lectura.entrades or 0) >= 50
-        or (not ko and max(lectura.car_a, lectura.car_b) >= distancia),
+        "finished": (lectura.entrades or 0) >= 50 or (not ko and mes_alt >= distancia),
         "captured_at": lectura.capturat,
     }
 
@@ -953,6 +954,8 @@ def _llegeix_emissio(
         prog("ok", f"{titol}: les xifres no lliguen amb la lectura anterior; no es desen")
         _desa_mostra(vid, imatge)
         return previa
+    if previa is not None and previa.estat == "sense_imatge":
+        previa = None
     il_legible = lectura is None or (
         lectura.estat != "escalfament" and None in (lectura.car_a, lectura.car_b)
     )
@@ -961,7 +964,9 @@ def _llegeix_emissio(
             edat = datetime.now(UTC) - datetime.fromisoformat(previa.capturat)
             if edat.total_seconds() < LECTURA_VIGENT_S:
                 return previa
-        return lectura
+        # Sense imatge no hi ha xifres, però el títol diu qui juga i l'emissió és en
+        # directe: la pàgina n'ensenya els noms i l'enllaç al vídeo.
+        return lectura or Lectura(n, vid, titol, "sense_imatge")
     if lectura.entrades is None and previa is not None:
         lectura.entrades = previa.entrades
     # Els jugadors canvien de costat entre l'escalfament i la partida, però no durant
@@ -994,12 +999,7 @@ def _passada_canal_unic(
             pool.submit(_llegeix_emissio, i, v, t, anteriors.get(v), ytdlp, proxy, prog, enllacos)
             for i, (v, t) in enumerate(emissions, 1)
         ]
-        lectures = [x for f in futurs if (x := f.result()) is not None]
-    # Que no se'n pugui llegir cap no vol dir que no es jugui: amb la llista buida el
-    # bucle esperaria cinc minuts.
-    if not lectures:
-        raise RuntimeError(f"{len(emissions)} emissions en directe i cap fotograma")
-    return lectures
+        return [x for f in futurs if (x := f.result()) is not None]
 
 
 def es_d_open(titol: str) -> bool:

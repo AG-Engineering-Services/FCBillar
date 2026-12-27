@@ -499,3 +499,32 @@ def test_un_403_amb_l_enllac_acabat_de_demanar_fa_esperar(
     with pytest.raises(RuntimeError):
         md.fotograma_del_tros("a", enllacos=enllacos)
     assert enllacos == {}
+
+
+def test_sense_imatge_surt_la_partida_sense_xifres(monkeypatch: pytest.MonkeyPatch) -> None:
+    def falla(*a: object, **k: object) -> bytes:
+        raise RuntimeError("curl: (22) The requested URL returned error: 403")
+
+    monkeypatch.setattr(md, "fotograma_del_tros", falla)
+    titol = "II TORNEIG 600 - GRUP H - VICENTE ALBERICH vs JOAN RALITA"
+    grups = {"N": ("PRÈVIA", ["ALBERICH, VICENTE", "RALITA ROS, JOAN", "BADIA, JOAQUIM"])}
+
+    def llegeix(previa: md.Lectura | None) -> md.Lectura | None:
+        return md._llegeix_emissio(1, "x", titol, previa, "yt-dlp", None, lambda *a: None, {})
+
+    primera = llegeix(None)
+    assert primera is not None and primera.estat == "sense_imatge"
+    f = md.fila("LLINARS", primera, 225, grups)
+    assert f is not None
+    assert (f["group_label"], f["player_a"], f["player_b"]) == (
+        "Grup N",
+        "ALBERICH, VICENTE",
+        "RALITA ROS, JOAN",
+    )
+    assert (f["car_a"], f["car_b"], f["entrades"], f["finished"]) == (None, None, None, False)
+    # La marca de temps s'ha de renovar: si no, la pàgina l'amagaria als 12 minuts.
+    segona = llegeix(primera)
+    assert segona is not None and segona is not primera
+    # Una lectura bona recent val més que cap xifra.
+    bona = md.Lectura(1, "x", titol, "joc", car_a=3, car_b=5, entrades=9)
+    assert llegeix(bona) is bona

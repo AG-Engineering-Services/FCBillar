@@ -1857,7 +1857,8 @@ def _desa_marcadors(club: str, lectures: list, dry_run: bool, _prog) -> bool:
     files = [
         f
         for x in lectures
-        if x.estat in ("joc", "pausa") and (f := md.fila(club, x, division_id, grups)) is not None
+        if x.estat in ("joc", "pausa", "sense_imatge")
+        and (f := md.fila(club, x, division_id, grups)) is not None
     ]
     for f in files:
         console.print(
