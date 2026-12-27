@@ -100,6 +100,7 @@ jobs:
         if: steps.avui.outputs.competicio == 'true'
         env:
           YTDLP_PROXY: socks5://127.0.0.1:40000
+          MARCADORS_MOSTRES: ${{ runner.temp }}/mostres
           NEON_DATA_API_URL: ${{ secrets.NEON_DATA_API_URL }}
           NEON_SERVICE_ROLE_TOKEN: ${{ secrets.NEON_SERVICE_ROLE_TOKEN }}
         run: |
@@ -153,6 +154,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: marcadors-${{ github.run_id }}
-          path: ${{ runner.temp }}/marcadors.jsonl
+          path: |
+            ${{ runner.temp }}/marcadors.jsonl
+            ${{ runner.temp }}/mostres
           if-no-files-found: ignore
           retention-days: 14

@@ -443,3 +443,19 @@ def test_l_enllac_es_demana_un_cop_i_es_respecta_el_bloqueig(
     assert crides == ["a", "b"]
     # Amb la pausa posada, les emissions que ja tenen enllaç es continuen llegint.
     assert md._enllac("a", "yt-dlp", None, enllacos) == "https://x/llista"
+
+
+def test_la_pantalla_final_no_es_llegeix_com_a_marcador() -> None:
+    titol = "II TORNEIG 600 - GRUP G - EDUARD RODRIGUEZ vs EMILIO JUSTICIA"
+
+    def lectura(nom_a: str, nom_b: str, *xifres: int) -> md.Lectura:
+        return md.Lectura(1, "x", titol, "joc", nom_a, nom_b, *xifres)
+
+    previa = lectura("EMILIO JUSTICIA", "EDUARD RODRIGUEZ", 19, 24, 42)
+    assert md._es_pantalla_final(lectura("LJA", "SE", 9, 9, 9), previa)
+    # Una correcció de l'àrbitre, amb els noms al seu lloc.
+    assert not md._es_pantalla_final(
+        lectura("EMILIO JUSTICIA", "EDUARD RODRIGUEZ", 19, 23, 42), previa
+    )
+    # El compte avança i els noms no es llegeixen: partida normal.
+    assert not md._es_pantalla_final(lectura("", "", 20, 24, 43), previa)

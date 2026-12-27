@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -35,6 +36,7 @@ import threading
 import unicodedata
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import httpx
 
@@ -346,8 +348,6 @@ def _plantilles() -> dict:
     29 o 295, un 5 sol 3 i un 50, 90."""
     global _PLANTILLES
     if _PLANTILLES is None:
-        from pathlib import Path
-
         _PLANTILLES = json.loads(
             (Path(__file__).parent / "plantilles_marcador.json").read_text(encoding="utf-8")
         )
@@ -558,7 +558,9 @@ def llegeix_marcador_llinars(jpg: bytes) -> dict:
         # Les xifres són del mateix tipus de lletra que a Sant Adrià, més petites.
         z = zona(camp)
         n = _numero(z.resize((z.width * 3, z.height * 3), Image.Resampling.BICUBIC))
-        out[camp] = n if n is not None and n <= 50 else None
+        # Una partida comença a l'entrada 1: un 0 és una lectura a mig canvi.
+        if n is not None and n <= 50 and not (camp == "entrades" and n == 0):
+            out[camp] = n
     for camp in ("nom_a", "nom_b"):
         text = _ocr(zona(camp), False, 130).upper()
         out[camp] = re.sub(r"[^A-ZÀ-Ý. ]", "", text).strip(" .")
@@ -874,6 +876,34 @@ def _llegeix_billar(
 LECTURA_VIGENT_S = 600
 
 
+def _es_pantalla_final(lectura: Lectura, previa: Lectura) -> bool:
+    """En acabar la partida el marcador deixa pas a una altra pantalla, i on hi havia
+    les xifres s'hi llegeix qualsevol cosa: a Llinars, un 19-24 a l'entrada 42 va
+    passar a 9-9 a l'entrada 9 (2026-12-27). Es coneix perquè el compte recula i els
+    noms ja no hi són; amb els noms al lloc, és una correcció de l'àrbitre."""
+    if lectura.estat not in ("joc", "pausa") or previa.estat not in ("joc", "pausa"):
+        return False
+    parells = (
+        (lectura.car_a, previa.car_a),
+        (lectura.car_b, previa.car_b),
+        (lectura.entrades, previa.entrades),
+    )
+    recula = any(a is not None and b is not None and a < b for a, b in parells)
+    return recula and qui_es_a_l_esquerra(lectura) == 0
+
+
+def _desa_mostra(video_id: str, imatge: bytes) -> None:
+    """La primera imatge de cada emissió que no s'ha sabut llegir, si MARCADORS_MOSTRES
+    diu on: és l'única manera de veure què hi havia a la pantalla."""
+    carpeta = os.environ.get("MARCADORS_MOSTRES")
+    if not carpeta:
+        return
+    fitxer = Path(carpeta) / f"{video_id}.jpg"
+    if not fitxer.exists():
+        fitxer.parent.mkdir(parents=True, exist_ok=True)
+        fitxer.write_bytes(imatge)
+
+
 def _llegeix_emissio(
     n: int,
     vid: str,
@@ -888,7 +918,8 @@ def _llegeix_emissio(
     del billar, sense marcador. Si no hi ha fotograma, val l'última lectura."""
     lectura = None
     try:
-        camps = llegeix_marcador_llinars(fotograma_del_tros(vid, ytdlp, proxy, enllacos))
+        imatge = fotograma_del_tros(vid, ytdlp, proxy, enllacos)
+        camps = llegeix_marcador_llinars(imatge)
         lectura = Lectura(
             billar=n,
             video_id=vid,
@@ -896,8 +927,15 @@ def _llegeix_emissio(
             estat=estat_de(camps),
             **{k: camps[k] for k in ("nom_a", "nom_b", "car_a", "car_b", "entrades")},
         )
+        if lectura.estat == "sense_marcador":
+            prog("ok", f"{titol}: sense marcador")
+            _desa_mostra(vid, imatge)
     except Exception as exc:  # noqa: BLE001
         prog("warn", f"{titol}: sense fotograma ({exc})")
+    if lectura is not None and previa is not None and _es_pantalla_final(lectura, previa):
+        prog("ok", f"{titol}: les xifres no lliguen amb la lectura anterior; no es desen")
+        _desa_mostra(vid, imatge)
+        return previa
     il_legible = lectura is None or (
         lectura.estat != "escalfament" and None in (lectura.car_a, lectura.car_b)
     )
