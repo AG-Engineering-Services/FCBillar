@@ -263,6 +263,11 @@ def _curl(url: str, proxy: str | None, limit_s: int) -> bytes:
 PAUSA_BLOQUEIG_S = 600
 
 
+def _posa_pausa(enllacos: dict[str, str]) -> None:
+    fins = datetime.now(UTC) + timedelta(seconds=PAUSA_BLOQUEIG_S)
+    enllacos["_pausa"] = fins.isoformat()
+
+
 def _enllac(video_id: str, ytdlp: str, proxy: str | None, enllacos: dict[str, str]) -> str:
     """L'adreça de l'emissió. Es demana un sol cop per vídeo i es guarda: val unes sis
     hores. Demanant-la a cada passada per a les sis taules, a la mitja hora YouTube
@@ -290,8 +295,7 @@ def _enllac(video_id: str, ytdlp: str, proxy: str | None, enllacos: dict[str, st
         )
         if p.returncode != 0 or not p.stdout.strip():
             if "not a bot" in p.stderr or "429" in p.stderr:
-                fins = datetime.now(UTC) + timedelta(seconds=PAUSA_BLOQUEIG_S)
-                enllacos["_pausa"] = fins.isoformat()
+                _posa_pausa(enllacos)
             raise RuntimeError(f"enllaç: {p.stderr.strip()[:200] or 'buit'}")
         enllacos[video_id] = p.stdout.split()[0]
         return enllacos[video_id]
@@ -310,6 +314,7 @@ def fotograma_del_tros(
     els rebutja (Llinars, 2026-12-27: cap fotograma a cap passada). Aquí l'enllaç, la
     llista i el tros van tots pel mateix proxy."""
     enllacos = {} if enllacos is None else enllacos
+    nou = video_id not in enllacos
     enllac = _enllac(video_id, ytdlp, proxy, enllacos)
     try:
         llista = _curl(enllac, proxy, 15).decode()
@@ -317,6 +322,10 @@ def fotograma_del_tros(
         # Caducat o d'una altra IP: a la passada següent se'n demana un de nou.
         if re.search(r"error: (403|404|410)", str(exc)):
             enllacos.pop(video_id, None)
+            # Si l'enllaç és acabat de demanar, no ha caducat: és que YouTube no ens
+            # vol servir el vídeo, i insistir cada minut no hi ajuda.
+            if nou and "error: 403" in str(exc):
+                _posa_pausa(enllacos)
         raise
     trossos = [x for x in llista.splitlines() if x.startswith("http")]
     if not trossos:

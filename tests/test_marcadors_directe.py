@@ -471,3 +471,31 @@ def test_llinars_casa_pels_noms_encara_que_la_lletra_sigui_d_un_altre_grup() -> 
     f = md.fila("LLINARS", x, 225, grups)
     assert f is not None
     assert (f["group_label"], f["player_b"], f["car_b"]) == ("Grup N", "RALITA ROS, JOAN", 5)
+
+
+def test_un_403_amb_l_enllac_acabat_de_demanar_fa_esperar(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    demanats: list[str] = []
+
+    def run(cmd: list[str], **k: object) -> SimpleNamespace:
+        demanats.append(cmd[-1])
+        return SimpleNamespace(returncode=0, stdout="https://x/llista\n", stderr="")
+
+    def curl(*a: object) -> bytes:
+        raise RuntimeError("curl: (22) The requested URL returned error: 403")
+
+    monkeypatch.setattr(md.subprocess, "run", run)
+    monkeypatch.setattr(md, "_curl", curl)
+    enllacos: dict[str, str] = {}
+    for _ in range(3):
+        with pytest.raises(RuntimeError):
+            md.fotograma_del_tros("a", enllacos=enllacos)
+    assert len(demanats) == 1
+    # Un enllaç que ja servia i ha caducat no fa esperar ningú.
+    enllacos = {"a": "https://x/vella"}
+    with pytest.raises(RuntimeError):
+        md.fotograma_del_tros("a", enllacos=enllacos)
+    assert enllacos == {}
