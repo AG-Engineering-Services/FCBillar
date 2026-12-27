@@ -528,6 +528,27 @@
 	{/if}
 {/snippet}
 
+<!-- Una partida en joc: un jugador per línia, amb les caramboles alineades a la dreta.
+     En una sola línia, al mòbil els cognoms quedaven tallats. -->
+{#snippet partidaEnJoc(sc: OpenLiveScore, grup: string)}
+	{@const a = sc.car_a ?? 0}
+	{@const b = sc.car_b ?? 0}
+	{@const warm = sc.car_a == null && sc.car_b == null}
+	<li class="flex items-center gap-3 py-2 text-sm{seguit(sc.player_a) || seguit(sc.player_b) ? ' bg-amber-100 dark:bg-amber-950' : ''}">
+		{#if grup}<span class="w-6 shrink-0 text-center text-xs text-slate-500 dark:text-slate-400" title="Grup">{grup}</span>{/if}
+		<div class="min-w-0 flex-1 md:max-w-80">
+			{#each [{ nom: sc.player_a, car: a, rival: b }, { nom: sc.player_b, car: b, rival: a }] as j}
+				<div class="flex items-baseline gap-2 {j.car >= j.rival ? 'font-bold text-slate-900 dark:text-slate-100' : 'text-slate-600 dark:text-slate-300'}">
+					{@render playerShort(j.nom ?? '—', 'min-w-0 flex-1 break-words')}
+					{#if !warm}<span class="w-7 shrink-0 text-right text-base tabular-nums">{j.car}</span>{/if}
+				</div>
+			{/each}
+		</div>
+		<span class="w-12 shrink-0 text-right text-xs tabular-nums text-slate-500 dark:text-slate-400">{#if warm}escalfant{:else if sc.entrades}<span title="Entrades">{sc.entrades} ent.</span>{/if}</span>
+		<a href="https://www.youtube.com/watch?v={sc.video_id}" target="_blank" rel="noopener" title="Veure a YouTube" aria-label="Veure la partida a YouTube" class="-my-2 shrink-0 py-3 pl-1 text-red-600 hover:opacity-80 dark:text-red-400"><svg viewBox="0 0 24 24" class="h-5 w-5" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.11-2.12C21.5 3.55 12 3.55 12 3.55s-9.5 0-11.39.53A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.11 2.12C4.5 20.45 12 20.45 12 20.45s9.5 0 11.39-.53A3 3 0 0 0 23.5 17.8 31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.55 15.57V8.43L15.82 12z"/></svg></a>
+	</li>
+{/snippet}
+
 <!-- Una fila d'emparellament KO. `calc` = aparellament calculat (no publicat per la FCB). -->
 <!-- Sota el nom, a les rondes K.O.: la mitjana del rànquing i la que el jugador
      va fer a la fase anterior, que és la que l'ordena a la ronda (1r contra l'últim). -->
@@ -684,17 +705,7 @@
 					</h2>
 					<ul class="divide-y divide-slate-200 dark:divide-slate-800">
 						{#each liveNow as { sc, grp } (sc.video_id)}
-							{@const aW = (sc.car_a ?? 0) > (sc.car_b ?? 0)}
-							{@const bW = (sc.car_b ?? 0) > (sc.car_a ?? 0)}
-							{@const warm = sc.car_a == null && sc.car_b == null}
-							<li class="flex items-center gap-3 py-1.5 text-sm{seguit(sc.player_a) || seguit(sc.player_b) ? ' bg-amber-100 dark:bg-amber-950' : ''}">
-								<span class="w-6 shrink-0 text-center text-xs text-slate-500 dark:text-slate-400" title="Grup">{grp.replace('Grup ', '')}</span>
-								{@render playerShort(sc.player_a ?? '—', 'min-w-0 flex-1 truncate font-bold ' + (aW ? 'text-slate-900 dark:text-slate-100' : bW ? 'font-normal text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'))}
-								{#if warm}<span class="shrink-0 text-xs text-slate-500 dark:text-slate-400">escalfant</span>{:else}<span class="fcb-marcador shrink-0 text-xl font-bold tabular-nums">{sc.car_a}<span class="px-0.5 text-slate-400">–</span>{sc.car_b}</span>{/if}
-								{@render playerShort(sc.player_b ?? '—', 'min-w-0 flex-1 truncate text-right font-bold ' + (bW ? 'text-slate-900 dark:text-slate-100' : aW ? 'font-normal text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'))}
-								{#if sc.entrades}<span class="shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400" title="Entrades">{sc.entrades} ent.</span>{/if}
-								<a href="https://www.youtube.com/watch?v={sc.video_id}" target="_blank" rel="noopener" title="Veure a YouTube" class="shrink-0 text-red-600 hover:opacity-80 dark:text-red-400"><svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.11-2.12C21.5 3.55 12 3.55 12 3.55s-9.5 0-11.39.53A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.11 2.12C4.5 20.45 12 20.45 12 20.45s9.5 0 11.39-.53A3 3 0 0 0 23.5 17.8 31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.55 15.57V8.43L15.82 12z"/></svg></a>
-							</li>
+							{@render partidaEnJoc(sc, grp.replace('Grup ', ''))}
 						{/each}
 					</ul>
 					<p class="mt-1.5 text-xs leading-tight text-slate-500 dark:text-slate-400">Lectura automàtica del marcador (OCR): pot portar un cert retard i tenir errors puntuals respecte al resultat real.</p>
@@ -797,22 +808,7 @@
 									</div>
 									<ul class="space-y-1.5">
 										{#each liveForGroup(g.label) as sc (sc.video_id)}
-											{@const aW = (sc.car_a ?? 0) > (sc.car_b ?? 0)}
-											{@const bW = (sc.car_b ?? 0) > (sc.car_a ?? 0)}
-											<li>
-												<div class="flex items-center justify-between gap-2 text-xs">
-													{@render playerShort(sc.player_a ?? '—', 'min-w-0 flex-1 truncate font-bold ' + (aW ? 'text-slate-900 dark:text-slate-100' : bW ? 'font-normal text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'))}
-													<span class="fcb-marcador shrink-0 text-lg font-bold tabular-nums">{sc.car_a}<span class="px-0.5 text-slate-400">–</span>{sc.car_b}</span>
-													{@render playerShort(sc.player_b ?? '—', 'min-w-0 flex-1 truncate text-right font-bold ' + (bW ? 'text-slate-900 dark:text-slate-100' : aW ? 'font-normal text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'))}
-												</div>
-												<div class="mt-0.5 flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-													{#if sc.entrades}<span>{sc.entrades} ent.</span>{/if}
-													<a href="https://www.youtube.com/watch?v={sc.video_id}" target="_blank" rel="noopener" title="Veure a YouTube" class="inline-flex items-center gap-0.5 font-semibold text-red-600 hover:underline active:underline dark:text-red-400">
-														<svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.11-2.12C21.5 3.55 12 3.55 12 3.55s-9.5 0-11.39.53A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.11 2.12C4.5 20.45 12 20.45 12 20.45s9.5 0 11.39-.53A3 3 0 0 0 23.5 17.8 31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.55 15.57V8.43L15.82 12z"/></svg>
-														vídeo
-													</a>
-												</div>
-											</li>
+											{@render partidaEnJoc(sc, '')}
 										{/each}
 									</ul>
 								</div>
@@ -869,16 +865,7 @@
 					</h2>
 					<ul class="divide-y divide-slate-200 dark:divide-slate-800">
 						{#each liveKo as sc (sc.video_id)}
-							{@const aW = (sc.car_a ?? 0) > (sc.car_b ?? 0)}
-							{@const bW = (sc.car_b ?? 0) > (sc.car_a ?? 0)}
-							{@const warm = sc.car_a == null && sc.car_b == null}
-							<li class="flex items-center gap-3 py-1.5 text-sm{seguit(sc.player_a) || seguit(sc.player_b) ? ' bg-amber-100 dark:bg-amber-950' : ''}">
-								{@render playerShort(sc.player_a ?? '—', 'min-w-0 flex-1 truncate font-bold ' + (aW ? 'text-slate-900 dark:text-slate-100' : bW ? 'font-normal text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'))}
-								{#if warm}<span class="shrink-0 text-xs text-slate-500 dark:text-slate-400">escalfant</span>{:else}<span class="fcb-marcador shrink-0 text-xl font-bold tabular-nums">{sc.car_a}<span class="px-0.5 text-slate-400">–</span>{sc.car_b}</span>{/if}
-								{@render playerShort(sc.player_b ?? '—', 'min-w-0 flex-1 truncate text-right font-bold ' + (bW ? 'text-slate-900 dark:text-slate-100' : aW ? 'font-normal text-slate-500 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'))}
-								{#if sc.entrades}<span class="shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400" title="Entrades">{sc.entrades} ent.</span>{/if}
-								<a href="https://www.youtube.com/watch?v={sc.video_id}" target="_blank" rel="noopener" title="Veure a YouTube" class="shrink-0 text-red-600 hover:opacity-80 dark:text-red-400"><svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.11-2.12C21.5 3.55 12 3.55 12 3.55s-9.5 0-11.39.53A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.11 2.12C4.5 20.45 12 20.45 12 20.45s9.5 0 11.39-.53A3 3 0 0 0 23.5 17.8 31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.55 15.57V8.43L15.82 12z"/></svg></a>
-							</li>
+							{@render partidaEnJoc(sc, '')}
 						{/each}
 					</ul>
 					<p class="mt-1.5 text-xs leading-tight text-slate-500 dark:text-slate-400">Lectura automàtica del marcador (OCR): pot portar un cert retard i tenir errors puntuals respecte al resultat real.</p>
