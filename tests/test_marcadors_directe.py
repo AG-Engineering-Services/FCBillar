@@ -459,3 +459,15 @@ def test_la_pantalla_final_no_es_llegeix_com_a_marcador() -> None:
     )
     # El compte avança i els noms no es llegeixen: partida normal.
     assert not md._es_pantalla_final(lectura("", "", 20, 24, 43), previa)
+
+
+def test_llinars_casa_pels_noms_encara_que_la_lletra_sigui_d_un_altre_grup() -> None:
+    grups = {
+        "H": ("PRÈVIA", ["YÁÑEZ ACUÑA, ENRIQUE", "GARCIA, JOAN", "SERRA, JOAQUIM"]),
+        "N": ("PRÈVIA", ["ALBERICH, VICENTE", "RALITA ROS, JOAN", "BADIA LÓPEZ, JOAQUIM"]),
+    }
+    titol = "II TORNEIG 600 - GRUP H - JOAN RALITA vs JOAQUIM BADIA"
+    x = md.Lectura(1, "x", titol, "joc", "JOAQUIM BADIA", "JOAN RALITA", 3, 5, 9)
+    f = md.fila("LLINARS", x, 225, grups)
+    assert f is not None
+    assert (f["group_label"], f["player_b"], f["car_b"]) == ("Grup N", "RALITA ROS, JOAN", 5)

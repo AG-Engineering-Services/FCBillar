@@ -615,15 +615,23 @@ def fila_pel_titol(
     parella = jugadors_del_titol(lectura.titol)
     if parella is None or lectura.car_a is None or lectura.car_b is None:
         return None
+    # El grup surt dels noms i no de la lletra del títol: a la tarda del 2026-12-27
+    # Llinars hi va deixar les del matí, i cap partida no es casava amb el seu grup.
     trobats = []
-    m = re.search(r"\bGRUP\s+([A-Z]{1,2})\b", _pla(lectura.titol))
-    for lletra in [m.group(1)] if m else [g for g in grups if g.startswith(PREFIX_KO)]:
-        if lletra not in grups:
-            continue
-        noms = [_nom_del_grup(n, grups[lletra][1]) for n in parella]
+    for lletra, (_fase, jugadors) in grups.items():
+        noms = [_nom_del_grup(n, jugadors) for n in parella]
         if noms[0] and noms[1] and noms[0] != noms[1]:
-            trobats.append((lletra, noms))
-    if len(trobats) != 1:
+            punts = sum(len(_paraules(n) & _paraules(j)) for n, j in zip(parella, noms))
+            trobats.append((punts, lletra, noms))
+    # Un nom de pila repetit no fa grup: ha de guanyar el que comparteix més paraules.
+    millor = max((p for p, _, _ in trobats), default=0)
+    trobats = [(lletra, noms) for p, lletra, noms in trobats if p == millor]
+    if len(trobats) > 1:
+        # Dues vegades els mateixos: un grup i una eliminatòria, o l'empat que
+        # desfà la lletra del títol.
+        m = re.search(r"\bGRUP\s+([A-Z]{1,2})\b", _pla(lectura.titol))
+        trobats = [t for t in trobats if (t[0] == m.group(1) if m else t[0].startswith(PREFIX_KO))]
+    if len(trobats) != 1 or millor < 3:
         return None
     lletra, (primer, segon) = trobats[0]
 
