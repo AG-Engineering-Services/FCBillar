@@ -6732,7 +6732,7 @@ _HORARIS_KO_CORREGITS: dict[int, tuple[str, dict[int, list[dict]]]] = {
 
 #: Quadres oficials que l'organització reparteix i la federació encara no ha penjat:
 #: {divisió: {mida: noms per cap de sèrie, del 1 al N}}. Un PDF de la ronda al web mana.
-#: 225, setzens de l'Open 600 Llinars: PDF «SETZENS DE FINAL» del 28/12/2026. Hi ordena
+#: 225, setzens de l'Open 600 Llinars: PDF «Setzens de final corregido» del 28/12/2026. Hi ordena
 #: els primers de grup només per mitjana (a Sant Adrià eren els punts i després la
 #: mitjana), i en comptes de Yáñez, primer del grup H, hi ha Giménez, el tercer millor 2n.
 _QUADRES_OFICIALS: dict[int, dict[int, tuple[str, ...]]] = {
@@ -6759,14 +6759,14 @@ _QUADRES_OFICIALS: dict[int, dict[int, tuple[str, ...]]] = {
             "CARBONELL ROGER, GUILLEM",
             "GRIS PERALBA, TONI",
             "BAS PASTOR, ENRIC",
+            "PÉREZ DONAIRE, JAVIER",
+            "NORIA SILVESTRE, JOAQUIM",
+            "BONET PASCUAL, CÉSAR",
+            "GONZÁLEZ SÁNCHEZ, JOSEP LL.",
             "ORELLANA CUBEROS, JUAN DIEGO",
             "VILASECA PERRAMON, JORDI",
-            "BONET PASCUAL, CÉSAR",
-            "PÉREZ DONAIRE, JAVIER",
             "CHUECOS ENRIQUEZ, LUIS",
             "ROCHA VERA, JEFERSON",
-            "GONZÁLEZ SÁNCHEZ, JOSEP LL.",
-            "NORIA SILVESTRE, JOAQUIM",
             "CALVACHE BANÚS, JORDI",
             "ADELL CASARRAMONA, PERE",
             "GIMÉNEZ FIGUERA, LAUREÀ",
