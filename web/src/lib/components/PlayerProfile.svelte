@@ -718,7 +718,10 @@
 			mySerie: (me1 ? g.serie_max1 : g.serie_max2) ?? 0,
 			ent: g.entrades ?? 0,
 			won: g.guanyador_fcb_id === fcbId,
-			tie: g.guanyador_fcb_id == null && g.caramboles1 === g.caramboles2
+			tie: g.guanyador_fcb_id == null && g.caramboles1 === g.caramboles2,
+			// La federació no ha donat punts a ningú i les caramboles no empaten: no
+			// se sap qui ha guanyat. Amb distàncies diferents, fer-ne més no ho decideix.
+			unknown: g.guanyador_fcb_id == null && g.caramboles1 !== g.caramboles2
 		};
 	}
 	const modGames = $derived<GameRow[]>(
@@ -1827,10 +1830,10 @@
 							<span
 								class="rounded px-1 py-0.5 text-xs font-semibold {g.won
 									? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
-									: g.tie
+									: g.tie || g.unknown
 										? 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
 										: 'bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400'}"
-								>{g.won ? 'G' : g.tie ? 'E' : 'P'}</span
+								>{#if g.unknown}<span aria-hidden="true">—</span><span class="sr-only">Resultat desconegut</span>{:else}{g.won ? 'G' : g.tie ? 'E' : 'P'}{/if}</span
 							>
 							{#if g.oppId && !kiosk}
 								<a href="/jugador/{g.oppId}" class="font-medium active:underline">{g.opp}</a>
@@ -2237,11 +2240,11 @@
 									: ''}"
 						>
 							<td class="w-8 border-l-4 px-2 py-2 text-center sm:px-3 {inNext ? 'border-l-emerald-600 dark:border-l-emerald-400' : 'border-l-transparent'}">
-								<span class="inline-block w-6 rounded text-center text-xs font-bold {p.tie
+								<span class="inline-block w-6 rounded text-center text-xs font-bold {p.tie || p.unknown
 									? 'text-slate-500 dark:text-slate-400'
 									: p.won
 										? 'text-emerald-600 dark:text-emerald-400'
-										: 'text-red-500 dark:text-red-400'}">{p.tie ? 'E' : p.won ? 'G' : 'P'}</span>
+										: 'text-red-500 dark:text-red-400'}">{#if p.unknown}<span aria-hidden="true">—</span><span class="sr-only">Resultat desconegut</span>{:else}{p.tie ? 'E' : p.won ? 'G' : 'P'}{/if}</span>
 							</td>
 							<td class="w-full max-w-0 px-2 py-2 sm:px-3">
 								{#if p.oppId && !kiosk}
@@ -2491,12 +2494,12 @@
 				{#each partidesFranja as { g, p, niv } (g.id)}
 					<li class="flex items-center gap-2 border-b border-slate-100 px-4 py-2 last:border-0 dark:border-slate-800">
 						<span
-							class="w-5 shrink-0 text-center text-xs font-bold {p.tie
+							class="w-5 shrink-0 text-center text-xs font-bold {p.tie || p.unknown
 								? 'text-slate-500 dark:text-slate-400'
 								: p.won
 									? 'text-emerald-600 dark:text-emerald-400'
 									: 'text-red-500 dark:text-red-400'}"
-							title={p.tie ? 'Empat' : p.won ? 'Guanyada' : 'Perduda'}>{p.tie ? 'E' : p.won ? 'G' : 'P'}</span
+							title={p.unknown ? 'Resultat desconegut' : p.tie ? 'Empat' : p.won ? 'Guanyada' : 'Perduda'}>{p.unknown ? '—' : p.tie ? 'E' : p.won ? 'G' : 'P'}</span
 						>
 						<div class="min-w-0 flex-1">
 							{#if p.oppId && !kiosk}
