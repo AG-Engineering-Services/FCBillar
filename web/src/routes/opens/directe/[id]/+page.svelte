@@ -394,6 +394,7 @@
 		const wd = WD[new Date(y, m - 1, d).getDay()];
 		return `${wd} ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`;
 	}
+	const ordinal = (n: number) => (n === 1 || n === 3 ? `${n}r` : n === 2 ? '2n' : n === 4 ? '4t' : `${n}è`);
 	const MATCH_TYPE: Record<string, string> = { '2-3': '2n·3r', '1-P': '1r·perd', '1-G': '1r·guany' };
 	const matchTypeLabel = (t: string) => MATCH_TYPE[t] ?? t;
 
@@ -588,6 +589,13 @@
 		{:else if m.is_played}
 			<div class="mt-0.5 text-center text-xs text-slate-500 dark:text-slate-400">{m.entrades} ent.</div>
 		{:else}
+			{#if m.schedule}
+				<div class="mt-0.5 flex flex-wrap justify-center gap-x-2 text-sm tabular-nums text-slate-700 dark:text-slate-200">
+					{#if m.schedule.date}<span>{fmtGroupDay(m.schedule.date)}</span>{/if}
+					{#if m.schedule.time}<span class="font-bold">{m.schedule.time}</span>{/if}
+					{#if m.schedule.billar}<span>Billar {m.schedule.billar}</span>{/if}
+				</div>
+			{/if}
 			<div class="mt-0.5 text-center text-xs {calc ? 'text-sky-600 dark:text-sky-400' : 'text-amber-600 dark:text-amber-400'}">{calc ? 'calculat' : 'pendent'}</div>
 		{/if}
 	</li>
@@ -898,6 +906,22 @@
 
 			{#if official.length === 0 && calc.length === 0}
 				<p class="py-4 text-center text-sm text-slate-500 dark:text-slate-400">Encara no hi ha emparellaments d'aquesta ronda.</p>
+				{#if phase.horari?.length}
+					<section class="fcb-grup mb-5 border-t-2 border-slate-400 pt-2 dark:border-slate-500">
+						<h2 class="mb-1 text-lg font-bold">Horaris</h2>
+						<ul class="divide-y divide-slate-200 dark:divide-slate-800">
+							{#each phase.horari as h}
+								<li class="flex items-baseline gap-3 py-1.5 text-sm tabular-nums">
+									<span class="text-slate-500 dark:text-slate-400">{fmtGroupDay(h.date)}</span>
+									<span class="font-bold">{h.time ?? '—'}</span>
+									<span class="flex-1">{ordinal(h.seeds[0])} – {ordinal(h.seeds[1])}</span>
+									{#if h.billar}<span class="text-slate-500 dark:text-slate-400">Billar {h.billar}</span>{/if}
+								</li>
+							{/each}
+						</ul>
+						<p class="mt-1.5 text-xs leading-tight text-slate-500 dark:text-slate-400">Els números són la posició amb què es classifica cada jugador en acabar la ronda anterior.</p>
+					</section>
+				{/if}
 			{:else}
 				{#if prevKo}
 					<p class="mb-1.5 text-xs text-sky-600 dark:text-sky-400">Guanyadors de {prevKo.label.toLowerCase()}, ordenats per la mitjana que hi han fet (la del costat del nom és la general del rànquing): el 1r contra l'últim, el 2n contra el penúltim…{#if calc.some((m) => !m.player_a || !m.player_b)} Mentre {prevKo.label.toLowerCase()} es juguin, els llocs que falten surten «per decidir» i l'ordre pot canviar.{/if}</p>

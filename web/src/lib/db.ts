@@ -342,6 +342,8 @@ export interface OpenLiveMatch {
   arbitre: string | null;
   observations?: string | null;
   is_played: boolean;
+  /** Eliminatòries: dia, hora i billar, del PDF d'horaris. */
+  schedule?: OpenLiveKoSchedule | null;
 }
 
 /** Incompareixença (W.O.): la FCB la publica amb els punts del guanyador (2-0)
@@ -369,6 +371,11 @@ export interface OpenLiveGroupSchedule {
   date: string | null; // ISO YYYY-MM-DD
   billar: number | null;
   matches: { type: "2-3" | "1-P" | "1-G" | string; time: string }[];
+}
+export interface OpenLiveKoSchedule {
+  date: string | null; // ISO YYYY-MM-DD
+  time: string | null; // HH:MM
+  billar: number | null;
 }
 export interface OpenLiveGroup {
   label: string;
@@ -412,6 +419,8 @@ export interface OpenLivePhase {
     serie_major: number;
     source: string;
   }[];
+  /** Rondes K.O.: quan es juga cada creuament de caps de sèrie, del PDF d'horaris. */
+  horari?: (OpenLiveKoSchedule & { seeds: [number, number] })[];
   // Fase PROJECTADA dins un open real: la federació té el sorteig fet (grups del
   // PDF oficial) però encara no l'ha publicat al web en directe. Les altres fases
   // del mateix open són reals. Vegeu cloud_sync._merge_projected_phases.

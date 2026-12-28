@@ -40,7 +40,8 @@ _GROUP_LABELS = frozenset(_P_LABELS) | frozenset(_PP_LABELS) | frozenset(_PPP_LA
 _DATE_RE = re.compile(r"^(\d{2})[-/](\d{2})[-/](\d{2}|\d{4})$")
 # Un bloc de més d'un dia: «04-05/09/2026» (divendres i dissabte).
 _DATE_RANGE_RE = re.compile(r"^(\d{2})-(\d{2})/(\d{2})/(\d{2}|\d{4})$")
-_TIME_RE = re.compile(r"^(\d{1,2}):(\d{2})$")
+# «10;00» és un «10:00» mal teclejat (semifinals de Llinars, 2026).
+_TIME_RE = re.compile(r"^(\d{1,2})[:;](\d{2})$")
 _MATCH_RE = re.compile(r"^\((2-3|1-P|1-G)\)$")
 
 _Y_TOL = 3.0  # words within this many points vertically share a row
@@ -59,9 +60,7 @@ class GroupSchedule:
     def as_dict(self) -> dict:
         # Ordered by play order, not by clock (O group is known to swap 1-P/1-G).
         matches = [
-            {"type": t, "time": self.times[t]}
-            for t in ("2-3", "1-P", "1-G")
-            if t in self.times
+            {"type": t, "time": self.times[t]} for t in ("2-3", "1-P", "1-G") if t in self.times
         ]
         return {"date": self.date, "billar": self.billar, "matches": matches}
 
@@ -219,6 +218,24 @@ def parse_horaris_pdf(path: str | Path) -> dict[str, dict]:
 _SEED_RE = re.compile(r"^\d{1,2}$")
 
 
+def _corregeix_anys(dates_by_page: dict[int, list[tuple[float, str]]]) -> None:
+    """Dates d'un any copiat d'un altre full, in-place. A Llinars la prèvia era del
+    «28-12-26» i els setzens de l'endemà, del «29-12-24»: amb aquell any el
+    seguiment es pensava que aquell dia no es jugava."""
+    from datetime import date
+
+    totes = [date.fromisoformat(iso) for ds in dates_by_page.values() for _, iso in ds]
+    if not totes:
+        return
+    darrera = max(totes)
+    for ds in dates_by_page.values():
+        for i, (top, iso) in enumerate(ds):
+            dia = date.fromisoformat(iso)
+            while (darrera - dia).days > 180:
+                dia = dia.replace(year=dia.year + 1)
+            ds[i] = (top, dia.isoformat())
+
+
 def parse_horaris_ko(path: str | Path) -> dict[int, list[dict]]:
     """Els blocs de la Fase Final del HORARIS: dia, billar i hora de cada creuament.
 
@@ -278,6 +295,7 @@ def parse_horaris_ko(path: str | Path) -> dict[int, list[dict]]:
                     else:
                         i += 1
 
+    _corregeix_anys(dates_by_page)
     cells = [c for c in cells if c.a != c.b and (c.a + c.b - 1) in (2, 4, 8, 16, 32, 64)]
     centers = _cluster_columns([c.x0 for c in cells])
     out: dict[int, list[dict]] = defaultdict(list)

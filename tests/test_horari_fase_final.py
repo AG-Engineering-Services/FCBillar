@@ -1,7 +1,8 @@
 """Dia, billar i hora a les partides de la Fase Final (`_horari_fase_final`)."""
 
+from fcb_opens.scraper.horaris_pdf import _corregeix_anys
 from fcb_opens.scraper.open_live import _desdobla
-from fcbillar.cloud_sync import _horari_fase_final
+from fcbillar.cloud_sync import _horari_fase_final, _horari_ko_vigent, hi_ha_competicio_avui
 
 
 def _m(a: str, b: str) -> dict:
@@ -96,3 +97,50 @@ def test_desdobla_nomes_les_linies_en_negreta():
         "BBiillllaarr 33 ########## 33 HHEERRNNÁÁNNDDEEZZ PPAARRRRAA,, AANNTTOONNII"
     ) == ("Billar 3 ##### 3 HERNÁNDEZ PARRA, ANTONI")
     assert _desdobla("Billar 11 ##### 11 MOSS, AARON") == "Billar 11 ##### 11 MOSS, AARON"
+
+
+def test_l_horari_de_la_ronda_hi_es_encara_que_no_hi_hagi_emparellaments():
+    ph = {"kind": "ko", "label": "VUITENS", "ko_matches": [], "provisional_matches": []}
+    _horari_fase_final([ph], HORARI, {})
+    assert ph["horari"] == HORARI[16]
+
+
+def test_ronda_llistada_sense_pdf_casa_pels_caps_de_serie():
+    ph = {
+        "kind": "ko",
+        "label": "VUITENS",
+        "provisional_players": [{"name": f"JUGADOR {i}, X"} for i in range(1, 17)],
+        "ko_matches": [_m("JUGADOR 16, X", "JUGADOR 1, X"), _m("JUGADOR 2, X", "JUGADOR 15, X")],
+    }
+    _horari_fase_final([ph], HORARI, {})
+    assert ph["ko_matches"][0]["schedule"] == {"date": "2026-12-12", "time": "12:00", "billar": 1}
+    assert ph["ko_matches"][1]["schedule"]["time"] is None
+
+
+def test_l_horari_corregit_mana_fins_que_la_federacio_en_pengi_un_de_nou():
+    vell = {16: [{"date": "2026-12-29", "time": "17:30", "billar": 2, "seeds": [5, 12]}]}
+    vigent = _horari_ko_vigent(225, "02/12/2026", vell)
+    assert next(c["time"] for c in vigent[16] if c["seeds"] == [5, 12]) == "16:00"
+    assert {mida: len(c) for mida, c in vigent.items()} == {32: 16, 16: 8, 8: 4, 4: 2, 2: 1}
+    assert _horari_ko_vigent(225, "28/12/2026", vell) is vell
+    assert _horari_ko_vigent(225, None, {}) == vigent
+    assert _horari_ko_vigent(1, "02/12/2026", vell) is vell
+
+
+def test_un_any_copiat_d_un_altre_full_es_corregeix():
+    dates = {0: [(10.0, "2026-12-28")], 1: [(10.0, "2024-12-29"), (50.0, "2024-12-30")]}
+    _corregeix_anys(dates)
+    assert dates[1] == [(10.0, "2026-12-29"), (50.0, "2026-12-30")]
+    # D'un any a l'altre no hi ha res a corregir.
+    cap_d_any = {0: [(1.0, "2026-12-30"), (2.0, "2027-01-03")]}
+    _corregeix_anys(cap_d_any)
+    assert cap_d_any == {0: [(1.0, "2026-12-30"), (2.0, "2027-01-03")]}
+
+
+def test_una_ronda_sense_emparellaments_avui_tambe_es_competicio():
+    ph = {"kind": "ko", "label": "VUITENS", "ko_matches": [], "provisional_matches": []}
+    _horari_fase_final([ph], HORARI, {})
+    assert hi_ha_competicio_avui([{"phases": [ph]}], "2026-12-12")
+    assert not hi_ha_competicio_avui([{"phases": [ph]}], "2026-12-13")
+    ph["ko_matches"] = [{**_m("A", "B"), "is_played": True}]
+    assert not hi_ha_competicio_avui([{"phases": [ph]}], "2026-12-12")

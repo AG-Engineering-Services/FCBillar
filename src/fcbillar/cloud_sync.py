@@ -6662,6 +6662,49 @@ def _clau_parella(a: str, b: str) -> frozenset[str]:
     return frozenset({n(a), n(b)})
 
 
+def _creus(dia: str, hora: str, primer_billar: int, *seeds: tuple[int, int]) -> list[dict]:
+    return [
+        {"date": dia, "time": hora, "billar": primer_billar + i, "seeds": list(s)}
+        for i, s in enumerate(seeds)
+    ]
+
+
+#: Horaris de la Fase Final que l'organització ha canviat i la federació no ha tornat
+#: a penjar: {divisió: (data del document nou, creuaments)}. Mana mentre el HORARIS del
+#: web sigui d'abans d'aquella data.
+#: 225, Open 600 Llinars: PDF «II Open 600.1» de l'organització, del 17/12/2026; el del
+#: web és del 02/12 i hi posa els vuitens més tard i els quarts l'endemà.
+_HORARIS_KO_CORREGITS: dict[int, tuple[str, dict[int, list[dict]]]] = {
+    225: (
+        "2026-12-17",
+        {
+            32: _creus("2026-12-29", "09:30", 2, (13, 20), (14, 19), (15, 18), (16, 17))
+            + _creus(
+                "2026-12-29", "11:00", 1, (7, 26), (8, 25), (9, 24), (10, 23), (11, 22), (12, 21)
+            )
+            + _creus(
+                "2026-12-29", "12:30", 1, (1, 32), (2, 31), (3, 30), (4, 29), (5, 28), (6, 27)
+            ),
+            16: _creus("2026-12-29", "16:00", 2, (5, 12), (6, 11), (7, 10), (8, 9))
+            + _creus("2026-12-29", "17:30", 2, (1, 16), (2, 15), (3, 14), (4, 13)),
+            8: _creus("2026-12-29", "19:00", 2, (1, 8), (2, 7), (3, 6), (4, 5)),
+            4: _creus("2026-12-30", "10:00", 3, (2, 3), (1, 4)),
+            2: _creus("2026-12-30", "12:00", 4, (1, 2)),
+        },
+    )
+}
+
+
+def _horari_ko_vigent(division_id: int, data_doc: str | None, llegit: dict) -> dict:
+    """L'horari llegit del web, o el corregit si el document del web és més vell.
+    `data_doc` és la del llistat de documents, «02/12/2026»."""
+    corregit = _HORARIS_KO_CORREGITS.get(division_id)
+    if corregit is None:
+        return llegit
+    dia = "-".join(reversed((data_doc or "").split("/")))
+    return llegit if llegit and dia >= corregit[0] else corregit[1]
+
+
 def _documents_fase_final(division_id: int, division_name: str, *, force: bool = True):
     """(creuaments del HORARIS per mida de ronda, {mida: franges del PDF de la ronda})."""
     import os
@@ -6685,7 +6728,7 @@ def _documents_fase_final(division_id: int, division_name: str, *, force: bool =
             if "FEMENI" not in _strip_accents(d.title).upper()
         ]
     except Exception:
-        return {}, {}
+        return _horari_ko_vigent(division_id, None, {}), {}
     horari: dict[int, list[dict]] = {}
     hor = [d for d in docs if "HORARIS" in _strip_accents(d.title).upper()]
     if hor:
@@ -6700,6 +6743,7 @@ def _documents_fase_final(division_id: int, division_name: str, *, force: bool =
                 os.unlink(path)
         except Exception:
             horari = {}
+    horari = _horari_ko_vigent(division_id, hor[0].date if hor else None, horari)
     rondes: dict[int, list[dict]] = {}
     for mida, nom in _DOC_RONDA_KO.items():
         doc_id = _find_ko_doc_for_round(docs, None, nom)
@@ -6868,6 +6912,19 @@ def _horari_fase_final(
         per_seeds = {tuple(c["seeds"]): c for c in creus}
         if dia:
             ph["date"] = ph.get("date") or dia
+        if creus:
+            # Perquè la pàgina pugui dir quan es juga una ronda que encara no té
+            # emparellaments: dia, hora, billar i caps de sèrie de cada partida.
+            ph["horari"] = sorted(
+                creus,
+                key=lambda c: (c.get("date") or "", c.get("time") or "", c.get("billar") or 0),
+            )
+        sembrats = ph.get("provisional_players") or []
+        seed_de = (
+            {_clau_parella(p.get("name", ""), ""): i for i, p in enumerate(sembrats, 1)}
+            if len(sembrats) == mida
+            else {}
+        )
         ordre = (ph.get("projected_setzens") if ph.get("projected") and not franges else None) or []
         index_proj = {
             _clau_parella(m.get("player_a", ""), m.get("player_b", "")): i
@@ -6899,6 +6956,21 @@ def _horari_fase_final(
                     # posició i no per comparació: dues partides buit–buit són
                     # iguals.
                     c = per_seeds.get((k + 1, mida - k))
+                    if c:
+                        m["schedule"] = {
+                            "date": c.get("date") or dia,
+                            "time": c.get("time"),
+                            "billar": c.get("billar"),
+                        }
+                        posades += 1
+                        continue
+                if i is None and seed_de:
+                    # Ronda llistada sense PDF: la partida és la dels dos caps de sèrie.
+                    a, b = (
+                        seed_de.get(_clau_parella(m.get(p, ""), ""), 0)
+                        for p in ("player_a", "player_b")
+                    )
+                    c = per_seeds.get((min(a, b), max(a, b)))
                     if c:
                         m["schedule"] = {
                             "date": c.get("date") or dia,
@@ -7841,6 +7913,10 @@ def hi_ha_competicio_avui(payloads: list[dict], avui: str) -> bool:
                 dia = (m.get("schedule") or {}).get("date") or fase.get("date")
                 if dia == avui or (not dia and fase.get("is_active")):
                     return True
+            # Una ronda que encara no té emparellaments: el dia surt de l'horari.
+            acabada = fase.get("ko_matches") and not pendents
+            if not acabada and any(c.get("date") == avui for c in fase.get("horari") or []):
+                return True
             for g in fase.get("groups") or []:
                 total = g.get("n_matches_total") or 0
                 if total and (g.get("n_matches_played") or 0) >= total:
