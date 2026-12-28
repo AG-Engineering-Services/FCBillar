@@ -2,7 +2,12 @@
 
 from fcb_opens.scraper.horaris_pdf import _corregeix_anys
 from fcb_opens.scraper.open_live import _desdobla
-from fcbillar.cloud_sync import _horari_fase_final, _horari_ko_vigent, hi_ha_competicio_avui
+from fcbillar.cloud_sync import (
+    _horari_fase_final,
+    _horari_ko_vigent,
+    hi_ha_competicio_avui,
+    hi_ha_partida_prevista,
+)
 
 
 def _m(a: str, b: str) -> dict:
@@ -144,3 +149,21 @@ def test_una_ronda_sense_emparellaments_avui_tambe_es_competicio():
     assert not hi_ha_competicio_avui([{"phases": [ph]}], "2026-12-13")
     ph["ko_matches"] = [{**_m("A", "B"), "is_played": True}]
     assert not hi_ha_competicio_avui([{"phases": [ph]}], "2026-12-12")
+
+
+def test_el_seguiment_no_afluixa_si_les_partides_van_tard_ni_al_comenc_d_una_ronda():
+    from datetime import UTC, datetime
+
+    grup = {
+        "n_matches_played": 2,
+        "n_matches_total": 3,
+        "schedule": {"date": "2026-12-28", "matches": [{"type": "1-G", "time": "19:00"}]},
+    }
+    prev = [{"phases": [{"groups": [grup]}]}]
+    # 21:07 i 23:30 a Banyoles, amb la partida de les 19:00 per acabar.
+    assert hi_ha_partida_prevista(prev, datetime(2026, 12, 28, 20, 7, tzinfo=UTC))
+    assert not hi_ha_partida_prevista(prev, datetime(2026, 12, 28, 22, 30, tzinfo=UTC))
+    ph = {"kind": "ko", "label": "VUITENS", "ko_matches": [], "provisional_matches": []}
+    _horari_fase_final([ph], HORARI, {})
+    assert hi_ha_partida_prevista([{"phases": [ph]}], datetime(2026, 12, 12, 11, tzinfo=UTC))
+    assert not hi_ha_partida_prevista([{"phases": [ph]}], datetime(2026, 12, 12, 8, tzinfo=UTC))

@@ -7865,17 +7865,33 @@ def hi_ha_partida_prevista(payloads: list[dict], ara=None) -> bool:
     federació cada dos minuts tot el dia.
 
     És conservadora, perquè el PDF d'horaris no sempre es compleix: diu que sí si un
-    grup per acabar té una partida avui entre mitja hora abans i dues hores després
-    de l'hora del PDF, si un grup per acabar no té horari, o si hi ha alguna
-    eliminatòria pendent (el PDF no en dona hores)."""
+    grup per acabar té una partida avui entre mitja hora abans i quatre hores després
+    de l'hora del PDF, si un grup per acabar no té horari, si hi ha alguna
+    eliminatòria pendent, o si toca una ronda que encara no té emparellaments.
+
+    Eren dues hores fins al 28/12/2026: a Llinars les partides de les 19:00 encara es
+    jugaven passades les 21:00, i el seguiment ja només mirava cada deu minuts."""
     from datetime import datetime, timedelta
     from zoneinfo import ZoneInfo
 
     ara = (ara or datetime.now(UTC)).astimezone(ZoneInfo("Europe/Madrid"))
     avui = ara.date().isoformat()
+
+    def a_la_vora(hora) -> bool:
+        try:
+            h, mi = (int(x) for x in str(hora or "").split(":"))
+        except ValueError:
+            return True
+        inici = ara.replace(hour=h, minute=mi, second=0, microsecond=0)
+        return inici - timedelta(minutes=30) <= ara <= inici + timedelta(hours=4)
+
     for payload in payloads:
         for fase in payload.get("phases") or []:
             if any(not _decidida_payload(m) for m in fase.get("ko_matches") or []):
+                return True
+            if not fase.get("ko_matches") and any(
+                c.get("date") == avui and a_la_vora(c.get("time")) for c in fase.get("horari") or []
+            ):
                 return True
             for g in fase.get("groups") or []:
                 total = g.get("n_matches_total") or 0
@@ -7886,14 +7902,8 @@ def hi_ha_partida_prevista(payloads: list[dict], ara=None) -> bool:
                     return True
                 if horari.get("date") != avui:
                     continue
-                for m in horari.get("matches") or []:
-                    try:
-                        h, mi = (int(x) for x in str(m.get("time", "")).split(":"))
-                    except ValueError:
-                        return True
-                    inici = ara.replace(hour=h, minute=mi, second=0, microsecond=0)
-                    if inici - timedelta(minutes=30) <= ara <= inici + timedelta(hours=2):
-                        return True
+                if any(a_la_vora(m.get("time")) for m in horari.get("matches") or []):
+                    return True
     return False
 
 
