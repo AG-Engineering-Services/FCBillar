@@ -862,13 +862,13 @@
 				<ul>
 					{#each jugadorsDeLEquip as p (p.jugador)}
 						<li
-							class="flex items-center gap-2 border-b border-slate-100 px-4 py-2 last:border-0 dark:border-slate-800 {titularsDeLEquip.has(
+							class="flex items-center gap-2 border-b border-l-4 border-b-slate-100 px-4 py-2 last:border-b-0 dark:border-b-slate-800 {titularsDeLEquip.has(
 								p.jugador
 							)
-								? 'bg-emerald-50 font-medium dark:bg-emerald-950/20'
-								: ''}"
+								? 'border-l-emerald-600 bg-emerald-50 font-semibold dark:border-l-emerald-400 dark:bg-emerald-900'
+								: 'border-l-transparent'}"
 						>
-							<span class="w-5 shrink-0 text-center text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400"
+							<span class="w-5 shrink-0 text-center text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-300"
 								>{p.posicio}</span
 							>
 							<span class="min-w-0 flex-1 truncate text-sm">
@@ -888,10 +888,10 @@
 				</ul>
 				<p class="px-4 py-3 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
 					{#if perAlineacions}
-						Ombrejats, els quatre que més han jugat amb aquest equip aquesta temporada ({partidesEquip?.encontres}
+						En verd, els quatre que més han jugat amb aquest equip aquesta temporada ({partidesEquip?.encontres}
 						encontres).
 					{:else}
-						Ombrejats, els quatre que s'esperen en aquest equip. Fins al tercer encontre es fa
+						En verd, els quatre que s'esperen en aquest equip. Fins al tercer encontre es fa
 						servir l'ordre que fixa la federació, que diu on pot jugar cadascú: del 1r al 3r
 						només a l'A, del 4t al 8è a l'A i al B, del 9è al 12è fins al C, del 13è al 16è fins
 						al D i del 17è endavant fins a l'E. Després, qui hi juga de debò.

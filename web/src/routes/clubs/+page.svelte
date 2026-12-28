@@ -190,7 +190,7 @@
 					onclick={() => (selectedClub = selectedClub === c.club ? null : c.club)}
 					aria-expanded={selectedClub === c.club}
 					class="flex w-full items-center gap-2.5 px-3 py-2 text-left {selectedClub === c.club
-						? 'bg-emerald-50/60 dark:bg-emerald-950/20'
+						? 'bg-emerald-50 dark:bg-emerald-900'
 						: ''}"
 				>
 					<span class="w-5 shrink-0 text-center text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">{i + 1}</span>
