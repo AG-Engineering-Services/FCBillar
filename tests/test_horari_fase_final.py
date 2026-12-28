@@ -3,6 +3,10 @@
 from fcb_opens.scraper.horaris_pdf import _corregeix_anys
 from fcb_opens.scraper.open_live import _desdobla
 from fcbillar.cloud_sync import (
+    _HORARIS_KO_CORREGITS,
+    _QUADRES_OFICIALS,
+    _aplica_quadre_oficial,
+    _franges_oficials,
     _horari_fase_final,
     _horari_ko_vigent,
     hi_ha_competicio_avui,
@@ -167,3 +171,96 @@ def test_el_seguiment_no_afluixa_si_les_partides_van_tard_ni_al_comenc_d_una_ron
     _horari_fase_final([ph], HORARI, {})
     assert hi_ha_partida_prevista([{"phases": [ph]}], datetime(2026, 12, 12, 11, tzinfo=UTC))
     assert not hi_ha_partida_prevista([{"phases": [ph]}], datetime(2026, 12, 12, 8, tzinfo=UTC))
+
+
+def test_quadre_oficial_dels_setzens_de_llinars():
+    horari = _HORARIS_KO_CORREGITS[225][1]
+    franges = _franges_oficials(225, horari)[32]
+    assert len(franges) == 16 and len(set(_QUADRES_OFICIALS[225][32])) == 32
+    eduard = next(f for f in franges if f["player_a"].startswith("RODRIGUEZ JIM"))
+    assert (eduard["player_b"], eduard["time"], eduard["billar"]) == (
+        "GRIS PERALBA, TONI",
+        "09:30",
+        2,
+    )
+    assert _franges_oficials(1, horari) == {}
+
+
+def _estat_amb_quatre_grups():
+    from fcb_opens.scraper.open_live import (
+        Group,
+        GroupStanding,
+        OpenLiveState,
+        PhaseDetail,
+        PhaseRef,
+        ProvisionalQualifier,
+    )
+
+    def st(nom, punts, mitjana):
+        return GroupStanding(player_name=nom, club="", punts=punts, mitjana=mitjana)
+
+    grups, quals = [], []
+    for i, lletra in enumerate("ABCD"):
+        g = Group(
+            label=f"Grup {lletra}",
+            url="",
+            standings=(
+                st(f"PRIMER {lletra}, X", 4, 0.9 - i / 10),
+                st(f"SEGON {lletra}, X", 2, 0.3),
+            ),
+        )
+        grups.append(g)
+        quals.append(
+            ProvisionalQualifier(
+                group_label=g.label,
+                position_in_group=1,
+                player_name=g.standings[0].player_name,
+                club="",
+                punts=4,
+                mitjana=g.standings[0].mitjana,
+                serie_major=3,
+            )
+        )
+    previa = PhaseDetail(
+        ref=PhaseRef(label="PRÈVIA", kind="group", url=""),
+        groups=tuple(grups),
+        provisional_qualifiers=tuple(quals),
+    )
+    semis = PhaseDetail(ref=PhaseRef(label="SEMIFINALS", kind="ko", url=""))
+    return OpenLiveState(structure=None, phases=[previa, semis])
+
+
+def test_el_quadre_oficial_mana_sobre_els_classificats_calculats():
+    # Al quadre hi falta el primer del grup D i hi ha el segon del B.
+    franges = [
+        {"player_a": "PRIMER A, X", "player_b": "SEGON B, X", "seed_a": "1", "seed_b": "4"},
+        {"player_a": "PRIMER C, X", "player_b": "PRIMER B, X", "seed_a": "2", "seed_b": "3"},
+    ]
+    state = _estat_amb_quatre_grups()
+    assert _aplica_quadre_oficial(state, {4: franges})
+    previa, semis = state.phases
+    assert {q.player_name for q in previa.provisional_qualifiers} == {
+        "PRIMER A, X",
+        "PRIMER B, X",
+        "PRIMER C, X",
+        "SEGON B, X",
+    }
+    assert [(m.player_a, m.player_b) for m in semis.provisional_matches] == [
+        ("PRIMER A, X", "SEGON B, X"),
+        ("PRIMER C, X", "PRIMER B, X"),
+    ]
+    assert "SEGON B, X" in state.quadre_oficial and "PRIMER D, X" not in state.quadre_oficial
+    # Un quadre amb un nom desconegut no toca res.
+    altre = _estat_amb_quatre_grups()
+    abans = list(altre.phases)
+    franges[0] = {**franges[0], "player_b": "FORASTER, Z"}
+    assert not _aplica_quadre_oficial(altre, {4: franges})
+    assert altre.phases == abans
+
+
+def test_l_hora_del_pdf_de_la_ronda_pot_no_dur_la_h():
+    from fcb_opens.scraper.open_live import _PDF_MATCH_LINE_B
+
+    for linia in ("9:30 ##### 20 GRIS PERALBA, TONI", "9:30 h. ##### 20 GRIS PERALBA, TONI"):
+        m = _PDF_MATCH_LINE_B.match(linia)
+        assert m and m.group(1, 2, 3) == ("9:30", "20", "GRIS PERALBA, TONI")

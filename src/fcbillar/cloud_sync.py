@@ -6695,6 +6695,180 @@ _HORARIS_KO_CORREGITS: dict[int, tuple[str, dict[int, list[dict]]]] = {
 }
 
 
+#: Quadres oficials que l'organització reparteix i la federació encara no ha penjat:
+#: {divisió: {mida: noms per cap de sèrie, del 1 al N}}. Un PDF de la ronda al web mana.
+#: 225, setzens de l'Open 600 Llinars: PDF «SETZENS DE FINAL» del 28/12/2026. Hi ordena
+#: els primers de grup només per mitjana (a Sant Adrià eren els punts i després la
+#: mitjana), i en comptes de Yáñez, primer del grup H, hi ha Giménez, el tercer millor 2n.
+_QUADRES_OFICIALS: dict[int, dict[int, tuple[str, ...]]] = {
+    225: {
+        32: (
+            "LÓPEZ PEÑARETE, JULIAN ALBERTO",
+            "DEIBIS FERNÁNDEZ, YHOJAN",
+            "ALBERICH SÁNCHEZ, VICENTE",
+            "GÓMEZ PÉREZ, ARTURO",
+            "GASSÓ CHUMILLAS, JORDI",
+            "PORQUERAS SABATÉ, VÍCTOR",
+            "GARCÍA SORIANO, ANTONI",
+            "LIMONES VILLALBA, ANTONIO",
+            "MARTÍNEZ RODRÍGUEZ, JAN POOL",
+            "GÁLVEZ PAREJO, JOSÉ MARÍA",
+            "MIRÓ GINÉ, JOAQUIM",
+            "MARÍN VICIOSO, BARTOLOMÉ",
+            "RODRIGUEZ JIMÉNEZ, EDUARD",
+            "AGUILERA TORRES, JUAN ANTONIO",
+            "VÍLCHEZ PARDO, FRANCISCO",
+            "TORRENTS CASAS, SERGI",
+            "ARBIOL MORERA, RAMON",
+            "LOZANO DE LA TORRE, MANEL",
+            "CARBONELL ROGER, GUILLEM",
+            "GRIS PERALBA, TONI",
+            "BAS PASTOR, ENRIC",
+            "ORELLANA CUBEROS, JUAN DIEGO",
+            "VILASECA PERRAMON, JORDI",
+            "BONET PASCUAL, CÉSAR",
+            "PÉREZ DONAIRE, JAVIER",
+            "CHUECOS ENRIQUEZ, LUIS",
+            "ROCHA VERA, JEFERSON",
+            "GONZÁLEZ SÁNCHEZ, JOSEP LL.",
+            "NORIA SILVESTRE, JOAQUIM",
+            "CALVACHE BANÚS, JORDI",
+            "ADELL CASARRAMONA, PERE",
+            "GIMÉNEZ FIGUERA, LAUREÀ",
+        )
+    }
+}
+
+
+def _franges_oficials(division_id: int, horari: dict[int, list[dict]]) -> dict[int, list[dict]]:
+    """Els quadres de `_QUADRES_OFICIALS` com els donaria `parse_ko_pdf_slots`."""
+    out: dict[int, list[dict]] = {}
+    for mida, noms in _QUADRES_OFICIALS.get(division_id, {}).items():
+        creus = horari.get(mida) or []
+        if 2 * len(creus) != mida:
+            continue
+        out[mida] = [
+            {
+                "player_a": noms[a - 1],
+                "player_b": noms[b - 1],
+                "billar": c["billar"],
+                "time": c["time"],
+                "seed_a": str(a),
+                "seed_b": str(b),
+            }
+            for c in creus
+            for a, b in [c["seeds"]]
+        ]
+    return out
+
+
+def _aplica_quadre_oficial(state, rondes: dict[int, list[dict]]) -> bool:
+    """El primer K.O. té quadre oficial: els classificats i el seu ordre són els seus.
+
+    La pàgina els calcula de la prèvia, però l'organització hi pot fer canvis que no
+    se'n dedueixen (una baixa, un altre criteri d'ordre). Muta `state`: qui no és al
+    quadre deixa de constar com a classificat i qui hi és hi entra, i així la
+    classificació provisional també ho sap. Retorna si ha canviat res.
+    """
+    from dataclasses import replace
+
+    from fcb_opens.player_matching import normalize_for_matching
+    from fcb_opens.scraper.open_live import (
+        AdvancingPlayer,
+        ProvisionalQualifier,
+        _group_series_by_player,
+        _group_sm_by_player,
+        _is_regular_group,
+        _pair_pyramid,
+    )
+
+    def n(nom: str) -> str:
+        return normalize_for_matching(nom or "")
+
+    grups = [i for i, ph in enumerate(state.phases) if ph.ref.kind == "group"]
+    if not grups or grups[-1] + 1 >= len(state.phases):
+        return False
+    previa, ko = state.phases[grups[-1]], state.phases[grups[-1] + 1]
+    mida = _mida_ronda_ko({"label": ko.ref.label})
+    franges = rondes.get(mida) or []
+    if not franges or 2 * len(franges) != mida:
+        return False
+
+    caps = [str(f.get(k) or "") for f in franges for k in ("seed_a", "seed_b")]
+    n_caps = sum(c.isdigit() for c in caps)  # «1-P» és el primer després dels caps de sèrie
+    lloc_de: dict[int, str] = {}
+    for f in franges:
+        for k in ("a", "b"):
+            cap = str(f.get(f"seed_{k}") or "")
+            num = cap.split("-")[0]
+            if not num.isdigit():
+                return False
+            lloc_de[int(num) + (0 if cap.isdigit() else n_caps)] = f[f"player_{k}"]
+    if sorted(lloc_de) != list(range(1, mida + 1)):
+        return False
+    oficials = [lloc_de[i] for i in range(1, mida + 1)]
+    al_quadre = {n(x) for x in oficials}
+
+    de_grup = {}
+    for g in previa.groups:
+        if not _is_regular_group(g.label):
+            continue
+        sm, series = _group_sm_by_player(g), _group_series_by_player(g)
+        for pos, s in enumerate(g.standings, 1):
+            de_grup[n(s.player_name)] = ProvisionalQualifier(
+                group_label=g.label,
+                position_in_group=pos,
+                player_name=s.player_name,
+                club=s.club,
+                punts=s.punts,
+                mitjana=s.mitjana,
+                serie_major=sm.get(s.player_name, 0),
+                series=series.get(s.player_name, ()),
+            )
+    reservats = {n(r.player_name): r for r in state.reservats}
+    # Un nom que no és ni a la prèvia ni als reservats vol dir que el document és
+    # d'un altre open o que els noms no casen: no es toca res.
+    if any(x not in de_grup and x not in reservats for x in al_quadre):
+        return False
+
+    ja = {n(q.player_name) for q in previa.provisional_qualifiers}
+    classificats = tuple(
+        q for q in previa.provisional_qualifiers if n(q.player_name) in al_quadre
+    ) + tuple(
+        de_grup[n(x)]
+        for x in oficials
+        if n(x) in de_grup and n(x) not in reservats and n(x) not in ja
+    )
+    jugadors = []
+    for x in oficials:
+        r, q = reservats.get(n(x)), de_grup.get(n(x))
+        jugadors.append(
+            AdvancingPlayer(name=r.player_name, club=r.club, mitjana=r.mitjana, source="reservat")
+            if r is not None
+            else AdvancingPlayer(
+                name=q.player_name,
+                club=q.club,
+                mitjana=q.mitjana,
+                serie_major=q.serie_major,
+                source="winner",
+            )
+        )
+    llistats = {_clau_parella(m.player_a, m.player_b) for m in ko.ko_matches}
+    prov = tuple(
+        m
+        for m in _pair_pyramid([p.name for p in jugadors])
+        if _clau_parella(m.player_a, m.player_b) not in llistats
+    )
+    phases = list(state.phases)
+    phases[grups[-1]] = replace(previa, provisional_qualifiers=classificats)
+    phases[grups[-1] + 1] = replace(
+        ko, provisional_players=tuple(jugadors), provisional_matches=prov
+    )
+    state.phases = phases
+    state.quadre_oficial = frozenset(p.name for p in jugadors)
+    return True
+
+
 def _horari_ko_vigent(division_id: int, data_doc: str | None, llegit: dict) -> dict:
     """L'horari llegit del web, o el corregit si el document del web és més vell.
     `data_doc` és la del llistat de documents, «02/12/2026»."""
@@ -6728,7 +6902,8 @@ def _documents_fase_final(division_id: int, division_name: str, *, force: bool =
             if "FEMENI" not in _strip_accents(d.title).upper()
         ]
     except Exception:
-        return _horari_ko_vigent(division_id, None, {}), {}
+        horari = _horari_ko_vigent(division_id, None, {})
+        return horari, _franges_oficials(division_id, horari)
     horari: dict[int, list[dict]] = {}
     hor = [d for d in docs if "HORARIS" in _strip_accents(d.title).upper()]
     if hor:
@@ -6754,7 +6929,7 @@ def _documents_fase_final(division_id: int, division_name: str, *, force: bool =
             rondes[mida] = parse_ko_pdf_slots(data)
         except Exception:
             continue
-    return horari, rondes
+    return horari, _franges_oficials(division_id, horari) | {m: f for m, f in rondes.items() if f}
 
 
 _ORDRE_RONDES_KO = ("TRENTADOSENS", "SETZENS", "VUITENS", "QUARTS", "SEMIFINALS", "FINAL")
@@ -8149,6 +8324,10 @@ def publish_live_opens(
         if auto and auto.get("best_seconds"):
             _add_best_seconds_to_qualifiers(state, auto["best_seconds"])
         _afegeix_segons_de_la_previa(state)
+        docs_ko = None
+        if any(ph.ref.kind == "ko" for ph in state.phases):
+            docs_ko = _documents_fase_final(e.division_id, state.structure.name, force=force)
+            _aplica_quadre_oficial(state, docs_ko[1])
 
         payload = _state_payload(state, fetched_at)
         _enrich_live_payload(payload, sb, open_name=state.structure.name, division_id=e.division_id)
@@ -8197,7 +8376,10 @@ def publish_live_opens(
         if any(ph.get("kind") == "ko" for ph in payload["phases"]):
             _horari_fase_final(
                 payload["phases"],
-                *_documents_fase_final(e.division_id, state.structure.name, force=force),
+                *(
+                    docs_ko
+                    or _documents_fase_final(e.division_id, state.structure.name, force=force)
+                ),
             )
         rows.append(
             {

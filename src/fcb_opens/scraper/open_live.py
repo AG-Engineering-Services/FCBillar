@@ -526,6 +526,9 @@ class OpenLiveState:
     reservats: tuple[GroupStanding, ...] = ()
     # Quants millors 2ns passen de la prèvia (vegeu `MILLORS_SEGONS_PREVIA`).
     segons_previa: int = 0
+    # Noms (com a la prèvia) del quadre oficial del primer K.O., si ja se sap: són els
+    # classificats definitius, encara que no siguin els que en surten calculant.
+    quadre_oficial: frozenset[str] = frozenset()
 
 
 # Opens amb un format propi on de la PRÈVIA també passen els millors 2ns, per
@@ -1599,7 +1602,7 @@ def _seeded_first_ko_pool(
       • PRIMER els RESERVATS (caps de sèrie que no juguen la prèvia), pel
         RÀNQUING D'OPENS (`seeding`; 1 = millor, sense rànquing al final);
       • DESPRÉS els classificats de la prèvia, per ORDRE DE CLASSIFICACIÓ a la
-        següent fase (1rs abans que 2ns; després punts/mitjana).
+        següent fase (1rs abans que 2ns; després punts/mitjana/sèrie major).
 
     Reservats al davant (millors seeds, llocs 1..16) i classificats al darrere
     (17..32): la piràmide empara així el millor reservat amb el pitjor classificat.
@@ -1626,7 +1629,16 @@ def _seeded_first_ko_pool(
         )
     for q in sorted(
         last_group_phase.provisional_qualifiers,
-        key=lambda q: (q.position_in_group, -q.punts, -q.mitjana, q.player_name),
+        # Amb la mateixa mitjana mana la sèrie major, i després la segona: així surt als
+        # quadres de Sant Adrià (Sánchez davant de Mula) i de Llinars (Martínez, Gálvez).
+        key=lambda q: (
+            q.position_in_group,
+            -q.punts,
+            -q.mitjana,
+            -q.serie_major,
+            series_key(q.series),
+            q.player_name,
+        ),
     ):
         k = _norm_name(q.player_name)
         if not q.player_name or k in seen:
@@ -2025,6 +2037,8 @@ def compute_open_classification(
         later_known: set[str] = set()
         for j in range(i + 1, len(phases)):
             later_known.update(phase_stats[j].keys())
+        if phase.ref.kind == "group" and _fondaria_fase(phase.ref.label) == 0:
+            later_known |= getattr(state, "quadre_oficial", frozenset())
         advancers = _confirmed_advancers(phase, later_known)
         if phase.ref.kind == "group":
             # NOMÉS eliminats CONFIRMATS: cal que el grup estigui TANCAT (places
@@ -2484,8 +2498,10 @@ _PDF_MATCH_LINE_A = re.compile(
     r"^Billar\s+(\d+)\s+#+\s+(\S+)\s+(.+?)\s*$",
     re.IGNORECASE,
 )
+# La «h.» de l'hora no hi és sempre: als setzens de Llinars (2026), 6 partides de 16
+# deien només «9:30» i es perdien.
 _PDF_MATCH_LINE_B = re.compile(
-    r"^(\d{1,2}:\d{2})\s*h\.?\s+#+\s+(\S+)\s+(.+?)\s*$",
+    r"^(\d{1,2}:\d{2})\s*(?:h\.?)?\s+#+\s+(\S+)\s+(.+?)\s*$",
     re.IGNORECASE,
 )
 
@@ -2540,6 +2556,8 @@ def parse_ko_pdf_slots(pdf_bytes: bytes) -> list[dict]:
                             "player_b": _nom_pdf_ko(m_b.group(3)),
                             "billar": int(m_a.group(1)),
                             "time": f"{int(hh):02d}:{mm}",
+                            "seed_a": m_a.group(2),
+                            "seed_b": m_b.group(2),
                         }
                     )
                     i += 2
