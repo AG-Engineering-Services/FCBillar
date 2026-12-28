@@ -978,6 +978,11 @@ def publish_pending_games(
                     cap,
                     dia,
                 )
+                # La mateixa partida ja pot haver entrat com a torneig, amb el primer dia
+                # de l'open a totes: el dia del grup o de la ronda és el que es va jugar.
+                for pf in (fa, fb):
+                    if dia and (pf, sig) in out:
+                        out[(pf, sig)]["data"] = dia
 
             for ph in payload.get("phases", []):
                 # El dia, del PDF d'horaris; si no n'hi ha, el que el portal dona a la

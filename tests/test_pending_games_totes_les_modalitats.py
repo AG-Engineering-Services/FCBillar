@@ -314,3 +314,32 @@ def test_un_open_en_joc_sense_modalitat_al_nom_hi_arriba_i_amb_el_dia(entorn) ->
     files = [f for f in _de(magatzem, TRES_BANDES) if f["font"] == "open_live"]
     assert len(files) == 4
     assert {f["data"] for f in files} == {"2026-12-28", "2026-12-29"}
+
+
+def test_el_dia_de_l_open_en_joc_mana_sobre_el_del_torneig(entorn) -> None:
+    """El torneig dona a totes el primer dia de l'open; l'horari, el de cada grup."""
+    db, magatzem = entorn
+    partida = {
+        "player_a": "ALBA, ANNA",
+        "caramboles_a": 40,
+        "player_b": "BOSCH, BERNAT",
+        "caramboles_b": 31,
+        "entrades": 38,
+        "is_played": True,
+    }
+    magatzem["open_live"].append(
+        {
+            "modality": "Tres Bandes",
+            "captured_at": "2026-10-05T20:00:00+00:00",
+            "payload_json": {
+                "name": "TRES BANDES INDIVIDUAL - HONOR",
+                "phases": [
+                    {"groups": [{"schedule": {"date": "2026-10-05"}, "matches": [partida]}]}
+                ],
+            },
+        }
+    )
+    cloud_sync.publish_pending_games(db_path=db)
+    files = [f for f in _de(magatzem, TRES_BANDES) if f["font"] != "lliga"]
+    honor = [f for f in files if f["competicio"] != "LLIGA"]
+    assert [f["data"] for f in honor] == ["2026-10-05", "2026-10-05"]
