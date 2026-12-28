@@ -6732,9 +6732,10 @@ _HORARIS_KO_CORREGITS: dict[int, tuple[str, dict[int, list[dict]]]] = {
 
 #: Quadres oficials que l'organització reparteix i la federació encara no ha penjat:
 #: {divisió: {mida: noms per cap de sèrie, del 1 al N}}. Un PDF de la ronda al web mana.
-#: 225, setzens de l'Open 600 Llinars: PDF «Setzens de final corregido» del 28/12/2026. Hi ordena
-#: els primers de grup només per mitjana (a Sant Adrià eren els punts i després la
-#: mitjana), i en comptes de Yáñez, primer del grup H, hi ha Giménez, el tercer millor 2n.
+#: 225, setzens de l'Open 600 Llinars: PDF «Setzens de final corregido» del 28/12/2026.
+#: L'ordre és el mateix que calculem (punts, mitjana i sèrie, com a Sant Adrià); el que
+#: no es dedueix de la prèvia és la baixa de Yáñez, primer del grup 12: hi entra Giménez,
+#: el tercer millor 2n.
 _QUADRES_OFICIALS: dict[int, dict[int, tuple[str, ...]]] = {
     225: {
         32: (
