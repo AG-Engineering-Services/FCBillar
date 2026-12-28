@@ -757,3 +757,32 @@ def test_dedup_games_fusiona_i_passa_els_enllacos(repo: Repository) -> None:
     assert repo.counts()["games"] == 1
     enllacos = repo.conn.execute("SELECT game_id FROM ranking_game_links").fetchall()
     assert [r[0] for r in enllacos] == [original]
+
+
+@pytest.mark.parametrize(
+    ("c1", "c2", "punts", "guanya"),
+    [
+        (30, 15, None, "1"),  # 2-2 o 0-0 a la federació
+        (15, 30, "1", "2"),  # els punts, al revés del marcador
+        (25, 25, "2", "2"),  # empat desfet: els punts
+        (25, 25, None, None),
+    ],
+)
+def test_el_guanyador_el_diu_el_marcador(repo: Repository, c1, c2, punts, guanya) -> None:
+    repo.upsert_player(Player(fcb_id="1", nom="A"))
+    repo.upsert_player(Player(fcb_id="2", nom="B"))
+    gid = repo.upsert_game(
+        Game(
+            data_partida=date(2025, 5, 17),
+            competicio_nom="OPEN",
+            modalitat_codi_fcb=1,
+            player1_fcb_id="1",
+            player2_fcb_id="2",
+            caramboles1=c1,
+            caramboles2=c2,
+            entrades=19,
+            guanyador_fcb_id=punts,
+        )
+    )
+    fila = repo.conn.execute("SELECT guanyador_id FROM games WHERE id = ?", (gid,)).fetchone()
+    assert fila[0] == (repo.get_player_id_by_fcb_id(guanya) if guanya else None)

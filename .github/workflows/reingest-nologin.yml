@@ -354,6 +354,10 @@ jobs:
           # nou). Abans de publicar: `publish-cloud` retira del núvol les que ja
           # no hi són.
           run "dedup-games"          uv run --no-dev fcbillar dedup-games
+          # El guanyador, segons el marcador: la federació entra els punts a mà i n'hi
+          # ha que no hi quadren. `upsert_game` ja ho fa amb les que torna a baixar;
+          # això és per a les que ja hi eren.
+          run "fix-winners"          uv run --no-dev fcbillar fix-winners
 
           # Publicació al núvol (fcbillar publica tot des de la BD, rànquings
           # inclosos: són upserts per clau natural, o sigui que és idempotent).

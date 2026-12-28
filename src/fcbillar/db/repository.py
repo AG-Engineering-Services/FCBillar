@@ -681,6 +681,15 @@ class Repository:
         guanyador_id = (
             self.get_player_id_by_fcb_id(game.guanyador_fcb_id) if game.guanyador_fcb_id else None
         )
+        # Mana el marcador. Els punts, que és d'on ve `guanyador_fcb_id`, la federació
+        # els entra a mà i n'hi ha de 0-0 i de 2-2 amb un 30-15: tots dos hi sortien
+        # perdent. Amb les caramboles igualades (un K.O. desfet a banda), els punts.
+        if (
+            game.caramboles1 is not None
+            and game.caramboles2 is not None
+            and game.caramboles1 != game.caramboles2
+        ):
+            guanyador_id = p1 if game.caramboles1 > game.caramboles2 else p2
         extras = json.dumps(game.extras, ensure_ascii=False) if game.extras else None
         self.conn.execute(
             """
