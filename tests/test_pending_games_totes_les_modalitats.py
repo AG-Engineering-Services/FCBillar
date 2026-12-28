@@ -267,3 +267,50 @@ def test_una_partida_de_lliga_d_una_altra_temporada_no_es_pendent(entorn) -> Non
 
     de_lliga = [f for f in _de(magatzem, TRES_BANDES) if f["font"] == "lliga"]
     assert {f["data"] for f in de_lliga} == {"2026-10-11"}
+
+
+def test_un_open_en_joc_sense_modalitat_al_nom_hi_arriba_i_amb_el_dia(entorn) -> None:
+    db, magatzem = entorn
+
+    def m(a, ca, b, cb):
+        return {
+            "player_a": a,
+            "caramboles_a": ca,
+            "player_b": b,
+            "caramboles_b": cb,
+            "entrades": 40,
+            "is_played": True,
+        }
+
+    magatzem["open_live"].append(
+        {
+            "modality": "",
+            "captured_at": "2026-12-28T20:00:00+00:00",
+            "payload_json": {
+                "name": "OPEN 600 LLINARS",
+                "phases": [
+                    {
+                        "groups": [
+                            {
+                                "date": "2026-12-23",
+                                "schedule": {"date": "2026-12-28"},
+                                "matches": [m("ALBA, ANNA", 13, "BOSCH, BERNAT", 18)],
+                            }
+                        ]
+                    },
+                    {
+                        "ko_matches": [
+                            {
+                                **m("ALBA, ANNA", 25, "COLL, CARLA", 20),
+                                "schedule": {"date": "2026-12-29"},
+                            }
+                        ]
+                    },
+                ],
+            },
+        }
+    )
+    cloud_sync.publish_pending_games(db_path=db)
+    files = [f for f in _de(magatzem, TRES_BANDES) if f["font"] == "open_live"]
+    assert len(files) == 4
+    assert {f["data"] for f in files} == {"2026-12-28", "2026-12-29"}

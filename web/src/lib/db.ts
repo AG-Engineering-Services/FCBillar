@@ -135,6 +135,7 @@ export interface PendingGameRow {
   caramboles_opp: number | null;
   entrades: number | null;
   serie: number | null;
+  data: string | null;
 }
 
 export interface GameRow {

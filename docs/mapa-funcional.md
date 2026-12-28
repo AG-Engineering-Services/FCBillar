@@ -155,8 +155,8 @@ de partides, amb la previsió del proper rànquing.
    línia de mitjana i franja ±1σ (àmbit *tot* o *temporada*).
 10. **Clubs** per trams de temporades consecutives.
 11. **Partides pendents** (blau) i **taula de partides** amb les que computen al rànquing vigent
-    ressaltades en ambre (etiqueta «rànquing»; 15 a tres bandes, 10 a la resta de modalitats) i
-    les jugades que hi entraran al proper rànquing en blau cel (etiqueta «proper»).
+    amb el fons groc (15 a tres bandes, 10 a la resta de modalitats) i una franja verda a
+    l'esquerra a totes les que comptaran al proper, les que hi continuen i les noves, com a c3b.
 12. Impressió: A4, s'expandeixen totes les partides i s'amaguen navegació i controls.
 
 **Com**

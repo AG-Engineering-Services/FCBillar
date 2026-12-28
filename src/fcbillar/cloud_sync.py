@@ -939,7 +939,7 @@ def publish_pending_games(
             def _pid(n):
                 return pids.get(n) or nom2fcb.get(_nm(n))
 
-            def _match(m):
+            def _match(m, dia=None):
                 if not m.get("is_played"):
                     return
                 na, nb = m.get("player_a"), m.get("player_b")
@@ -950,15 +950,44 @@ def publish_pending_games(
                 if sig in game_sigs:
                     return
                 fa, fb = _pid(na), _pid(nb)
-                _add(fa, nb, fb, ca, cb, ent, m.get("serie_major_a"), comp, "open_live", sig, cap)
-                _add(fb, na, fa, cb, ca, ent, m.get("serie_major_b"), comp, "open_live", sig, cap)
+                _add(
+                    fa,
+                    nb,
+                    fb,
+                    ca,
+                    cb,
+                    ent,
+                    m.get("serie_major_a"),
+                    comp,
+                    "open_live",
+                    sig,
+                    cap,
+                    dia,
+                )
+                _add(
+                    fb,
+                    na,
+                    fa,
+                    cb,
+                    ca,
+                    ent,
+                    m.get("serie_major_b"),
+                    comp,
+                    "open_live",
+                    sig,
+                    cap,
+                    dia,
+                )
 
             for ph in payload.get("phases", []):
+                # El dia, del PDF d'horaris; si no n'hi ha, el que el portal dona a la
+                # fase. Sense data, c3b no les mostra (vegeu `_add`).
                 for grp in ph.get("groups", []):
+                    dia = (grp.get("schedule") or {}).get("date") or grp.get("date")
                     for m in grp.get("matches", []):
-                        _match(m)
+                        _match(m, dia)
                 for m in ph.get("ko_matches", []):
-                    _match(m)
+                    _match(m, (m.get("schedule") or {}).get("date") or ph.get("date"))
 
         # --- LLIGA: partides jugades encara no al rànquing oficial (lliga_pending_partides) ---
         # Capturades per ingest_lliga_encontre (promocions/finals i jornades recents)

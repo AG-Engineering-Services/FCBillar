@@ -160,8 +160,10 @@
 				myCar: r.caramboles ?? 0,
 				oppCar: r.caramboles_opp ?? 0,
 				ent: r.entrades ?? 0,
-				grup: r.competicio ?? 'Pendent'
+				grup: r.competicio ?? 'Pendent',
+				data: r.data ?? null
 			}))
+			.sort((a, b) => (b.data ?? '9').localeCompare(a.data ?? '9'))
 	);
 	let openRank = $state<
 		{ ronda: number; posicio: number; punts: number; detall?: { pos: number | null }[] }[]
@@ -561,7 +563,7 @@
 				const d = new Date();
 				return `${d.getMonth() + 1 >= 8 ? d.getFullYear() : d.getFullYear() - 1}-08-01`;
 			})();
-			pendingRows = ((pg ?? []) as (PendingGameRow & { data: string | null })[]).filter(
+			pendingRows = ((pg ?? []) as PendingGameRow[]).filter(
 				(r) => r.data == null || r.data >= iniciTemporada
 			);
 
@@ -1149,12 +1151,9 @@
 			ids: new Set<string>((r?.window_game_ids as string[] | null) ?? [])
 		};
 	});
-	// Partides ja jugades que encara NO computen però entraran al proper rànquing
-	// (la finestra projectada menys les que ja hi computen). Sense partides noves
-	// les dues finestres coincideixen i aquest conjunt queda buit.
-	const nextOnlyIds = $derived(
-		new Set([...rank15.ids].filter((gid) => !currentIds.has(gid)))
-	);
+	// Totes les que comptaran al proper rànquing: les que hi continuen i les noves. Les
+	// pendents, que encara no tenen id, es marquen al seu requadre.
+	const nextIds = $derived(rank15.ids.size ? rank15.ids : currentIds);
 
 	const VBW = 300;
 	const VBH = 84;
@@ -2165,11 +2164,11 @@
 					</div>
 					<ul class="space-y-1.5">
 						{#each copaPend as cp}
-							<li class="flex items-center gap-3 text-sm">
+							<li class="flex items-center gap-3 border-l-4 border-emerald-600 pl-1 text-sm dark:border-emerald-400">
 								<span class="w-5 shrink-0 text-center text-xs font-bold {cp.myCar > cp.oppCar ? 'text-emerald-600 dark:text-emerald-400' : cp.myCar < cp.oppCar ? 'text-red-500 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}">{cp.myCar > cp.oppCar ? 'G' : cp.myCar < cp.oppCar ? 'P' : 'E'}</span>
 								<div class="min-w-0 flex-1">
 									<div class="truncate leading-tight">{cp.opp}</div>
-									<div class="truncate text-xs text-blue-600 dark:text-blue-400">{cp.grup}</div>
+									<div class="truncate text-xs text-blue-600 dark:text-blue-400">{cp.data ? `${fmtDate(cp.data)} · ` : ''}{cp.grup}</div>
 								</div>
 								<div class="shrink-0 text-right">
 									<div class="font-mono text-sm tabular-nums">{cp.myCar}–{cp.oppCar}</div>
@@ -2180,18 +2179,18 @@
 					</ul>
 				</div>
 			{/if}
-			{#if (currentIds.size || nextOnlyIds.size) && !veuEspanya && !veuInternacional}
-				<div class="mb-2 space-y-0.5 px-1 text-xs text-slate-500 dark:text-slate-400">
+			{#if (currentIds.size || nextIds.size) && !veuEspanya && !veuInternacional}
+				<div class="mb-2 space-y-1 px-1 text-sm text-slate-600 dark:text-slate-300">
 					{#if currentIds.size}
 						<p class="flex items-center gap-1.5">
-							<span class="inline-block h-3 w-3 shrink-0 rounded bg-slate-100 dark:bg-slate-800 ring-1 ring-slate-300 dark:ring-slate-600"></span>
-							les {currentIds.size} {currentIds.size === 1 ? 'partida que computa' : 'partides que computen'} a la mitjana del rànquing vigent
+							<span class="inline-block h-4 w-7 shrink-0 rounded bg-amber-100 ring-1 ring-amber-300 dark:bg-amber-900/50 dark:ring-amber-700"></span>
+							Compten al rànquing actual ({currentIds.size})
 						</p>
 					{/if}
-					{#if nextOnlyIds.size}
+					{#if nextIds.size}
 						<p class="flex items-center gap-1.5">
-							<span class="inline-block h-3 w-3 shrink-0 rounded bg-sky-50 dark:bg-sky-950/40 ring-1 ring-sky-200 dark:ring-sky-900/50"></span>
-							{nextOnlyIds.size} {nextOnlyIds.size === 1 ? 'partida nova que entrarà' : 'partides noves que entraran'} al proper rànquing
+							<span class="inline-block h-4 w-7 shrink-0 rounded border-l-[6px] border-emerald-600 ring-1 ring-slate-300 dark:border-emerald-400 dark:ring-slate-600"></span>
+							Comptaran al proper rànquing ({nextIds.size + (rank15.hasChanges ? copaPend.length : 0)})
 						</p>
 					{/if}
 				</div>
@@ -2215,18 +2214,16 @@
 					{#each displayGames as g (g.id)}
 						{@const p = persp(g)}
 						{@const inCur = currentIds.has(g.id)}
-						{@const inNext = nextOnlyIds.has(g.id)}
+						{@const inNext = nextIds.has(g.id)}
 						<tr
 							id="game-{g.id}"
 							class="border-b border-slate-100 dark:border-slate-800 last:border-b-0 {inCur
-								? 'bg-slate-100 dark:bg-slate-800'
-								: inNext
-									? 'bg-sky-50 dark:bg-sky-950/40'
-									: $page.url.searchParams.get('game') === g.id
-										? 'bg-blue-50 dark:bg-blue-950/40'
-										: ''}"
+								? 'bg-amber-100 dark:bg-amber-900/50'
+								: $page.url.searchParams.get('game') === g.id
+									? 'bg-blue-50 dark:bg-blue-950/40'
+									: ''}"
 						>
-							<td class="w-8 px-2 py-2 text-center sm:px-3">
+							<td class="w-8 border-l-4 px-2 py-2 text-center sm:px-3 {inNext ? 'border-l-emerald-600 dark:border-l-emerald-400' : 'border-l-transparent'}">
 								<span class="inline-block w-6 rounded text-center text-xs font-bold {p.tie
 									? 'text-slate-500 dark:text-slate-400'
 									: p.won
@@ -2243,7 +2240,7 @@
 										<div class="truncate text-sm leading-tight">{p.opp}</div>
 									{/if}
 									<div class="truncate text-xs text-slate-500 dark:text-slate-400">
-										{#if inCur}<span class="mr-1 text-xs font-semibold text-slate-700 dark:text-slate-200" title="Computa a la mitjana del rànquing vigent">rànquing</span>{:else if inNext}<span class="mr-1 text-xs font-semibold text-sky-700 dark:text-sky-300" title="Entrarà al proper rànquing">proper</span>{/if}{fmtDate(p.date)}{#if rivalSel && modalitats.length > 1 && nomModalitat(g.modalitat_codi)} · {nomModalitat(g.modalitat_codi)}{/if}{#if p.comp} · {p.comp}{/if}{#if p.mySerie} · S.M. {p.mySerie}{/if}
+										{#if inCur || inNext}<span class="sr-only">{inCur && inNext ? 'Compta al rànquing actual i al proper. ' : inCur ? 'Compta al rànquing actual. ' : 'Comptarà al proper rànquing. '}</span>{/if}{fmtDate(p.date)}{#if rivalSel && modalitats.length > 1 && nomModalitat(g.modalitat_codi)} · {nomModalitat(g.modalitat_codi)}{/if}{#if p.comp} · {p.comp}{/if}{#if p.mySerie} · S.M. {p.mySerie}{/if}
 									</div>
 									{#if (g as GameRowAmbit).detall}
 										<div class="truncate text-xs text-slate-500 dark:text-slate-400">{(g as GameRowAmbit).detall}</div>
