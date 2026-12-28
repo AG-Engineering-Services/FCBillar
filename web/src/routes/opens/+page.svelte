@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
-	import { db, tipusOf, visibles, isDecided, type Open, type OpenLiveRow } from '$lib/db';
+	import { db, tipusOf, visibles, isDecided, esForaDelCircuit, type Open, type OpenLiveRow } from '$lib/db';
 	import { ADMIN_EMAIL, esAdminLocal, marcaAdmin } from '$lib/admin';
 	import AvisError from '$lib/components/AvisError.svelte';
 	import ClubsOpens from '$lib/components/ClubsOpens.svelte';
@@ -165,7 +165,7 @@
 	// («X CIUTAT DE SANT ADRIA»): per això també mana la columna `modality`.
 	function is3BLive(o: OpenLiveRow): boolean {
 		const u = norm(o.name);
-		if (u.includes('femeni')) return false;
+		if (u.includes('femeni') || esForaDelCircuit(o.name)) return false;
 		return /tres ?bandes|3 ?bandes|\b3b\b/.test(u) || o.modality === 'Tres Bandes';
 	}
 	const liveCD = $derived(liveOpens.find(is3BLive) ?? null);

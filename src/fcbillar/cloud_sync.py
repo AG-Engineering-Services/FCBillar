@@ -927,9 +927,9 @@ def publish_pending_games(
 
         # --- OPENS EN CURS (open_live) ---
         for ol in live_rows:
-            if (ol.get("modality") or "") != modname:
-                continue
             payload = ol.get("payload_json") or {}
+            if (ol.get("modality") or _open_modality(payload.get("name") or "")) != modname:
+                continue
             cap = ol.get("captured_at")
             comp = _re.sub(
                 r"\s*-\s*[ÚU]NICA\s*$", "", payload.get("name") or "", flags=_re.I
@@ -6404,6 +6404,12 @@ def _open_modality(name: str) -> str:
         return "Banda"
     if "LLIURE" in n:
         return "Lliure"
+    # «OPEN 600 LLINARS»: el nom no ho diu, però és de tres bandes i compta per al
+    # rànquing (el de 2024 hi és). Sense modalitat, les seves partides no arribaven a
+    # la fitxa dels jugadors ni a la previsió. Del circuit d'opens no n'és: el web l'hi
+    # deixa fora (`esForaDelCircuit`).
+    if "OPEN 600" in n:
+        return "Tres Bandes"
     return ""
 
 

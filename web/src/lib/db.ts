@@ -346,6 +346,12 @@ export interface OpenLiveMatch {
   schedule?: OpenLiveKoSchedule | null;
 }
 
+/** L'Open 600 de Llinars és de tres bandes i compta per al rànquing, però no és del
+ *  circuit d'opens: ni punts ni premis per banda. */
+export function esForaDelCircuit(nom: string | null | undefined): boolean {
+  return /\bOPEN\s+600\b/i.test(nom ?? "");
+}
+
 /** Incompareixença (W.O.): la FCB la publica amb els punts del guanyador (2-0)
  *  i tota la resta a zero. `is_played` és false —no hi ha entrades— però el
  *  resultat és ferm i el guanyador passa de ronda. */

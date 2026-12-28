@@ -106,6 +106,9 @@ def _equip(nom: str | None) -> str:
 
 
 def _es_3b(nom: str, modalitat: str | None) -> bool:
+    """Si l'open és del circuit de tres bandes. El 600 és de tres bandes però no en dona punts."""
+    if re.search(r"\bOPEN 600\b", _norm(nom)):
+        return False
     if modalitat == "Tres Bandes":
         return True
     return bool(re.search(r"TRES ?BANDES|3 ?BANDES|\b3B\b", _norm(nom)))

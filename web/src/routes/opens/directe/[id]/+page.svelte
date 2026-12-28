@@ -14,7 +14,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { follows } from '$lib/follows';
 	import { page } from '$app/stores';
-	import { db, isWalkover, isDecided, type OpenLivePhase, type OpenLiveGroup, type OpenLiveMatch, type OpenLiveScore, type OpenLiveClassRow } from '$lib/db';
+	import { db, isWalkover, isDecided, esForaDelCircuit, type OpenLivePhase, type OpenLiveGroup, type OpenLiveMatch, type OpenLiveScore, type OpenLiveClassRow } from '$lib/db';
 
 	const id0 = Number($page.params.id);
 	let row = $state<OpenLiveRow | null>(rowCache.get(id0) ?? null);
@@ -75,7 +75,8 @@
 	// sense dependre de cap republicació. Només per a opens de 3 bandes.
 	const CA_MONTHS = ['Gener','Febrer','Març','Abril','Maig','Juny','Juliol','Agost','Setembre','Octubre','Novembre','Desembre'];
 	const is3b = $derived(
-		/TRES\s*BANDES|3\s*BANDES|\b3B\b/i.test(payload?.name ?? '') || row?.modality === 'Tres Bandes'
+		!esForaDelCircuit(payload?.name) &&
+			(/TRES\s*BANDES|3\s*BANDES|\b3B\b/i.test(payload?.name ?? '') || row?.modality === 'Tres Bandes')
 	);
 	
 	type RankSeq = { num_seq: number; any_pub: number | null; mes_pub: number | null };
@@ -338,7 +339,7 @@
 			}
 			// Premis 3B: carrega les seqüències del rànquing i les posicions del mes triat.
 			const nm3b = (row.payload_json?.name ?? '').toUpperCase();
-			if (/TRES\s*BANDES|3\s*BANDES|3B/.test(nm3b) || row.modality === 'Tres Bandes') {
+			if (!esForaDelCircuit(nm3b) && (/TRES\s*BANDES|3\s*BANDES|3B/.test(nm3b) || row.modality === 'Tres Bandes')) {
 				if (!rankSeqs.length) await loadRankSeqs();
 				if (selectedSeq != null && posByFcbId.size === 0) await loadRankEntries(selectedSeq);
 			} else if (mitjRankByFcbId.size === 0) {
