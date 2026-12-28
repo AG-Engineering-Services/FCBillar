@@ -105,6 +105,9 @@ rànquings anteriors i veure la projecció del proper.
 - Xips de modalitat; slider `‹ ›` entre snapshots, amb la **projecció «Provisional calculat»**
   com a posició extra a la dreta de l'oficial vigent.
 - Sobre l'oficial vigent, marques en línia ▲▼ (verd/vermell) de diferència de mitjana i posició.
+- **Defensa**: marca qui té, com a partida més antiga de les que compten (la que sortirà quan en
+  jugui una altra), una d'un terç o més per sobre («alta») o per sota («baixa») de la seva mitjana,
+  pendents incloses. Només amb la finestra plena. La lògica és a `$lib/defensa.ts`.
 - Cerca amb àmbit **Tot / Jugador / Club** i ordenació per **posició oficial** o per **promig**.
 - Cada fila enllaça a `/jugador/[fcb_id]`.
 

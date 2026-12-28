@@ -16,6 +16,7 @@
 		tipusOf,
 		esCategoriaNoPublicada
 	} from '$lib/db';
+	import { defensa, idDefensada } from '$lib/defensa';
 	import { agrupaUmb, resultatUmb, type UmbProva } from '$lib/internacional';
 	import {
 		aportacionsNacional,
@@ -1151,6 +1152,12 @@
 			ids: new Set<string>((r?.window_game_ids as string[] | null) ?? [])
 		};
 	});
+	// La que li sortirà del càlcul quan en jugui una altra.
+	const defensada = $derived.by(() => {
+		if (!provRow || selMod == null) return null;
+		const id = idDefensada(provRow, selMod);
+		return defensa(provRow, modGames.find((g) => g.id === id));
+	});
 	// Totes les que comptaran al proper rànquing: les que hi continuen i les noves. Les
 	// pendents, que encara no tenen id, es marquen al seu requadre.
 	const nextIds = $derived(rank15.ids.size ? rank15.ids : currentIds);
@@ -1624,6 +1631,12 @@
 							sense partides noves
 						{/if}
 					</p>
+					{#if defensada}
+						<p>
+							<span class="font-semibold text-slate-700 dark:text-slate-200">Defensa:</span>
+							{defensada.mitjana.toFixed(3)} ({defensada.caramboles} en {defensada.entrades}, {fmtDate(defensada.data)}){#if defensada.marca}<span class="font-semibold {defensada.marca === 'alta' ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}">{` · molt ${defensada.marca}`}</span>{/if}
+						</p>
+					{/if}
 				</div>
 			</div>
 		{/if}

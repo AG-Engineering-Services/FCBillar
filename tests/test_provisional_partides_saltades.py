@@ -114,3 +114,12 @@ def test_les_que_la_federacio_compta_si_que_hi_son(entorn) -> None:
     f = _fila(magatzem)
     assert set(f["current_game_ids"]) == {"g-vella-1", "g-vella-2", "g-bona"}
     assert f["proj_won"] + f["proj_lost"] + f["proj_tie"] == FINESTRA
+
+
+def test_sense_pendents_la_finestra_va_de_la_mes_recent_a_la_mes_antiga(entorn) -> None:
+    """El web en llegeix l'última: és la partida que «defensa» (`web/src/lib/defensa.ts`)."""
+    db, magatzem = entorn
+    magatzem["pending_games"].clear()
+    cloud_sync.publish_provisional_ranking(db_path=db, modalitats=(1,))
+
+    assert _fila(magatzem)["window_game_ids"] == ["g-bona", "g-vella-2", "g-vella-1"]

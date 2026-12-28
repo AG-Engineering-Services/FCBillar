@@ -120,7 +120,7 @@ export interface ProvisionalRow {
   proj_won?: number | null;
   proj_lost?: number | null;
   proj_tie?: number | null;
-  window_game_ids?: string[] | null; // IDs de `games` de la finestra PROJECTADA
+  window_game_ids?: string[] | null; // IDs de `games` de la finestra PROJECTADA, de la més recent a la més antiga
   current_game_ids?: string[] | null; // IDs de `games` del rànquing OFICIAL vigent
 }
 

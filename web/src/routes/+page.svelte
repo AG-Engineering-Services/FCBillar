@@ -10,6 +10,7 @@
 	} from '$lib/db';
 	import { clubMatches, playerMatches } from '$lib/search';
 	import { follows } from '$lib/follows';
+	import { defensa, idDefensada, type Defensa, type PartidaDefensada } from '$lib/defensa';
 
 	type SearchScope = 'tot' | 'jugador' | 'club';
 	const SCOPES: { val: SearchScope; label: string }[] = [
@@ -32,6 +33,8 @@
 	// Projecció provisional de tota la modalitat (una fila per jugador). La taula
 	// només conté el snapshot vigent, així que la carreguem sencera per modalitat.
 	let prov = $state<Map<string, ProvisionalRow>>(new Map());
+	// Què defensa cadascú a la propera partida (vegeu `$lib/defensa`).
+	let defenses = $state<Map<string, Defensa>>(new Map());
 	let selMod = $state<number | null>(null);
 	// Posició de l'slider: el num_seq d'un rànquing oficial, o 'prov' per a la
 	// projecció provisional (la posició més nova, a la dreta de l'oficial vigent).
@@ -146,7 +149,7 @@
 			db
 				.from('ranking_provisional')
 				.select(
-					'player_fcb_id, posicio_oficial, mitjana_oficial, posicio_provisional, mitjana_provisional, partides_post'
+					'player_fcb_id, posicio_oficial, mitjana_oficial, posicio_provisional, mitjana_provisional, partides_post, window_game_ids'
 				)
 				.eq('modalitat_codi', selMod)
 		]);
@@ -158,10 +161,40 @@
 		const m = new Map<string, ProvisionalRow>();
 		for (const p of (provRes.data ?? []) as ProvisionalRow[]) m.set(p.player_fcb_id, p);
 		prov = m;
+		void loadDefenses(selMod, m);
 		// Per defecte, el darrer rànquing oficial (amb les marques de projecció en
 		// línia). La vista provisional sencera és una posició a la dreta.
 		selSeq = snapshots[0]?.num_seq ?? null;
 		await loadRows();
+	}
+
+	// A part i sense esperar-la: si falla, el rànquing es veu igual, sense la marca.
+	async function loadDefenses(mod: number, files: Map<string, ProvisionalRow>) {
+		defenses = new Map();
+		const deQui = [...files.values()]
+			.map((r) => ({ r, id: idDefensada(r, mod) }))
+			.filter((x): x is { r: ProvisionalRow; id: string } => x.id != null);
+		const ids = [...new Set(deQui.map((x) => x.id))].sort();
+		const trams: string[][] = [];
+		for (let i = 0; i < ids.length; i += 100) trams.push(ids.slice(i, i + 100));
+		const respostes = await Promise.all(
+			trams.map((t) =>
+				db
+					.from('games')
+					.select('id, data_partida, player1_fcb_id, caramboles1, caramboles2, entrades')
+					.in('id', t)
+			)
+		);
+		if (mod !== selMod) return;
+		const partides = new Map<string, PartidaDefensada>();
+		for (const { data } of respostes)
+			for (const g of (data ?? []) as PartidaDefensada[]) partides.set(g.id, g);
+		const out = new Map<string, Defensa>();
+		for (const { r, id } of deQui) {
+			const d = defensa(r, partides.get(id));
+			if (d) out.set(r.player_fcb_id, d);
+		}
+		defenses = out;
 	}
 
 	async function loadRows() {
@@ -319,6 +352,13 @@
 		▲ puja, ▼ baixa. Amb › arribes al rànquing provisional sencer.
 	</p>
 {/if}
+{#if (isProvView || isLatestOfficial) && defenses.size}
+	<p class="mb-3 max-w-prose text-xs leading-snug text-slate-500 dark:text-slate-400">
+		<strong class="font-semibold text-slate-700 dark:text-slate-200">Defensa:</strong> la partida que li sortirà del càlcul quan en jugui una altra.
+		Es marca si és molt <span class="font-semibold text-red-600 dark:text-red-400">alta</span> (li costarà mantenir la mitjana)
+		o molt <span class="font-semibold text-emerald-700 dark:text-emerald-400">baixa</span> (ho té fàcil per pujar): un terç o més de diferència amb la seva mitjana.
+	</p>
+{/if}
 {#if sortBy === 'mitjana'}
 	<p class="mb-3 text-xs text-slate-500 dark:text-slate-400">Ordenat per promig. El número de l'esquerra continua sent la posició oficial.</p>
 {/if}
@@ -339,6 +379,7 @@
 	<ul class="fcb-llista border-b border-slate-300 dark:border-slate-700 lg:columns-2 lg:gap-x-8 lg:border-t lg:border-slate-400">
 		{#each filtered as r (r.player_fcb_id + '-' + r.posicio)}
 			{@const pv = provActive ? prov.get(r.player_fcb_id) : undefined}
+			{@const df = isProvView || isLatestOfficial ? defenses.get(r.player_fcb_id) : undefined}
 			<li class="fcb-fila break-inside-avoid border-b border-slate-200 last:border-0 dark:border-slate-800 {marcada(r) ? 'bg-amber-100 dark:bg-amber-950' : ''}">
 				<a href="/jugador/{r.player_fcb_id}" class="flex items-baseline gap-3 px-2 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-800">
 					<span class="w-7 shrink-0 text-right text-sm tabular-nums {isProvView ? 'text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400'}">{r.posicio ?? '—'}</span>
@@ -348,6 +389,11 @@
 						{#if isProvView && (r.partidesNoves ?? 0) > 0}
 							<span class="block text-xs text-amber-700 dark:text-amber-300">
 								+{r.partidesNoves} {r.partidesNoves === 1 ? 'partida nova' : 'partides noves'}
+							</span>
+						{/if}
+						{#if df?.marca}
+							<span class="block text-xs font-semibold {df.marca === 'alta' ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}">
+								Defensa una partida {df.marca}: {df.mitjana.toFixed(3)}
 							</span>
 						{/if}
 					</span>

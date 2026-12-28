@@ -516,6 +516,15 @@ def publish_provisional_ranking(
             proj_def = off_def or (n_pending > 0 and computable >= win)
             if n_pending == 0:
                 # Sense partides noves: ressaltem els games oficials que ja computen.
+                # Com la projectada, de la més recent a la més antiga: l'última és la
+                # que sortirà quan en jugui una altra, i el web la llegeix d'aquí.
+                quan = {x[4]: x[0] for x in games_by.get(fcb, [])}
+                rang = order_by_fcb.get(fcb, {})
+                finestra = sorted(
+                    links_by_fcb.get(fcb, []),
+                    key=lambda gid: (quan.get(gid, ""), rang[gid]),
+                    reverse=True,
+                )
                 computed.append(
                     {
                         "fcb": fcb,
@@ -528,7 +537,7 @@ def publish_provisional_ranking(
                         "won": None,
                         "lost": None,
                         "tie": None,
-                        "gids": links_by_fcb.get(fcb) or None,
+                        "gids": finestra or None,
                         "cur_gids": links_by_fcb.get(fcb) or None,
                     }
                 )
