@@ -275,9 +275,10 @@ def test_la_incompareixenca_s_afegeix_si_el_portal_no_llista_la_partida():
 def test_el_fitxer_del_repositori_te_els_dos_casos_dels_setzens_de_llinars():
     from fcb_opens.correccions_opens import _es_incompareixenca, llegeix
 
-    lozano, gris = [c for c in llegeix() if c["fcb_division_id"] == "225"]
+    lozano, gris, gasso = [c for c in llegeix() if c["fcb_division_id"] == "225"]
     assert lozano["grup"] == "SETZENS" and _es_incompareixenca(lozano)
     assert gris["jugador_a"] == "GRIS PERALBA" and not _es_incompareixenca(gris)
+    assert (gasso["grup"], gasso["jugador_a"]) == ("VUITENS", "GASSÓ CHUMILLAS")
 
 
 def test_un_empat_d_eliminatoria_el_desfa_qui_s_apunta_que_passa():
