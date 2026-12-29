@@ -37,6 +37,7 @@ from dataclasses import dataclass, field
 from itertools import combinations
 
 from fcbillar import en_curs
+from fcbillar.consistencia import punts_d_encontre, punts_per_victoria
 
 #: Per sobre d'aquesta proporció d'encontres sense resultat, la lliga no surt.
 MAX_SENSE_RESULTAT = 0.02
@@ -471,14 +472,33 @@ def _compara_amb_oficial(
     def _desc(eid, filtre) -> int:
         return sum(n for (d, g, q), n in descansos.items() if q == eid and filtre(d, g))
 
+    # Els punts de cada encontre, com els compta l'oficial: un 2-0 en una lliga
+    # de 3 punts és una victòria mal entrada, no un punt de menys (`consistencia`).
+    victoria = punts_per_victoria((e["p_match_local"], e["p_match_visitant"]) for e in encs)
+    comptats: dict[int, tuple[int, int]] = {}
+    for e in encs:
+        pml, pmv = e["p_match_local"], e["p_match_visitant"]
+        if pml is None or pmv is None:
+            continue
+        comptats[e["id"]] = punts_d_encontre(pml, pmv, victoria)
+        if comptats[e["id"]] != (pml, pmv):
+            inf.afegeix(
+                AVIS,
+                "punts_impossibles",
+                f"encontre {e['encontre_id_extern']}",
+                f"{pml}-{pmv} a la federació; compta com a "
+                f"{comptats[e['id']][0]}-{comptats[e['id']][1]}",
+            )
+
     def _stats(filtre) -> dict[int, dict]:
         out: dict[int, dict] = defaultdict(lambda: {"pj": 0, "pf": 0, "ppf": 0})
         for e in encs:
-            if not filtre(e) or e["p_match_local"] is None:
+            if not filtre(e) or e["id"] not in comptats:
                 continue
+            pml, pmv = comptats[e["id"]]
             for eq, pm, pp in (
-                (e["equip_local_id"], e["p_match_local"], e["p_parcials_local"]),
-                (e["equip_visitant_id"], e["p_match_visitant"], e["p_parcials_visitant"]),
+                (e["equip_local_id"], pml, e["p_parcials_local"]),
+                (e["equip_visitant_id"], pmv, e["p_parcials_visitant"]),
             ):
                 out[eq]["pj"] += 1
                 out[eq]["pf"] += pm or 0

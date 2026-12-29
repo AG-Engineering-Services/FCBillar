@@ -61,9 +61,10 @@ import logging
 import re
 import sqlite3
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 
+from fcbillar.consistencia import punts_de_grup
 from fcbillar.models import TorneigIndividualRecord, TorneigParticipantRecord
 from fcbillar.scraper import parsers as P
 from fcbillar.scraper import urls as U
@@ -330,6 +331,29 @@ def llegeix(
                         mitjana=c.mitjana,
                         serie_major=serie_grup.get(_norm(c.jugador_nom)),
                     )
+                # Els punts de la taula els entra algú a mà i no sempre surten de
+                # les partides: un -3 per a qui n'ha perdut dues, un 6 per a qui
+                # n'ha guanyat dues. L'ordre dins del grup es deixa com el dona la
+                # federació, que és amb el que farà la ronda següent.
+                coherents = punts_de_grup(
+                    {clau: m.punts for clau, m in dins.items() if m.posicio_grup is not None},
+                    [
+                        (
+                            _norm(p_.local_nom),
+                            p_.local_caramboles,
+                            _norm(p_.visitant_nom),
+                            p_.visitant_caramboles,
+                            p_.entrades,
+                        )
+                        for p_ in P.parse_individuals_partides(phtml)
+                        # Una partida a mitges ja porta caramboles i no ha donat
+                        # punts a ningú.
+                        if not p_.estat or p_.estat.strip().lower() == "finalitzada"
+                    ],
+                )
+                for clau, punts in coherents.items():
+                    if punts != dins[clau].punts:
+                        dins[clau] = replace(dins[clau], punts=punts)
                 for clau, m in dins.items():
                     if m.grup_id_extern is None:
                         dins[clau] = Membre(
