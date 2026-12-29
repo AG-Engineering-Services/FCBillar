@@ -1535,6 +1535,12 @@ def compute_advancing_players(
     # Posició que cada jugador ocupava al rànquing de la ronda anterior: és
     # l'ordre dels qui hi passen per incompareixença (no hi tenen mitjana).
     prev_pos = {p.name: i + 1 for i, p in enumerate(prev.provisional_players)}
+    # El lloc és el de la partida, no només el seu: si qui no s'ha presentat era
+    # el cap de sèrie més alt dels dos, qui passa n'hereta el número.
+    for m in source_matches:
+        absent, present = _walkover_absentee(m), _ko_winner(m)
+        if absent and present and prev_pos.get(absent, _NO_SEED) < prev_pos.get(present, _NO_SEED):
+            prev_pos[present] = prev_pos[absent]
     ranked: list[AdvancingPlayer] = []
     walkovers: list[tuple[int, AdvancingPlayer]] = []
     for name in winners:
@@ -1565,7 +1571,8 @@ def _place_walkovers(
 
     Qui guanya per incompareixença no fa mitjana i no es pot ordenar amb els
     altres: **manté la posició que ocupava al rànquing de la ronda anterior**
-    (el 7è dels setzens hi entra com a 7è, el 16è com a 16è). Es reserven aquests
+    (el 7è dels setzens hi entra com a 7è, el 16è com a 16è), o la del rival que
+    no s'ha presentat si era més alta. Es reserven aquests
     llocs i la resta de classificats, ordenats per mitjana, omplen els forats.
 
     Una posició fora de rang —el pool encara és parcial, o el que passa és un

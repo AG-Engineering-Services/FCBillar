@@ -25,6 +25,7 @@ from typing import NamedTuple
 from postgrest import ReturnMethod
 
 from fcbillar.config import PROJECT_ROOT, get_settings
+from fcbillar.consistencia import punts_d_encontre, punts_per_victoria
 from fcbillar.opens_club import NO_CLUB, club_master, real_club
 
 SCHEMA = "fcbillar"
@@ -1640,6 +1641,17 @@ def _match_official_rows(off_rows, stats: dict, equips: dict, repo) -> dict:
     return matched
 
 
+def _punts_per_victoria(conn: sqlite3.Connection, lliga: int) -> int:
+    """El que val guanyar un encontre en aquesta lliga, llegit de tots els seus."""
+    return punts_per_victoria(
+        (r[0], r[1])
+        for r in conn.execute(
+            "SELECT p_match_local, p_match_visitant FROM encontres_lliga WHERE lliga_id = ?",
+            (lliga,),
+        )
+    )
+
+
 def _caramboles_per_encontre(
     conn, lliga: int, season_id, tota_la_lliga: bool = False
 ) -> dict[int, list[tuple[int, int, int]]]:
@@ -1823,6 +1835,8 @@ def publish_lliga(
     group_rows: list[dict] = []
     standing_rows: list[dict] = []
     partides_de = _caramboles_per_encontre(conn, lliga, season_id, tota_la_lliga)
+    victoria = _punts_per_victoria(conn, lliga)
+    mal_entrats = 0
     for grp in groups:
         div, gid = grp["divisio_id"], grp["grup_id"]
         group_rows.append(
@@ -1860,6 +1874,12 @@ def publish_lliga(
             pml, pmv = r["pml"], r["pmv"]
             if pml is None or pmv is None:
                 continue
+            # Un 3-2 o un 2-0 són errors de qui va entrar l'acta, i la
+            # classificació oficial no els compta així: vegeu `consistencia`.
+            # Sumats tal qual, el que sobrava sortia com a sanció.
+            entrats = (pml, pmv)
+            pml, pmv = punts_d_encontre(pml, pmv, victoria)
+            mal_entrats += (pml, pmv) != entrats
             sl, sv = _s(r["loc"]), _s(r["vis"])
             sl["pj"] += 1
             sv["pj"] += 1
@@ -1953,13 +1973,14 @@ def publish_lliga(
                 # clau de la taula és el text i hi caben totes dues.
                 eid = eid_per_oficial.get(id(off)) or _equip_id_oficial(off.equip, equips, repo)
                 s = stats.get(eid, ZEROS) if eid is not None else ZEROS
-                # Els punts que donen els encontres, sumats tal com la federació
-                # els va posar a cada un. No `3·G + E`: fins a la 2020-21 un
-                # encontre guanyat valia 2 punts, i amb la regla d'ara tots els
-                # equips d'aquelles temporades sortien «penalitzats».
+                # Els punts que donen els encontres, amb el que val una victòria
+                # en aquesta lliga i no `3·G + E`: fins a la 2020-21 un encontre
+                # guanyat valia 2 punts, i amb la regla d'ara tots els equips
+                # d'aquelles temporades sortien «penalitzats».
                 computed_pm = s["pf"]
-                # Sanció federativa = punts esperats per victòries − punts
-                # oficials. Només > 0 és sanció; < 0 vol dir que ens falten
+                # Sanció federativa = punts que donen els encontres − punts
+                # oficials: la federació la resta a la classificació, no a cap
+                # jornada. Només > 0 és sanció; < 0 vol dir que ens falten
                 # resultats, que no és cap sanció.
                 penal = computed_pm - off.pm if computed_pm > off.pm else None
                 if eid is not None:
@@ -2003,6 +2024,12 @@ def publish_lliga(
         for pos, (eid, s) in enumerate(ranked, start=1):
             standing_rows.append(_fila(pos, eid, s, s["pf"], None))
 
+    if mal_entrats:
+        prog(
+            "warn",
+            f"{taules.standings}: {mal_entrats} encontres amb punts impossibles a la "
+            f"federació; es compten com a victòria ({victoria}), empat o derrota",
+        )
     counts = {f"{taules.standings}_arxivades": arxivades}
     try:
         counts[taules.groups] = _upsert(
@@ -3493,6 +3520,17 @@ def publish_lliga_encontres(
     if repetides:
         prog("warn", f"{taules.encontres}: {repetides} claus repetides; reviseu `_clau`")
 
+    # Els mateixos punts que compta la classificació (`consistencia`): un 3-2
+    # entrat per error surt 3-0 a la jornada, i no al costat d'una taula que suma
+    # una altra cosa.
+    victoria = _punts_per_victoria(conn, lliga)
+
+    def punts(e) -> tuple[int | None, int | None]:
+        pml, pmv = e["p_match_local"], e["p_match_visitant"]
+        if pml is None or pmv is None:
+            return pml, pmv
+        return punts_d_encontre(pml, pmv, victoria)
+
     enc_rows = [
         {
             "encontre_id": clau_de[e["id"]],
@@ -3502,8 +3540,8 @@ def publish_lliga_encontres(
             "data": e["data"],
             "equip_local": eqname(e["equip_local_id"]),
             "equip_visitant": eqname(e["equip_visitant_id"]),
-            "gols_local": e["p_match_local"],
-            "gols_visitant": e["p_match_visitant"],
+            "gols_local": punts(e)[0],
+            "gols_visitant": punts(e)[1],
         }
         for e in encs
     ]

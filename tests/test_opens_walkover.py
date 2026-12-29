@@ -184,6 +184,132 @@ def test_walkover_out_of_range_position_falls_to_the_tail():
     assert [p.name for p in out] == ["S01", "S07"]
 
 
+def test_walkover_winner_takes_the_absentee_seat_when_it_is_higher():
+    """El lloc és el de la partida: si qui no es presenta és el 7è, el 26è que
+    passa entra als vuitens com a 7è i no al final."""
+    phases = _setzens_with_two_walkovers()
+    partides = list(phases[1].ko_matches)
+    partides[6] = _wo("S26", "S07")
+    phases[1] = PhaseDetail(
+        ref=phases[1].ref,
+        ko_matches=tuple(partides),
+        provisional_players=phases[1].provisional_players,
+    )
+    names = [p.name for p in compute_advancing_players(phases, idx=2, last_group_idx=0)]
+    assert names[6] == "S26"
+    assert len(set(names)) == 16
+
+
+def test_una_incompareixenca_apuntada_a_ma_fa_passar_qui_s_ha_presentat():
+    # Setzens de l'Open 600 de Llinars: Lozano (18è) no es presenta contra Vílchez
+    # (15è) i el portal té la partida a 0-0 i sense estat.
+    from fcb_opens.correccions_opens import aplica
+
+    v, lo = "VÍLCHEZ PARDO, FRANCISCO", "LOZANO DE LA TORRE, MANEL"
+    seeds = [f"S{i:02d}" for i in range(1, 33)]
+    seeds[14], seeds[17] = v, lo
+    setzens = PhaseDetail(
+        ref=PhaseRef(label="SETZENS", kind="ko", url=""),
+        ko_matches=(_m("S01", "S32", punts=(2, 0), car=(30, 20), ent=30), _m(v, lo)),
+        provisional_players=tuple(AdvancingPlayer(name=n) for n in seeds),
+    )
+    details = [PhaseDetail(ref=PhaseRef(label="PRÈVIA", kind="group", url="")), setzens]
+    correccio = {
+        "fcb_division_id": "225",
+        "grup": "SETZENS",
+        "jugador_a": "VÍLCHEZ PARDO",
+        "jugador_b": "LOZANO DE LA TORRE",
+        "caramboles_a": "0",
+        "caramboles_b": "0",
+        "entrades": "0",
+    }
+
+    assert aplica(225, details, [correccio]) == 1
+    partida = details[1].ko_matches[1]
+    assert _is_walkover(partida) and _ko_winner(partida) == v
+    # Un altre open, o la partida ja amb resultat a la federació: no es toca res.
+    assert aplica(223, details, [correccio]) == 0
+    assert aplica(225, details, [correccio]) == 0
+    assert len(details[1].ko_matches) == 2
+
+
+def test_la_incompareixenca_s_afegeix_si_el_portal_no_llista_la_partida():
+    # El portal hi posa les partides a mesura que n'entra el resultat: la que no
+    # es jugarà no hi surt mai. Els noms es prenen de com els escriu a la prèvia.
+    from fcb_opens.correccions_opens import aplica
+    from fcb_opens.scraper.open_live import Group
+
+    v, lo = "VÍLCHEZ PARDO, FRANCISCO", "LOZANO DE LA TORRE, MANEL"
+    previa = PhaseDetail(
+        ref=PhaseRef(label="PRÈVIA", kind="group", url=""),
+        groups=(
+            Group(
+                label="Grup C",
+                url="",
+                matches=(_m(v, "X", punts=(2, 0), car=(25, 8), ent=43), _m(lo, "Y", ent=None)),
+                standings=(),
+            ),
+        ),
+    )
+    setzens = PhaseDetail(
+        ref=PhaseRef(label="SETZENS", kind="ko", url=""),
+        ko_matches=(_m("S01", "S32", punts=(2, 0), car=(30, 20), ent=30),),
+    )
+    details = [previa, setzens]
+    correccio = {
+        "fcb_division_id": "225",
+        "grup": "SETZENS",
+        "jugador_a": "VÍLCHEZ PARDO",
+        "jugador_b": "LOZANO DE LA TORRE",
+        "caramboles_a": "0",
+        "caramboles_b": "0",
+        "entrades": "0",
+    }
+
+    assert aplica(225, details, [correccio]) == 1
+    afegida = details[1].ko_matches[-1]
+    assert (afegida.player_a, afegida.player_b) == (v, lo)
+    assert _is_walkover(afegida) and _ko_winner(afegida) == v
+
+
+def test_el_fitxer_del_repositori_te_els_dos_casos_dels_setzens_de_llinars():
+    from fcb_opens.correccions_opens import _es_incompareixenca, llegeix
+
+    lozano, gris = [c for c in llegeix() if c["fcb_division_id"] == "225"]
+    assert lozano["grup"] == "SETZENS" and _es_incompareixenca(lozano)
+    assert gris["jugador_a"] == "GRIS PERALBA" and not _es_incompareixenca(gris)
+
+
+def test_un_empat_d_eliminatoria_el_desfa_qui_s_apunta_que_passa():
+    # Setzens de l'Open 600 de Llinars: Rodríguez Jiménez 30 - Gris 30 en 40
+    # entrades, «Finalitzada» amb 1-1, i el portal no diu qui passa. Passa Gris.
+    from fcb_opens.correccions_opens import aplica
+
+    r, g = "RODRIGUEZ JIMÉNEZ, EDUARD", "GRIS PERALBA, TONI"
+    setzens = PhaseDetail(
+        ref=PhaseRef(label="SETZENS", kind="ko", url=""),
+        ko_matches=(_m(r, g, punts=(1, 1), car=(30, 30), ent=40),),
+    )
+    details = [setzens]
+    correccio = {
+        "fcb_division_id": "225",
+        "grup": "SETZENS",
+        "jugador_a": "GRIS PERALBA",
+        "jugador_b": "RODRIGUEZ JIMÉNEZ",
+        "caramboles_a": "30",
+        "caramboles_b": "30",
+        "entrades": "40",
+    }
+    assert _ko_winner(setzens.ko_matches[0]) is None
+
+    assert aplica(225, details, [correccio]) == 1
+    partida = details[0].ko_matches[0]
+    assert _ko_winner(partida) == g
+    assert (partida.caramboles_a, partida.caramboles_b, partida.entrades) == (30, 30, 40)
+    # Un cop desfet, no es torna a tocar.
+    assert aplica(225, details, [correccio]) == 0
+
+
 # --------------------------------------------------------------------------- #
 # Emparellaments calculats: piràmide sobre el pool SENCER
 # --------------------------------------------------------------------------- #
