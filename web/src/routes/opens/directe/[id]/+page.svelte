@@ -11,6 +11,7 @@
 	import ClubsOpens from '$lib/components/ClubsOpens.svelte';
 	import { inscritsDelDirecte } from '$lib/clubsOpens';
 	import { premisPerBanda } from '$lib/premisBanda';
+	import { guanyadorsDeGrup, jugadorDelLloc, millorPartida, PREMIS_OPEN, tacadaMajor } from '$lib/premisOpen';
 	import { onMount, onDestroy } from 'svelte';
 	import { follows } from '$lib/follows';
 	import { page } from '$app/stores';
@@ -228,6 +229,27 @@
 			}
 		}
 		return best > 0 ? { sm: best, players: who } : null;
+	});
+
+	// Premis en metàl·lic, si l'organització els ha anunciat (`PREMIS_OPEN`). Aquí
+	// la tacada compta per a tothom: el «fora dels 8 primers» és del circuit.
+	const premis = $derived(payload ? PREMIS_OPEN[payload.division_id] : undefined);
+	const premiats = $derived.by(() => {
+		if (!premis || !payload) return null;
+		const classificacio = payload.classification ?? [];
+		return {
+			llocs: premis.llocs.map((l) => ({
+				etiqueta: l.de === l.a ? `${ordinal(l.de)} classificat` : `${ordinal(l.de)} al ${ordinal(l.a)}`,
+				euros: l.euros,
+				jugadors: Array.from({ length: l.a - l.de + 1 }, (_, i) => jugadorDelLloc(classificacio, l.de + i)).filter(
+					(n): n is string => n != null
+				)
+			})),
+			tacada: tacadaMajor(phases),
+			partida: millorPartida(phases),
+			grups: guanyadorsDeGrup(phases),
+			obert: payload.classification_is_provisional
+		};
 	});
 
 	// Marcadors en viu (OCR) per grup. Normalitzem l'etiqueta (de vegades "T",
@@ -635,7 +657,53 @@
 		</p>
 	{/if}
 
-	{#if bestSerie}
+	{#if premis && premiats}
+		<section class="mb-4 border-b border-slate-200 pb-2 dark:border-slate-800" aria-labelledby="premis-titol">
+			<h2 id="premis-titol" class="text-lg font-bold">Premis</h2>
+			{#if premiats.obert}<p class="text-xs leading-tight text-slate-500 dark:text-slate-400">L'open encara es juga: la tacada i la millor partida poden canviar.</p>{/if}
+			<ul class="mt-1 divide-y divide-slate-200 text-sm dark:divide-slate-800">
+				{#each premiats.llocs as l}
+					<li class="flex items-baseline gap-2 py-1.5">
+						<span class="w-24 shrink-0 text-slate-600 dark:text-slate-300">{l.etiqueta}</span>
+						<span class="flex min-w-0 flex-1 flex-col gap-0.5">
+							{#each l.jugadors as nom}<span class="truncate">{@render playerNom(nom, 'font-semibold')}</span>{:else}<span class="text-slate-500 dark:text-slate-400">Per decidir</span>{/each}
+						</span>
+						<span class="shrink-0 font-semibold tabular-nums">{l.euros} €</span>
+					</li>
+				{/each}
+				<li class="flex items-baseline gap-2 py-1.5">
+					<span class="w-24 shrink-0 text-slate-600 dark:text-slate-300">Tacada major</span>
+					<span class="flex min-w-0 flex-1 flex-col gap-0.5">
+						{#each premiats.tacada?.jugadors ?? [] as nom}<span class="truncate">{@render playerNom(nom, 'font-semibold')}</span>{:else}<span class="text-slate-500 dark:text-slate-400">Per decidir</span>{/each}
+						{#if premiats.tacada}<span class="text-xs tabular-nums text-slate-600 dark:text-slate-300">{premiats.tacada.tacada} caramboles seguides</span>{/if}
+					</span>
+					<span class="shrink-0 font-semibold tabular-nums">{premis.tacada} €</span>
+				</li>
+				<li class="flex items-baseline gap-2 py-1.5">
+					<span class="w-24 shrink-0 text-slate-600 dark:text-slate-300">Millor partida</span>
+					<span class="flex min-w-0 flex-1 flex-col gap-0.5">
+						{#each premiats.partida?.jugadors ?? [] as nom}<span class="truncate">{@render playerNom(nom, 'font-semibold')}</span>{:else}<span class="text-slate-500 dark:text-slate-400">Per decidir</span>{/each}
+						{#if premiats.partida}<span class="text-xs tabular-nums text-slate-600 dark:text-slate-300">{premiats.partida.caramboles} caramboles en {premiats.partida.entrades} entrades, mitjana {premiats.partida.mitjana.toFixed(3).replace('.', ',')}</span>{/if}
+					</span>
+					<span class="shrink-0 font-semibold tabular-nums">{premis.millorPartida} €</span>
+				</li>
+			</ul>
+			<details class="border-t border-slate-200 text-sm dark:border-slate-800">
+				<summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2">
+					<span>Guanyadors de grup <span class="text-slate-500 dark:text-slate-400">({premiats.grups.length})</span></span>
+					<span class="shrink-0 font-semibold tabular-nums">{premis.guanyadorDeGrup} € cadascun</span>
+				</summary>
+				<ul class="grid gap-x-4 pb-1 sm:grid-cols-2">
+					{#each premiats.grups as g}
+						<li class="flex items-baseline gap-2 py-0.5">
+							<span class="w-16 shrink-0 text-slate-600 dark:text-slate-300">{g.grup}</span>
+							<span class="min-w-0 truncate">{@render playerNom(g.jugador, '')}</span>
+						</li>
+					{/each}
+				</ul>
+			</details>
+		</section>
+	{:else if bestSerie}
 		<div class="mb-4 border-b border-slate-200 pb-2 dark:border-slate-800">
 			<div class="flex items-center justify-between gap-2">
 				<span class="text-sm font-semibold" title="Millor sèrie major d'entre els jugadors que no queden entre els 8 primers">Millor sèrie<span class="font-normal text-slate-500 dark:text-slate-400"> fora dels 8 primers</span></span>
