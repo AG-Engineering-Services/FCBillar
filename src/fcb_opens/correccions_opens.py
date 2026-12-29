@@ -19,6 +19,10 @@ què. Regles:
   a caramboles i entrades. Queda com la publica la federació quan la publica: 2-0
   de punts i la resta a zero. Als setzens de l'Open 600 de Llinars (2026-12-29)
   Lozano no es va presentar contra Vílchez i el portal tenia la partida a 0-0.
+- **Un empat d'una eliminatòria** que el portal dona per acabat sense dir qui ha
+  passat: la ronda a `grup`, `jugador_a` qui passa, i el marcador tal com va
+  quedar. Als mateixos setzens, Rodríguez Jiménez i Gris van fer 30-30 en 40
+  entrades i va passar Gris.
 """
 
 from __future__ import annotations
@@ -107,6 +111,25 @@ def _incompareixenca_ko(fase, c: dict, details: list):
     return replace(fase, ko_matches=tuple(partides)), True
 
 
+def _desempat_ko(fase, c: dict):
+    """La fase amb el desempat d'una eliminatòria empatada, i si s'hi ha posat.
+
+    El portal dona la partida per acabada amb l'empat i un punt a cadascú, i no
+    diu qui ha passat. Els dos punts van a `jugador_a`; el marcador no es toca.
+    """
+    passa, rival = c["jugador_a"], c["jugador_b"]
+    partides = list(fase.ko_matches)
+    for k, m in enumerate(partides):
+        a = _es(passa, m.player_a) and _es(rival, m.player_b)
+        if not a and not (_es(passa, m.player_b) and _es(rival, m.player_a)):
+            continue
+        if not m.entrades or m.caramboles_a != m.caramboles_b or m.punts_a != m.punts_b:
+            return fase, False  # no ha acabat en empat, o la federació ja l'ha desfet
+        partides[k] = replace(m, punts_a=2 if a else 0, punts_b=0 if a else 2)
+        return replace(fase, ko_matches=tuple(partides)), True
+    return fase, False
+
+
 def aplica(division_id: int, details: list, correccions: list[dict] | None = None, prog=None):
     """Omple, in-place a `details` (llista de PhaseDetail), les partides sense
     resultat que tenen una correcció. Torna quantes n'ha omplert."""
@@ -120,6 +143,9 @@ def aplica(division_id: int, details: list, correccions: list[dict] | None = Non
         for i, fase in enumerate(details):
             if _pla(fase.ref.label) == _pla(grup) and _es_incompareixenca(c):
                 details[i], trobada = _incompareixenca_ko(fase, c, details)
+                omplertes += trobada
+            elif _pla(fase.ref.label) == _pla(grup):
+                details[i], trobada = _desempat_ko(fase, c)
                 omplertes += trobada
             if trobada:
                 break

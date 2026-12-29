@@ -272,11 +272,42 @@ def test_la_incompareixenca_s_afegeix_si_el_portal_no_llista_la_partida():
     assert _is_walkover(afegida) and _ko_winner(afegida) == v
 
 
-def test_el_fitxer_del_repositori_te_la_incompareixenca_de_lozano():
+def test_el_fitxer_del_repositori_te_els_dos_casos_dels_setzens_de_llinars():
     from fcb_opens.correccions_opens import _es_incompareixenca, llegeix
 
-    (fila,) = [c for c in llegeix() if c["fcb_division_id"] == "225"]
-    assert fila["grup"] == "SETZENS" and _es_incompareixenca(fila)
+    lozano, gris = [c for c in llegeix() if c["fcb_division_id"] == "225"]
+    assert lozano["grup"] == "SETZENS" and _es_incompareixenca(lozano)
+    assert gris["jugador_a"] == "GRIS PERALBA" and not _es_incompareixenca(gris)
+
+
+def test_un_empat_d_eliminatoria_el_desfa_qui_s_apunta_que_passa():
+    # Setzens de l'Open 600 de Llinars: Rodríguez Jiménez 30 - Gris 30 en 40
+    # entrades, «Finalitzada» amb 1-1, i el portal no diu qui passa. Passa Gris.
+    from fcb_opens.correccions_opens import aplica
+
+    r, g = "RODRIGUEZ JIMÉNEZ, EDUARD", "GRIS PERALBA, TONI"
+    setzens = PhaseDetail(
+        ref=PhaseRef(label="SETZENS", kind="ko", url=""),
+        ko_matches=(_m(r, g, punts=(1, 1), car=(30, 30), ent=40),),
+    )
+    details = [setzens]
+    correccio = {
+        "fcb_division_id": "225",
+        "grup": "SETZENS",
+        "jugador_a": "GRIS PERALBA",
+        "jugador_b": "RODRIGUEZ JIMÉNEZ",
+        "caramboles_a": "30",
+        "caramboles_b": "30",
+        "entrades": "40",
+    }
+    assert _ko_winner(setzens.ko_matches[0]) is None
+
+    assert aplica(225, details, [correccio]) == 1
+    partida = details[0].ko_matches[0]
+    assert _ko_winner(partida) == g
+    assert (partida.caramboles_a, partida.caramboles_b, partida.entrades) == (30, 30, 40)
+    # Un cop desfet, no es torna a tocar.
+    assert aplica(225, details, [correccio]) == 0
 
 
 # --------------------------------------------------------------------------- #
