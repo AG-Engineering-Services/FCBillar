@@ -29,11 +29,11 @@ describe('partida defensada', () => {
 		expect(idDefensada(fila(0, 15), 1)).toBeNull();
 	});
 
-	it('es marca quan se separa un terç de la mitjana', () => {
-		expect(defensa(fila(15), partida(41))?.marca).toBe('alta');
-		expect(defensa(fila(15), partida(39))?.marca).toBeNull();
-		expect(defensa(fila(15), partida(21))?.marca).toBeNull();
-		expect(defensa(fila(15), partida(19))?.marca).toBe('baixa');
+	it('es marca quan se separa un quart de la mitjana', () => {
+		expect(defensa(fila(15), partida(38))?.marca).toBe('alta');
+		expect(defensa(fila(15), partida(37))?.marca).toBeNull();
+		expect(defensa(fila(15), partida(23))?.marca).toBeNull();
+		expect(defensa(fila(15), partida(22))?.marca).toBe('baixa');
 	});
 
 	it('compara amb la mitjana prevista si té partides noves', () => {

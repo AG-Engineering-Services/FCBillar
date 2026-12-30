@@ -356,7 +356,7 @@
 	<p class="mb-3 max-w-prose text-xs leading-snug text-slate-500 dark:text-slate-400">
 		<strong class="font-semibold text-slate-700 dark:text-slate-200">Defensa:</strong> la partida que li sortirà del càlcul quan en jugui una altra.
 		Es marca si és molt <span class="font-semibold text-red-600 dark:text-red-400">alta</span> (li costarà mantenir la mitjana)
-		o molt <span class="font-semibold text-emerald-700 dark:text-emerald-400">baixa</span> (ho té fàcil per pujar): un terç o més de diferència amb la seva mitjana.
+		o molt <span class="font-semibold text-emerald-700 dark:text-emerald-400">baixa</span> (ho té fàcil per pujar): un quart o més de diferència amb la seva mitjana.
 	</p>
 {/if}
 {#if sortBy === 'mitjana'}
