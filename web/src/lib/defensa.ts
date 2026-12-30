@@ -3,8 +3,8 @@ import type { ProvisionalRow } from './db';
 /** Quantes partides fan la mitjana del rànquing: 15 a tres bandes, 10 a la resta. */
 export const midaFinestra = (modalitat: number) => (modalitat === 1 ? 15 : 10);
 
-/** A partir de quina diferència amb la mitjana es marca: un terç. */
-export const LLINDAR = 1 / 3;
+/** A partir de quina diferència amb la mitjana es marca: un quart. */
+export const LLINDAR = 1 / 4;
 
 export type PartidaDefensada = {
 	id: string;
