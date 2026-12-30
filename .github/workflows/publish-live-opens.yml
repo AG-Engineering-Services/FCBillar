@@ -84,6 +84,39 @@ jobs:
             echo "competicio=true" >> "$GITHUB_OUTPUT"
           fi
 
+      # El lector de marcadors (marcadors-directe.yml) té els seus trets, però
+      # GitHub en deixa caure: el dimecres 30/12/2026 no en va entrar cap dels
+      # dos del matí i les semifinals de Llinars van començar sense lector. Aquí
+      # s'arrenca si avui hi ha partides i no n'hi ha cap en marxa ni a la cua.
+      # Si falla no atura la publicació.
+      - name: Arrenca el lector de marcadors si no corre
+        if: steps.avui.outputs.competicio == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEON_DATA_API_URL: ${{ secrets.NEON_DATA_API_URL }}
+          NEON_SERVICE_ROLE_TOKEN: ${{ secrets.NEON_SERVICE_ROLE_TOKEN }}
+        run: |
+          H=$((10#$(date -u +%H)))
+          if [ "$H" -lt 6 ] || [ "$H" -ge 21 ]; then
+            echo "Fora d'hores de joc (${H}h UTC): no l'arrenco."; exit 0
+          fi
+          # Llançat a mà, el pas «Avui hi ha competició?» no ho ha mirat.
+          if ! uv run --no-dev fcbillar hi-ha-competicio-avui | grep -q "competicio=true"; then
+            echo "Avui no hi ha partides de cap open: no l'arrenco."; exit 0
+          fi
+          VIUS=0
+          for ESTAT in in_progress queued; do
+            N=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/marcadors-directe.yml/runs?status=${ESTAT}&per_page=1" --jq '.total_count')
+            VIUS=$(( VIUS + N ))
+          done
+          if [ "$VIUS" -gt 0 ]; then
+            echo "El lector de marcadors ja corre."
+          else
+            gh workflow run marcadors-directe.yml --ref "${GITHUB_REF_NAME}"
+            echo "Lector de marcadors arrencat."
+          fi
+
       - name: Publish live opens (bucle intern ~2 min durant ~5 h)
         if: steps.avui.outputs.competicio == 'true'
         env:
