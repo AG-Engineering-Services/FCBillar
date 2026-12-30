@@ -83,9 +83,22 @@ jobs:
           curl -sf --socks5-hostname 127.0.0.1:40000 https://www.cloudflare.com/cdn-cgi/trace | grep '^warp=on' \
             || echo "::warning::WARP no s'ha connectat: només miniatures (cada pocs minuts)"
 
+      # yt-dlp resol els reptes de JavaScript de YouTube amb deno i els guions
+      # de `yt-dlp-ejs` (l'extra `default`). Sense ells avisava «No supported
+      # JavaScript runtime could be found» i el 30/12/2026 YouTube va respondre
+      # «Sign in to confirm you're not a bot» a totes les passades, també per
+      # WARP. No és segur que en fos la causa: si el bloqueig és de l'adreça,
+      # això no el treu.
+      - name: deno (per a yt-dlp)
+        if: steps.avui.outputs.competicio == 'true'
+        continue-on-error: true
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
       - name: yt-dlp
         if: steps.avui.outputs.competicio == 'true'
-        run: uv tool install yt-dlp
+        run: uv tool install "yt-dlp[default]"
 
       # Diagnòstic: quins formats dona YouTube per WARP en una emissió en directe
       # (la del billar 4, si n'hi ha). No atura res si falla.
