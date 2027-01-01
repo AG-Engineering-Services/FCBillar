@@ -7,7 +7,15 @@
 
 import { describe, expect, it } from "vitest";
 
-import { lletraEquip, potJugarA, repartiment, titulars } from "./titulars";
+import {
+  encontresAvancats,
+  jaHanJugat,
+  lletraEquip,
+  potJugarA,
+  properaJornada,
+  repartiment,
+  titulars,
+} from "./titulars";
 
 const fins = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
@@ -26,6 +34,13 @@ describe("lletraEquip", () => {
 
   it("la classificació els escriu sense cometes i també val", () => {
     expect(lletraEquip("C.B.MANRESA A")).toBe("A");
+    expect(lletraEquip("C.B.MATARÓ B")).toBe("B");
+    expect(lletraEquip("C.B.MONFORTE E")).toBe("E");
+  });
+
+  it("un nom que acaba en paraula no porta lletra", () => {
+    for (const nom of ["BC OLESA", "S.B. GEiEG", "C.B.ALBA", "C.B.PUNT D'ATAC"])
+      expect(lletraEquip(nom)).toBe("A");
   });
 });
 
@@ -143,5 +158,65 @@ describe("titulars amb alineacions", () => {
     expect(titulars('C.B. X "A"', plantilla, jugades, 3)).toEqual(
       new Set(["J1", "J2", "J5", "J7"]),
     );
+  });
+});
+
+describe("qui ja ha jugat la propera jornada", () => {
+  // El Mataró A ha avançat la jornada 8; el B encara l'ha de jugar.
+  const encontres = [
+    { encontre_id: 1, jornada: 7, equip_local: "C.B.MATARÓ B", equip_visitant: "C.B.ALBA", gols_local: 3 },
+    { encontre_id: 2, jornada: 8, equip_local: "C.B.PREMIÀ", equip_visitant: "C.B.MATARÓ B", gols_local: null },
+    { encontre_id: 3, jornada: 9, equip_local: "C.B.MATARÓ B", equip_visitant: "BC OLESA", gols_local: null },
+    { encontre_id: 4, jornada: 8, equip_local: "C.B.MATARÓ A", equip_visitant: "C.B.MONFORTE A", gols_local: 1 },
+    { encontre_id: 5, jornada: 8, equip_local: "C.B.ALBA", equip_visitant: "BC OLESA", gols_local: 0 },
+  ];
+  const mataro = new Set(["C.B.MATARÓ A", "C.B.MATARÓ B"]);
+
+  it("la propera jornada és la més baixa que l’equip no ha jugat", () => {
+    expect(properaJornada("C.B.MATARÓ B", encontres)).toBe(8);
+    expect(properaJornada("C.B.MATARÓ A", encontres)).toBeNull();
+  });
+
+  it("només compten els encontres jugats dels equips del club", () => {
+    expect(encontresAvancats(8, mataro, encontres).map((e) => e.encontre_id)).toEqual([4]);
+  });
+
+  it("diu amb quin equip ha jugat cadascú, sigui local o visitant", () => {
+    const avancats = encontresAvancats(8, mataro, encontres);
+    const partides = [
+      { encontre_id: 4, jugador_local: "SEGARRA SOLÉ, ALBERT", jugador_visitant: "GARCÍA ZALDIVAR, RICARDO" },
+      { encontre_id: 5, jugador_local: "ALGÚ", jugador_visitant: "ALTRE" },
+    ];
+    expect([...jaHanJugat(avancats, mataro, partides)]).toEqual([
+      ["SEGARRA SOLÉ, ALBERT", "C.B.MATARÓ A"],
+    ]);
+  });
+});
+
+describe("qui ja ha jugat la jornada no s’espera en un altre equip", () => {
+  const plantilla = fins(12).map((posicio) => ({ jugador: `J${posicio}`, posicio }));
+
+  it("per l’ordre: el seu lloc l’agafa el següent que hi pot jugar", () => {
+    // El B són el 5, 6, 7 i 8; el 6 ja ha jugat amb l’A.
+    expect([...titulars("C.B.MATARÓ B", plantilla, undefined, 0, (n) => n, new Set(["J6"]))]).toEqual([
+      "J5",
+      "J7",
+      "J8",
+      "J9",
+    ]);
+  });
+
+  it("pels que més hi juguen: entra el cinquè", () => {
+    const partides = new Map([["J5", 6], ["J6", 6], ["J7", 5], ["J8", 4], ["J10", 2]]);
+    expect([...titulars("C.B.MATARÓ B", plantilla, partides, 6, (n) => n, new Set(["J6"]))]).toEqual([
+      "J5",
+      "J7",
+      "J8",
+      "J10",
+    ]);
+  });
+
+  it("sense ningú fora, res no canvia", () => {
+    expect([...titulars("C.B.MATARÓ B", plantilla)]).toEqual(["J5", "J6", "J7", "J8"]);
   });
 });

@@ -42,7 +42,10 @@ export const PRIMERA_POSICIO: Readonly<Record<string, number>> = {
  * l'únic que té i s'enduu els primers.
  */
 export function lletraEquip(nom: string): string {
-  return /"([A-Z])"\s*$/.exec((nom ?? "").toUpperCase())?.[1] ?? "A";
+  // El calendari l'escriu entre cometes («C.B. MATARO "B"») i la classificació
+  // sense («C.B.MATARÓ B»). Sense cometes ha de ser una lletra sola al final.
+  const m = /(?:"([A-Z])"|\s([A-F]))\s*$/.exec((nom ?? "").toUpperCase());
+  return m?.[1] ?? m?.[2] ?? "A";
 }
 
 /** Si qui ocupa aquesta posició del club pot jugar en aquest equip. */
@@ -93,6 +96,9 @@ export const ENCONTRES_PER_FIAR_SE = 3;
  * `partidesPerJugador` és quantes partides ha jugat cadascú AMB AQUEST EQUIP,
  * per la clau que torna `clau`; `encontresJugats`, quants encontres porta
  * l'equip. Amb menys de tres, o sense dades, mana l'ordre de la federació.
+ *
+ * `noDisponibles` són les claus de qui no s'espera aquesta jornada: ja l'ha
+ * jugada amb un altre equip del club. El seu lloc l'agafa el següent.
  */
 export function titulars(
   equip: string,
@@ -100,9 +106,12 @@ export function titulars(
   partidesPerJugador?: ReadonlyMap<string, number>,
   encontresJugats = 0,
   clau: (nom: string) => string = (n) => n,
+  noDisponibles: ReadonlySet<string> = new Set(),
 ): Set<string> {
+  const disponible = (j: Inscrit) => !noDisponibles.has(clau(j.jugador));
   if (partidesPerJugador && encontresJugats >= ENCONTRES_PER_FIAR_SE) {
     const jugats = plantilla
+      .filter(disponible)
       .map(({ jugador }) => ({
         jugador,
         n: partidesPerJugador.get(clau(jugador)) ?? 0,
@@ -113,13 +122,97 @@ export function titulars(
     if (jugats.length > 0)
       return new Set(jugats.slice(0, PER_EQUIP).map((x) => x.jugador));
   }
+  const lletra = lletraEquip(equip);
   const tocades = new Set(
     repartiment(
-      lletraEquip(equip),
+      lletra,
       plantilla.map((j) => j.posicio),
     ),
   );
-  return new Set(
-    plantilla.filter((j) => tocades.has(j.posicio)).map((j) => j.jugador),
+  const seus = plantilla.filter((j) => tocades.has(j.posicio));
+  const queden = seus.filter(disponible);
+  // Els que falten surten dels següents de la llista que hi poden jugar: els
+  // de més amunt són d'un equip superior.
+  const ultima = Math.max(0, ...seus.map((j) => j.posicio));
+  const suplents = plantilla
+    .filter((j) => j.posicio > ultima && potJugarA(j.posicio, lletra))
+    .filter(disponible)
+    .sort((a, b) => a.posicio - b.posicio)
+    .slice(0, seus.length - queden.length);
+  return new Set([...queden, ...suplents].map((j) => j.jugador));
+}
+
+/** Un encontre de lliga, amb el que cal per saber qui ha jugat quina jornada. */
+export interface EncontreDeJornada {
+  encontre_id: number;
+  jornada: number | null;
+  equip_local: string;
+  equip_visitant: string;
+  /** `null` mentre no s'ha jugat. */
+  gols_local: number | null;
+}
+
+/** Una partida d'un encontre: qui hi jugava de local i qui de visitant. */
+export interface PartidaDeJornada {
+  encontre_id: number;
+  jugador_local: string | null;
+  jugador_visitant: string | null;
+}
+
+/** La propera jornada d'un equip: la més baixa de les que encara no ha jugat. */
+export function properaJornada(
+  equip: string,
+  encontres: readonly EncontreDeJornada[],
+): number | null {
+  const pendents = encontres
+    .filter(
+      (e) =>
+        (e.equip_local === equip || e.equip_visitant === equip) &&
+        e.gols_local == null &&
+        e.jornada != null,
+    )
+    .map((e) => e.jornada as number);
+  return pendents.length ? Math.min(...pendents) : null;
+}
+
+/**
+ * Els encontres d'una jornada que els equips d'un club ja han jugat.
+ *
+ * Un equip que avança el seu encontre gasta els jugadors que hi posa: aquella
+ * jornada ja no poden jugar amb cap altre equip del club.
+ */
+export function encontresAvancats(
+  jornada: number,
+  equipsDelClub: ReadonlySet<string>,
+  encontres: readonly EncontreDeJornada[],
+): EncontreDeJornada[] {
+  return encontres.filter(
+    (e) =>
+      e.jornada === jornada &&
+      e.gols_local != null &&
+      (equipsDelClub.has(e.equip_local) || equipsDelClub.has(e.equip_visitant)),
   );
+}
+
+/**
+ * Amb quin equip del club ha jugat ja cadascú, a partir de les partides dels
+ * encontres avançats. La clau és la que torna `clau` sobre el nom del jugador.
+ */
+export function jaHanJugat(
+  avancats: readonly EncontreDeJornada[],
+  equipsDelClub: ReadonlySet<string>,
+  partides: readonly PartidaDeJornada[],
+  clau: (nom: string) => string = (n) => n,
+): Map<string, string> {
+  const perEncontre = new Map(avancats.map((e) => [e.encontre_id, e]));
+  const out = new Map<string, string>();
+  for (const p of partides) {
+    const e = perEncontre.get(p.encontre_id);
+    if (!e) continue;
+    if (equipsDelClub.has(e.equip_local) && p.jugador_local)
+      out.set(clau(p.jugador_local), e.equip_local);
+    if (equipsDelClub.has(e.equip_visitant) && p.jugador_visitant)
+      out.set(clau(p.jugador_visitant), e.equip_visitant);
+  }
+  return out;
 }

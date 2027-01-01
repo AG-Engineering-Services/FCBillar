@@ -10,7 +10,16 @@
 		type EncontreCalendari
 	} from '$lib/db';
 	import { follows } from '$lib/follows';
-	import { titulars, ENCONTRES_PER_FIAR_SE } from '$lib/titulars';
+	import {
+		titulars,
+		ENCONTRES_PER_FIAR_SE,
+		encontresAvancats,
+		jaHanJugat,
+		lletraEquip,
+		potJugarA,
+		properaJornada,
+		type EncontreDeJornada
+	} from '$lib/titulars';
 	import { clubDeLEquip } from '$lib/clubEquip';
 	import { clauDivisio, clauGrup, clauNomGrup, comparaGrups } from '$lib/divisions';
 
@@ -322,6 +331,11 @@
 	let partidesEquip = $state<{ perJugador: Map<string, number>; encontres: number } | null>(null);
 	const perAlineacions = $derived((partidesEquip?.encontres ?? 0) >= ENCONTRES_PER_FIAR_SE);
 	/**
+	 * Qui ja ha jugat la propera jornada de l'equip obert amb un altre equip del
+	 * club, que l'ha avançada: clau del jugador → equip amb què l'ha jugada.
+	 */
+	let avancada = $state<{ jornada: number; perJugador: Map<string, string> } | null>(null);
+	/**
 	 * Els quatre que és més probable que formin AQUEST equip: fins al tercer
 	 * encontre, per la regla de la federació; després, els que més hi juguen.
 	 */
@@ -332,10 +346,40 @@
 					jugadorsDeLEquip,
 					partidesEquip?.perJugador,
 					partidesEquip?.encontres ?? 0,
-					clauJugador
+					clauJugador,
+					// Qui ja ha jugat la jornada amb un altre equip no s'espera en aquest.
+					new Set(avancada?.perJugador.keys() ?? [])
 				)
 			: new Set<string>()
 	);
+	/** La lletra de l'equip obert, per saber qui hi pot jugar per l'ordre de la federació. */
+	const lletraOberta = $derived(equipObert ? lletraEquip(equipObert.equip) : 'A');
+	/** De «C.B.MATARÓ A», «A»; si el nom no porta lletra, el nom sencer. */
+	const nomCurtEquip = (equip: string) => /\s([A-F])$/.exec(equip)?.[1] ?? equip;
+	async function carregaAvancada(r: StandingRow) {
+		avancada = null;
+		const tots = encontres as EncontreDeJornada[];
+		const jornada = properaJornada(r.equip, tots);
+		if (jornada == null || r.club_fcb_id == null) return;
+		const delClub = new Set(
+			standings
+				.filter((x) => x.club_fcb_id === r.club_fcb_id && x.lliga_id === r.lliga_id)
+				.map((x) => x.equip)
+		);
+		const jugats = encontresAvancats(jornada, delClub, tots);
+		if (!jugats.length) return;
+		const { data, error: e } = await db
+			.from('lliga_partides')
+			.select('encontre_id,jugador_local,jugador_visitant')
+			.in(
+				'encontre_id',
+				jugats.map((x) => x.encontre_id)
+			)
+			.range(0, 999);
+		if (e || equipObert !== r) return;
+		const perJugador = jaHanJugat(jugats, delClub, data ?? [], clauJugador);
+		if (perJugador.size) avancada = { jornada, perJugador };
+	}
 	// <dialog> natiu: tanca amb Escape i deixa inert la pàgina del darrere.
 	let dlgEquip = $state<HTMLDialogElement>();
 	let obridorEquip: HTMLElement | null = null;
@@ -345,6 +389,8 @@
 		partidesEquip = null;
 		await tick();
 		dlgEquip?.showModal();
+		// A part i sense esperar-la: si falla, la llista es veu igual, sense la marca.
+		void carregaAvancada(r);
 		// Les partides dels encontres que ja ha jugat aquest equip: qui jugava de
 		// local era de l'equip local, i el visitant, del visitant.
 		type EncontreEquip = {
@@ -861,22 +907,35 @@
 				</div>
 				<ul>
 					{#each jugadorsDeLEquip as p (p.jugador)}
+						{@const noPot = !potJugarA(p.posicio, lletraOberta)}
+						{@const jugatAmb = avancada?.perJugador.get(clauJugador(p.jugador))}
 						<li
 							class="flex items-center gap-2 border-b border-l-4 border-b-slate-100 px-4 py-2 last:border-b-0 dark:border-b-slate-800 {titularsDeLEquip.has(
 								p.jugador
 							)
 								? 'border-l-emerald-600 bg-emerald-50 font-semibold dark:border-l-emerald-400 dark:bg-emerald-900'
-								: 'border-l-transparent'}"
+								: 'border-l-transparent'} {noPot ? 'text-slate-500 dark:text-slate-400' : ''}"
 						>
 							<span class="w-5 shrink-0 text-center text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-300"
 								>{p.posicio}</span
 							>
-							<span class="min-w-0 flex-1 truncate text-sm">
-								{p.jugador}
-								{#if p.fitxatge}
-									<span
-										class="ml-1 text-xs font-normal text-sky-700 dark:text-sky-400"
-										>fitxatge</span
+							<span class="min-w-0 flex-1 text-sm">
+								<span class="block truncate">
+									{p.jugador}
+									{#if p.fitxatge}
+										<span
+											class="ml-1 text-xs font-normal text-sky-700 dark:text-sky-400"
+											>fitxatge</span
+										>
+									{/if}
+								</span>
+								{#if noPot}
+									<span class="block text-xs font-normal">No pot jugar a l'equip {lletraOberta}</span>
+								{:else if jugatAmb}
+									<span class="block text-xs font-semibold text-amber-700 dark:text-amber-300"
+										>Ja ha jugat la jornada {avancada?.jornada} amb {nomCurtEquip(jugatAmb) === jugatAmb
+											? jugatAmb
+											: `l'equip ${nomCurtEquip(jugatAmb)}`}</span
 									>
 								{/if}
 							</span>
@@ -895,6 +954,13 @@
 						servir l'ordre que fixa la federació, que diu on pot jugar cadascú: del 1r al 3r
 						només a l'A, del 4t al 8è a l'A i al B, del 9è al 12è fins al C, del 13è al 16è fins
 						al D i del 17è endavant fins a l'E. Després, qui hi juga de debò.
+					{/if}
+					{#if avancada}
+						En groc, qui ja ha jugat la jornada {avancada.jornada}, la propera d'aquest equip, amb un
+						altre equip del club que l'ha avançada: no compta entre els quatre en verd.
+					{/if}
+					{#if lletraOberta !== 'A'}
+						En gris, qui per l'ordre de la federació no pot jugar a l'equip {lletraOberta}.
 					{/if}
 					Mitj.: la mitjana del rànquing amb què la federació l'inscriu. Un 0 vol dir que no hi surt.
 					Qui ve fitxat d'un altre club hi surt marcat i qui se'n va fitxat no hi
