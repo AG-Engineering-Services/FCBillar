@@ -331,6 +331,11 @@
 	let partidesEquip = $state<{ perJugador: Map<string, number>; encontres: number } | null>(null);
 	const perAlineacions = $derived((partidesEquip?.encontres ?? 0) >= ENCONTRES_PER_FIAR_SE);
 	/**
+	 * Qui ja ha jugat la propera jornada de l'equip obert amb un altre equip del
+	 * club, que l'ha avançada: clau del jugador → equip amb què l'ha jugada.
+	 */
+	let avancada = $state<{ jornada: number; perJugador: Map<string, string> } | null>(null);
+	/**
 	 * Els quatre que és més probable que formin AQUEST equip: fins al tercer
 	 * encontre, per la regla de la federació; després, els que més hi juguen.
 	 */
@@ -341,17 +346,14 @@
 					jugadorsDeLEquip,
 					partidesEquip?.perJugador,
 					partidesEquip?.encontres ?? 0,
-					clauJugador
+					clauJugador,
+					// Qui ja ha jugat la jornada amb un altre equip no s'espera en aquest.
+					new Set(avancada?.perJugador.keys() ?? [])
 				)
 			: new Set<string>()
 	);
 	/** La lletra de l'equip obert, per saber qui hi pot jugar per l'ordre de la federació. */
 	const lletraOberta = $derived(equipObert ? lletraEquip(equipObert.equip) : 'A');
-	/**
-	 * Qui ja ha jugat la propera jornada de l'equip obert amb un altre equip del
-	 * club, que l'ha avançada: clau del jugador → equip amb què l'ha jugada.
-	 */
-	let avancada = $state<{ jornada: number; perJugador: Map<string, string> } | null>(null);
 	/** De «C.B.MATARÓ A», «A»; si el nom no porta lletra, el nom sencer. */
 	const nomCurtEquip = (equip: string) => /\s([A-F])$/.exec(equip)?.[1] ?? equip;
 	async function carregaAvancada(r: StandingRow) {
@@ -955,7 +957,7 @@
 					{/if}
 					{#if avancada}
 						En groc, qui ja ha jugat la jornada {avancada.jornada}, la propera d'aquest equip, amb un
-						altre equip del club que l'ha avançada.
+						altre equip del club que l'ha avançada: no compta entre els quatre en verd.
 					{/if}
 					{#if lletraOberta !== 'A'}
 						En gris, qui per l'ordre de la federació no pot jugar a l'equip {lletraOberta}.

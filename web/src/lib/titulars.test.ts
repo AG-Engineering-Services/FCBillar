@@ -192,3 +192,31 @@ describe("qui ja ha jugat la propera jornada", () => {
     ]);
   });
 });
+
+describe("qui ja ha jugat la jornada no s’espera en un altre equip", () => {
+  const plantilla = fins(12).map((posicio) => ({ jugador: `J${posicio}`, posicio }));
+
+  it("per l’ordre: el seu lloc l’agafa el següent que hi pot jugar", () => {
+    // El B són el 5, 6, 7 i 8; el 6 ja ha jugat amb l’A.
+    expect([...titulars("C.B.MATARÓ B", plantilla, undefined, 0, (n) => n, new Set(["J6"]))]).toEqual([
+      "J5",
+      "J7",
+      "J8",
+      "J9",
+    ]);
+  });
+
+  it("pels que més hi juguen: entra el cinquè", () => {
+    const partides = new Map([["J5", 6], ["J6", 6], ["J7", 5], ["J8", 4], ["J10", 2]]);
+    expect([...titulars("C.B.MATARÓ B", plantilla, partides, 6, (n) => n, new Set(["J6"]))]).toEqual([
+      "J5",
+      "J7",
+      "J8",
+      "J10",
+    ]);
+  });
+
+  it("sense ningú fora, res no canvia", () => {
+    expect([...titulars("C.B.MATARÓ B", plantilla)]).toEqual(["J5", "J6", "J7", "J8"]);
+  });
+});
